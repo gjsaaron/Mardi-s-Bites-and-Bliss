@@ -89,3 +89,63 @@
   border-radius: 50%;
   background-color: var(--color-olive);
 }
+
+/* Owner Calendar */
+.owner-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 767.98px) {
+  .owner-calendar-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.owner-calendar-cell {
+  background-color: var(--color-white);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+  min-height: 106px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.owner-calendar-cell.is-today {
+  border-color: var(--color-olive);
+  background-color: var(--color-olive-tint);
+}
+
+.owner-calendar-cell.has-conflict {
+  border-color: #9E2A2B;
+}
+
+.cal-pill {
+  display: block;
+  padding: 3px 6px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-pill--event {
+  background-color: var(--color-olive);
+  color: var(--color-white);
+}
+
+.cal-pill--prep {
+  background-color: var(--color-warm-beige);
+  color: var(--color-dark-brown);
+}
+
+.cal-pill--conflict {
+  background-color: var(--status-cancelled-bg);
+  color: var(--status-cancelled-text);
+}
