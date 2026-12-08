@@ -149,3 +149,12 @@
   background-color: var(--status-cancelled-bg);
   color: var(--status-cancelled-text);
 }
+
+.stock-progress {
+  height: 6px;
+  max-width: 120px;
+}
+
+.stock-progress .progress-bar {
+  width: var(--stock-pct, 0%);
+}
