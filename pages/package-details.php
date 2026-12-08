@@ -1,0 +1,128 @@
+<?php
+require_once dirname(__DIR__) . '/shared/config/config.php';
+require_once SHARED_PATH . '/components/cards.php';
+require_once SHARED_PATH . '/components/states.php';
+require_once MODULES_PATH . '/packages/data.php';
+
+$requestedId = trim((string) ($_GET['id'] ?? ''));
+$allPackages = get_grazing_packages();
+$package = $requestedId !== '' ? get_package_by_id($requestedId) : ($allPackages[0] ?? null);
+$addons = get_grazing_addons();
+
+$pageTitle = $package ? $package['name'] : 'Package Not Found';
+$currentPage = 'tables';
+$extraCss = ['customer.css'];
+
+require SHARED_PATH . '/components/head.php';
+require SHARED_PATH . '/components/navbar.php';
+?>
+
+<main id="main-content" class="py-4 py-md-5">
+    <div class="container">
+        <nav aria-label="Breadcrumb" class="mb-4">
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="<?= BASE_URL ?>/index.php">Home</a></li>
+                <li class="breadcrumb-item"><a href="<?= BASE_URL ?>/pages/grazing-tables.php">Our Grazing Tables</a></li>
+                <li class="breadcrumb-item active" aria-current="page"><?= e($package ? $package['name'] : 'Not Found') ?></li>
+            </ol>
+        </nav>
+
+        <?php if (!$package): ?>
+            <?= render_empty_state(
+                'Package Not Found',
+                'We could not find the grazing table package you selected. Browse all packages to choose your spread.',
+                'bi-basket2',
+                'Browse Grazing Tables',
+                BASE_URL . '/pages/grazing-tables.php'
+            ) ?>
+        <?php else: ?>
+            <div class="row g-4 g-lg-5 align-items-start">
+                <!-- Photo Column -->
+                <div class="col-lg-6">
+                    <div class="brand-card p-3 mb-3">
+                        <?= render_photo_placeholder(
+                            $package['name'] . ' — Main Photo',
+                            'Package Hero Photo Placeholder',
+                            'hero',
+                            $package['image'] ?? null
+                        ) ?>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-4">
+                            <?= render_photo_placeholder('Cheese & Charcuterie', 'Detail 1', 'thumb', ASSETS_URL . '/images/757665902_122180908688857549_5880551058234479526_n.jpg') ?>
+                        </div>
+                        <div class="col-4">
+                            <?= render_photo_placeholder('Table Styling', 'Detail 2', 'thumb', ASSETS_URL . '/images/784351570_122184498842857549_8262113574241140221_n.jpg') ?>
+                        </div>
+                        <div class="col-4">
+                            <?= render_photo_placeholder('Dips & Pastries', 'Detail 3', 'thumb', ASSETS_URL . '/images/785080722_122184498818857549_540331355982003667_n.jpg') ?>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Details Column -->
+                <div class="col-lg-6">
+                    <div class="brand-card leaf-frame p-4 p-md-5">
+                        <span class="badge rounded-pill text-bg-light border text-dark mb-2">
+                            <?= e($package['category']) ?>
+                        </span>
+                        <h1 class="h2 mb-2"><?= e($package['name']) ?></h1>
+                        <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+                            <span class="fs-3 fw-bold text-chocolate"><?= e(format_peso($package['price'])) ?></span>
+                            <span class="text-muted-brand small">
+                                <i class="bi bi-people me-1" aria-hidden="true"></i>
+                                <?= e(format_guest_range((int) $package['min_guests'], (int) $package['max_guests'])) ?>
+                            </span>
+                            <span class="text-muted-brand small">
+                                <i class="bi bi-rulers me-1" aria-hidden="true"></i>
+                                <?= e($package['setup_length']) ?>
+                            </span>
+                        </div>
+                        <p class="text-muted-brand mb-4"><?= e($package['summary']) ?></p>
+
+                        <h2 class="h5 mb-3">What&rsquo;s Included</h2>
+                        <ul class="list-unstyled inclusion-list mb-4">
+                            <?php foreach ($package['inclusions'] as $item): ?>
+                                <li>
+                                    <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                                    <span><?= e($item) ?></span>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+
+                        <div class="d-flex flex-wrap gap-3">
+                            <a class="btn btn-brand flex-grow-1" href="<?= BASE_URL ?>/pages/book.php?package=<?= urlencode($package['id']) ?>">
+                                <i class="bi bi-calendar2-check" aria-hidden="true"></i>
+                                <span>Book This Package</span>
+                            </a>
+                            <a class="btn btn-brand-outline" href="<?= BASE_URL ?>/pages/contact.php">
+                                Ask a Question
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Optional Add-ons Preview -->
+            <section class="mt-5" aria-labelledby="addons-preview-heading">
+                <h2 id="addons-preview-heading" class="h3 mb-3">Optional Add-ons</h2>
+                <p class="text-muted-brand mb-4">Enhance your grazing table during Step 2 of booking.</p>
+                <div class="row g-3">
+                    <?php foreach ($addons as $addon): ?>
+                        <div class="col-md-6 col-lg-3">
+                            <div class="brand-card p-3 h-100">
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                    <h3 class="h6 mb-0"><?= e($addon['name']) ?></h3>
+                                    <span class="fw-semibold text-chocolate small"><?= e(format_peso($addon['price'])) ?></span>
+                                </div>
+                                <p class="small text-muted-brand mb-0"><?= e($addon['description']) ?></p>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            </section>
+        <?php endif; ?>
+    </div>
+</main>
+
+<?php require SHARED_PATH . '/components/footer.php'; ?>
