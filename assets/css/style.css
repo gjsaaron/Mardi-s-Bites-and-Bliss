@@ -1,1 +1,21 @@
-/* Global custom styles for Mardi's Bites and Bliss */
+/* ==========================================================================
+   Mardi's Bites & Bliss — Global Utility & Style Guide Helpers
+   ========================================================================== */
+
+.swatch-chip {
+  height: 72px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(56, 39, 25, 0.14);
+}
+
+.swatch-cream { background-color: var(--color-cream); }
+.swatch-warm-beige { background-color: var(--color-warm-beige); }
+.swatch-chocolate { background-color: var(--color-chocolate); }
+.swatch-golden { background-color: var(--color-golden); }
+.swatch-olive { background-color: var(--color-olive); }
+.swatch-dark-brown { background-color: var(--color-dark-brown); }
+
+.skeleton-w-40 { width: 40%; }
+.skeleton-w-60 { width: 60%; }
+.skeleton-w-80 { width: 80%; }
+.skeleton-w-100 { width: 100%; }

@@ -1,0 +1,95 @@
+/* ==========================================================================
+   Mardi's Bites & Bliss — Design Tokens
+   Single source of truth for colors, typography, spacing (8px scale),
+   radii, shadows, transitions, and WCAG AA accessible state colors.
+   ========================================================================== */
+
+:root {
+  /* Brand Palette */
+  --color-cream: #F8F3EA;
+  --color-cream-elevated: #FCF9F4;
+  --color-warm-beige: #E8D8C3;
+  --color-warm-beige-dark: #D9C3A6;
+  --color-chocolate: #70401F;
+  --color-chocolate-hover: #5A3217;
+  --color-chocolate-active: #472711;
+  --color-golden: #A66A2C;
+  --color-olive: #737744;
+  --color-olive-dark: #5C6035;
+  --color-olive-light: #E9ECDF;
+  --color-olive-tint: #F1F3E8;
+  --border-olive: #C3C8A8;
+  --color-dark-brown: #382719;
+  --color-muted-brown: #5E4A3A;
+  --color-white: #FFFFFF;
+
+  /* Semantic Surfaces & Borders */
+  --bg-page: var(--color-cream);
+  --bg-surface: var(--color-cream-elevated);
+  --bg-surface-warm: var(--color-warm-beige);
+  --border-subtle: #DFCBB2;
+  --border-strong: #C5AA88;
+
+  /* Accessible Status Colors (WCAG AA >= 4.5:1 text contrast) */
+  --status-pending-bg: #F6E5C3;
+  --status-pending-text: #5E3A00;
+  --status-awaiting-bg: #F3DFD0;
+  --status-awaiting-text: #6B310B;
+  --status-confirmed-bg: #E2EAD6;
+  --status-confirmed-text: #2F4419;
+  --status-followup-bg: #E5E7F5;
+  --status-followup-text: #2B3467;
+  --status-rescheduled-bg: #EBE4F3;
+  --status-rescheduled-text: #442B66;
+  --status-cancelled-bg: #F7DEDE;
+  --status-cancelled-text: #7A1C1C;
+  --status-completed-bg: #E6E2DC;
+  --status-completed-text: #382719;
+  --status-low-stock-bg: #F6E5C3;
+  --status-low-stock-text: #693E00;
+  --status-out-stock-bg: #F7DEDE;
+  --status-out-stock-text: #7A1C1C;
+
+  /* Typography */
+  --font-heading: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  --text-base: 1rem;       /* 16px minimum on mobile */
+  --text-sm: 0.875rem;     /* 14px */
+  --text-xs: 0.8125rem;    /* 13px */
+  --text-lg: 1.125rem;     /* 18px */
+  --text-xl: 1.25rem;      /* 20px */
+  --text-2xl: 1.5rem;      /* 24px */
+  --text-3xl: 2rem;        /* 32px */
+  --text-4xl: 2.5rem;      /* 40px */
+
+  /* 8px Spacing Scale */
+  --space-half: 4px;
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --space-6: 48px;
+  --space-8: 64px;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 9999px;
+
+  /* Shadows */
+  --shadow-sm: 0 2px 8px rgba(56, 39, 25, 0.06);
+  --shadow-md: 0 8px 24px rgba(56, 39, 25, 0.09);
+  --shadow-lg: 0 14px 36px rgba(56, 39, 25, 0.14);
+
+  /* Touch Targets & Focus */
+  --touch-target-min: 44px;
+  --focus-ring: 0 0 0 3px rgba(112, 64, 31, 0.35);
+  --focus-ring-light: 0 0 0 3px rgba(248, 243, 234, 0.65);
+
+  /* Layout */
+  --sidebar-width: 260px;
+  --transition-base: 0.2s ease;
+}
