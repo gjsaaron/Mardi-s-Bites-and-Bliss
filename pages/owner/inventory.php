@@ -34,7 +34,7 @@ require SHARED_PATH . '/components/sidebar.php';
 
 <!-- Stock Table -->
 <div class="brand-table-wrap" id="inventoryTableWrap">
-    <table class="table brand-table">
+    <table class="table table-striped brand-table">
         <thead>
             <tr>
                 <th>Item</th>

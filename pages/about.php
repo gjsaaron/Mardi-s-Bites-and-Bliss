@@ -13,7 +13,7 @@ require SHARED_PATH . '/components/navbar.php';
 <main id="main-content" class="py-4 py-md-5">
     <div class="container">
         <!-- Brand Story -->
-        <section class="brand-card leaf-frame p-4 p-md-5 mb-5">
+        <section class="card brand-card leaf-frame rounded-4 shadow-sm p-4 p-md-5 mb-5">
             <div class="row g-4 align-items-center">
                 <div class="col-lg-6">
                     <span class="badge rounded-pill text-bg-light border text-dark mb-2">Our Story</span>

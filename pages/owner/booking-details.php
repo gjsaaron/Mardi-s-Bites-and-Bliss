@@ -176,19 +176,19 @@ require SHARED_PATH . '/components/sidebar.php';
                     <div class="tab-pane fade" id="tab-payments" role="tabpanel" aria-labelledby="tab-payments-btn">
                         <div class="row g-3 mb-4">
                             <div class="col-sm-4">
-                                <div class="brand-card-warm p-3">
+                                <div class="card brand-card-warm rounded-4 p-3">
                                     <div class="small text-muted-brand">Total Amount</div>
                                     <div class="fs-5 fw-bold"><?= e(format_peso($booking['total_amount'])) ?></div>
                                 </div>
                             </div>
                             <div class="col-sm-4">
-                                <div class="brand-card-warm p-3">
+                                <div class="card brand-card-warm rounded-4 p-3">
                                     <div class="small text-muted-brand">Paid</div>
                                     <div class="fs-5 fw-bold text-olive"><?= e(format_peso($booking['paid_amount'])) ?></div>
                                 </div>
                             </div>
                             <div class="col-sm-4">
-                                <div class="brand-card-warm p-3">
+                                <div class="card brand-card-warm rounded-4 p-3">
                                     <div class="small text-muted-brand">Balance Due</div>
                                     <div class="fs-5 fw-bold text-chocolate"><?= e(format_peso($balance)) ?></div>
                                 </div>
@@ -207,7 +207,7 @@ require SHARED_PATH . '/components/sidebar.php';
                             <?= render_empty_state('No Payments Recorded', 'Record the 50% down payment once verified.', 'bi-wallet2') ?>
                         <?php else: ?>
                             <div class="brand-table-wrap">
-                                <table class="table brand-table">
+                                <table class="table table-striped brand-table">
                                     <thead>
                                         <tr>
                                             <th>Date</th>

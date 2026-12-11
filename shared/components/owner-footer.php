@@ -13,14 +13,14 @@ $additionalJs = isset($extraJs) && is_array($extraJs) ? $extraJs : [];
 
 <?php require SHARED_PATH . '/components/modals.php'; ?>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
 <?php if (!empty($includeChartJs)): ?>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <?php endif; ?>
-<script src="<?= ASSETS_URL ?>/js/components.js"></script>
-<script src="<?= ASSETS_URL ?>/js/main.js"></script>
+<script src="<?= ASSETS_URL ?>/js/components.js?v=<?= @filemtime(ROOT_PATH . '/assets/js/components.js') ?: 1 ?>"></script>
+<script src="<?= ASSETS_URL ?>/js/main.js?v=<?= @filemtime(ROOT_PATH . '/assets/js/main.js') ?: 1 ?>"></script>
 <?php foreach ($additionalJs as $jsFile): ?>
-    <script src="<?= ASSETS_URL ?>/js/<?= e($jsFile) ?>"></script>
+    <script src="<?= ASSETS_URL ?>/js/<?= e($jsFile) ?>?v=<?= @filemtime(ROOT_PATH . '/assets/js/' . $jsFile) ?: 1 ?>"></script>
 <?php endforeach; ?>
 </body>
 

@@ -12,7 +12,7 @@ $additionalJs = isset($extraJs) && is_array($extraJs) ? $extraJs : [];
         <div class="row g-4">
             <div class="col-lg-4">
                 <a class="brand-logo-link mb-3" href="<?= BASE_URL ?>/index.php" aria-label="<?= e(APP_NAME) ?> Home">
-                    <img src="<?= ASSETS_URL ?>/images/logo.jpg" alt="<?= e(APP_NAME) ?>" class="brand-logo-img">
+                    <img src="<?= ASSETS_URL ?>/images/logo.png" alt="<?= e(APP_NAME) ?>" class="brand-logo-img">
                 </a>
                 <p class="text-muted-brand mb-0">
                     Handcrafted grazing tables and artisanal platters for weddings, birthdays, corporate events, and intimate gatherings across Metro Manila &amp; nearby provinces.
@@ -56,11 +56,11 @@ $additionalJs = isset($extraJs) && is_array($extraJs) ? $extraJs : [];
 
 <?php require SHARED_PATH . '/components/modals.php'; ?>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
-<script src="<?= ASSETS_URL ?>/js/components.js"></script>
-<script src="<?= ASSETS_URL ?>/js/main.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+<script src="<?= ASSETS_URL ?>/js/components.js?v=<?= @filemtime(ROOT_PATH . '/assets/js/components.js') ?: 1 ?>"></script>
+<script src="<?= ASSETS_URL ?>/js/main.js?v=<?= @filemtime(ROOT_PATH . '/assets/js/main.js') ?: 1 ?>"></script>
 <?php foreach ($additionalJs as $jsFile): ?>
-    <script src="<?= ASSETS_URL ?>/js/<?= e($jsFile) ?>"></script>
+    <script src="<?= ASSETS_URL ?>/js/<?= e($jsFile) ?>?v=<?= @filemtime(ROOT_PATH . '/assets/js/' . $jsFile) ?: 1 ?>"></script>
 <?php endforeach; ?>
 </body>
 

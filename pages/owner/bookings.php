@@ -45,7 +45,7 @@ require SHARED_PATH . '/components/sidebar.php';
 
 <!-- Bookings Table -->
 <div class="brand-table-wrap" id="bookingsTableWrap">
-    <table class="table brand-table">
+    <table class="table table-striped brand-table">
         <thead>
             <tr>
                 <th>Reference</th>

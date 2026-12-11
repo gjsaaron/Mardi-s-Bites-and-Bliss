@@ -39,7 +39,7 @@ require SHARED_PATH . '/components/navbar.php';
             <div class="row g-4 g-lg-5 align-items-start">
                 <!-- Photo Column -->
                 <div class="col-lg-6">
-                    <div class="brand-card p-3 mb-3">
+                    <div class="card brand-card rounded-4 shadow-sm p-3 mb-3">
                         <?= render_photo_placeholder(
                             $package['name'] . ' — Main Photo',
                             'Package Hero Photo Placeholder',
@@ -62,7 +62,7 @@ require SHARED_PATH . '/components/navbar.php';
 
                 <!-- Details Column -->
                 <div class="col-lg-6">
-                    <div class="brand-card leaf-frame p-4 p-md-5">
+                    <div class="card brand-card leaf-frame rounded-4 shadow-sm p-4 p-md-5">
                         <span class="badge rounded-pill text-bg-light border text-dark mb-2">
                             <?= e($package['category']) ?>
                         </span>
@@ -110,7 +110,7 @@ require SHARED_PATH . '/components/navbar.php';
                 <div class="row g-3">
                     <?php foreach ($addons as $addon): ?>
                         <div class="col-md-6 col-lg-3">
-                            <div class="brand-card p-3 h-100">
+                            <div class="card brand-card rounded-4 shadow-sm p-3 h-100">
                                 <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                                     <h3 class="h6 mb-0"><?= e($addon['name']) ?></h3>
                                     <span class="fw-semibold text-chocolate small"><?= e(format_peso($addon['price'])) ?></span>

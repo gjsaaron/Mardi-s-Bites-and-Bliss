@@ -38,7 +38,7 @@ function render_status_badge(string $status): string
     ];
 
     return sprintf(
-        '<span class="status-badge %s"><i class="bi %s" aria-hidden="true"></i><span>%s</span></span>',
+        '<span class="badge rounded-pill status-badge %s"><i class="bi %s" aria-hidden="true"></i><span>%s</span></span>',
         e($meta['class']),
         e($meta['icon']),
         e($meta['label'])

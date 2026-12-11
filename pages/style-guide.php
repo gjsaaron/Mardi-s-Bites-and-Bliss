@@ -31,10 +31,10 @@ require SHARED_PATH . '/components/head.php';
 require SHARED_PATH . '/components/navbar.php';
 ?>
 
-<main id="main-content" class="py-5">
+<main id="main-content" class="py-4 py-md-5">
     <div class="container">
         <!-- Header -->
-        <section class="brand-card leaf-frame p-4 p-md-5 mb-5">
+        <section class="card brand-card leaf-frame rounded-4 shadow-sm p-4 p-md-5 mb-5">
             <span class="status-badge status-badge--confirmed mb-3">
                 <i class="bi bi-palette" aria-hidden="true"></i>
                 <span>Stage 1 Deliverable</span>
@@ -51,7 +51,7 @@ require SHARED_PATH . '/components/navbar.php';
             <div class="row g-3">
                 <?php foreach ($colorTokens as $token): ?>
                     <div class="col-6 col-md-4 col-lg-2">
-                        <div class="brand-card p-2 h-100">
+                        <div class="card brand-card rounded-4 shadow-sm p-2 h-100">
                             <div class="swatch-chip <?= e($token['swatch']) ?> mb-2"></div>
                             <div class="fw-semibold small"><?= e($token['name']) ?></div>
                             <div class="small text-muted-brand"><?= e($token['hex']) ?></div>
@@ -65,7 +65,7 @@ require SHARED_PATH . '/components/navbar.php';
         <!-- 2. Typography -->
         <section class="mb-5" aria-labelledby="sg-typography">
             <h2 id="sg-typography" class="h3 mb-3">2. Typography</h2>
-            <div class="brand-card p-4">
+            <div class="card brand-card rounded-4 shadow-sm p-4">
                 <p class="small text-muted-brand mb-1">Headings — Playfair Display</p>
                 <h1 class="mb-2">Elevate Your Celebration With a Curated Grazing Table</h1>
                 <h2 class="h4 mb-3">Fresh, Artisanal Ingredients Styled for Any Occasion</h2>
@@ -80,7 +80,7 @@ require SHARED_PATH . '/components/navbar.php';
         <!-- 3. Buttons & Interactive States -->
         <section class="mb-5" aria-labelledby="sg-buttons">
             <h2 id="sg-buttons" class="h3 mb-3">3. Buttons &amp; States</h2>
-            <div class="brand-card p-4">
+            <div class="card brand-card rounded-4 shadow-sm p-4">
                 <div class="d-flex flex-wrap gap-3 align-items-center mb-3">
                     <button type="button" class="btn btn-brand">Book a Grazing Table <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
                     <button type="button" class="btn btn-brand-outline">View Details</button>
@@ -102,7 +102,7 @@ require SHARED_PATH . '/components/navbar.php';
         <!-- 4. Status Badges (All 9) -->
         <section class="mb-5" aria-labelledby="sg-badges">
             <h2 id="sg-badges" class="h3 mb-3">4. Status Badges (Text + Icon)</h2>
-            <div class="brand-card p-4">
+            <div class="card brand-card rounded-4 shadow-sm p-4">
                 <div class="d-flex flex-wrap gap-2">
                     <?php foreach (array_keys(get_status_badge_map()) as $statusKey): ?>
                         <?= render_status_badge($statusKey) ?>
@@ -130,7 +130,7 @@ require SHARED_PATH . '/components/navbar.php';
                     ) ?>
                 </div>
                 <div class="col-md-4">
-                    <div class="brand-card leaf-frame p-4 h-100">
+                    <div class="card brand-card leaf-frame rounded-4 shadow-sm p-4 h-100">
                         <h3 class="h5 mb-2">Botanical Leaf Frame</h3>
                         <p class="text-muted-brand small mb-3">
                             Subtle leaf line art frames featured cards without competing with food photography or the brand logo.
@@ -144,7 +144,7 @@ require SHARED_PATH . '/components/navbar.php';
         <!-- 6. Forms & Validation -->
         <section class="mb-5" aria-labelledby="sg-forms">
             <h2 id="sg-forms" class="h3 mb-3">6. Forms &amp; Field Validation</h2>
-            <div class="brand-card p-4">
+            <div class="card brand-card rounded-4 shadow-sm p-4">
                 <form class="row g-3" novalidate>
                     <div class="col-md-6">
                         <label for="sgEventType" class="form-label">Event Type</label>
@@ -182,7 +182,7 @@ require SHARED_PATH . '/components/navbar.php';
         <section class="mb-5" aria-labelledby="sg-table">
             <h2 id="sg-table" class="h3 mb-3">7. Responsive Table</h2>
             <div class="brand-table-wrap">
-                <table class="table brand-table">
+                <table class="table table-striped brand-table">
                     <thead>
                         <tr>
                             <th>Reference</th>

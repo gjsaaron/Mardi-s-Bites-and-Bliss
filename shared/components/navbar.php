@@ -12,7 +12,7 @@ $activeNav = $currentPage ?? '';
 <nav class="navbar navbar-expand-lg customer-navbar sticky-top" aria-label="Customer navigation">
     <div class="container position-relative">
         <a class="brand-logo-link brand-logo-curve" href="<?= BASE_URL ?>/index.php" aria-label="<?= e(APP_NAME) ?> Home">
-            <img src="<?= ASSETS_URL ?>/images/logo.jpg" alt="<?= e(APP_NAME) ?>" class="brand-logo-img">
+            <img src="<?= ASSETS_URL ?>/images/logo.png" alt="<?= e(APP_NAME) ?>" class="brand-logo-img">
         </a>
 
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#customerNavbar"

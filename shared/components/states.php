@@ -9,12 +9,15 @@
 function render_loading_state(string $label = 'Loading records...'): string
 {
     return sprintf(
-        '<div class="brand-card p-4" role="status" aria-label="%s">
+        '<div class="card brand-card rounded-4 shadow-sm p-4" role="status" aria-label="%s">
+            <div class="d-flex align-items-center gap-2 text-muted-brand small mb-3">
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                <span>%s</span>
+            </div>
             <div class="skeleton-block skeleton-w-40 mb-3"></div>
             <div class="skeleton-block skeleton-w-100 mb-2"></div>
             <div class="skeleton-block skeleton-w-80 mb-2"></div>
             <div class="skeleton-block skeleton-w-60"></div>
-            <span class="visually-hidden">%s</span>
         </div>',
         e($label),
         e($label)

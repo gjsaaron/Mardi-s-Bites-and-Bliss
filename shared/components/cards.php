@@ -40,7 +40,7 @@ function render_photo_placeholder(
 function render_highlight_card(string $iconClass, string $title, string $description): string
 {
     return sprintf(
-        '<div class="brand-card h-100 p-4 text-center">
+        '<div class="card brand-card rounded-4 shadow-sm h-100 p-4 text-center">
             <div class="state-panel-icon mx-auto mb-3"><i class="bi %s" aria-hidden="true"></i></div>
             <h3 class="h5 mb-2">%s</h3>
             <p class="text-muted-brand mb-0 small">%s</p>
@@ -67,7 +67,7 @@ function render_package_card(array $package, string $detailUrl, string $bookUrl)
         : '<span class="overlay-card-placeholder-tag"><i class="bi bi-image" aria-hidden="true"></i><span>Photo Placeholder</span></span>';
 
     return sprintf(
-        '<article class="overlay-card h-100">
+        '<article class="card overlay-card rounded-4 shadow-sm h-100">
             <div class="overlay-card-media">%s</div>
             <div class="overlay-card-scrim" aria-hidden="true"></div>
             %s
@@ -114,7 +114,7 @@ function render_overlay_gallery_card(array $item, bool $compact = false): string
     $compactClass = $compact ? ' overlay-card--compact' : '';
 
     return sprintf(
-        '<article class="overlay-card%s h-100">
+        '<article class="card overlay-card%s rounded-4 shadow-sm h-100">
             <div class="overlay-card-media">%s</div>
             <div class="overlay-card-scrim" aria-hidden="true"></div>
             %s

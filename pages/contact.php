@@ -26,7 +26,7 @@ require SHARED_PATH . '/components/navbar.php';
         <div class="row g-4 mb-5">
             <!-- Contact Details -->
             <div class="col-lg-5">
-                <div class="brand-card leaf-frame p-4 h-100">
+                <div class="card brand-card leaf-frame rounded-4 shadow-sm p-4 h-100">
                     <h2 class="h4 mb-3">Reach Us Directly</h2>
                     <ul class="list-unstyled d-flex flex-column gap-3 mb-4">
                         <li class="d-flex gap-3">
@@ -58,7 +58,7 @@ require SHARED_PATH . '/components/navbar.php';
                             </div>
                         </li>
                     </ul>
-                    <div class="brand-card-warm p-3">
+                    <div class="card brand-card-warm rounded-4 p-3">
                         <div class="fw-semibold small mb-1">Ready to reserve a date?</div>
                         <p class="small text-muted-brand mb-3">
                             Use our 3-step booking flow to check available dates and get an instant price breakdown.
@@ -70,7 +70,7 @@ require SHARED_PATH . '/components/navbar.php';
 
             <!-- Inquiry Form -->
             <div class="col-lg-7">
-                <div class="brand-card p-4">
+                <div class="card brand-card rounded-4 shadow-sm p-4">
                     <h2 class="h4 mb-3">Send an Inquiry</h2>
                     <form id="contactInquiryForm" class="row g-3" novalidate>
                         <div class="col-md-6">

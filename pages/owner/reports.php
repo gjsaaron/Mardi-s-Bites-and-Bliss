@@ -62,7 +62,7 @@ require SHARED_PATH . '/components/sidebar.php';
 <section data-report-panel="weekly" aria-label="Weekly summary">
     <h2 class="h4 mb-3">Weekly Summary</h2>
     <div class="brand-table-wrap">
-        <table class="table brand-table">
+        <table class="table table-striped brand-table">
             <thead>
                 <tr>
                     <th>Period</th>
@@ -91,7 +91,7 @@ require SHARED_PATH . '/components/sidebar.php';
 <section class="d-none" data-report-panel="monthly" aria-label="Monthly summary">
     <h2 class="h4 mb-3">Monthly Summary</h2>
     <div class="brand-table-wrap">
-        <table class="table brand-table">
+        <table class="table table-striped brand-table">
             <thead>
                 <tr>
                     <th>Month</th>
@@ -120,7 +120,7 @@ require SHARED_PATH . '/components/sidebar.php';
 <section class="d-none" data-report-panel="per-event" aria-label="Per-event summary">
     <h2 class="h4 mb-3">Per-Event Summary</h2>
     <div class="brand-table-wrap">
-        <table class="table brand-table">
+        <table class="table table-striped brand-table">
             <thead>
                 <tr>
                     <th>Reference</th>

@@ -42,7 +42,7 @@ require SHARED_PATH . '/components/sidebar.php';
                     </ul>
                 </div>
 
-                <div class="brand-card-warm p-3 d-flex justify-content-between align-items-center">
+                <div class="card brand-card-warm rounded-4 p-3 d-flex flex-row justify-content-between align-items-center">
                     <div>
                         <div class="small text-muted-brand">Total Bookings</div>
                         <div class="fw-bold"><?= e((string) $cust['bookings_count']) ?> events</div>

@@ -11,7 +11,7 @@ $extraJs = ['customer.js'];
 
 $highlights = get_home_highlights();
 $packages = array_filter(get_grazing_packages(), fn(array $pkg): bool => !empty($pkg['featured']));
-$galleryPreview = array_slice(get_gallery_items(), 0, 4);
+$galleryPreview = get_gallery_items();
 $testimonials = get_customer_testimonials();
 
 require SHARED_PATH . '/components/head.php';
@@ -54,7 +54,7 @@ require SHARED_PATH . '/components/navbar.php';
         </div>
     </section>
 
-    <div class="container pb-5">
+    <div class="container">
 
         <!-- Featured Packages -->
         <section class="mb-5" aria-labelledby="packages-heading">
@@ -84,28 +84,39 @@ require SHARED_PATH . '/components/navbar.php';
         </section>
 
         <!-- Gallery Preview -->
-        <section class="mb-5" aria-labelledby="gallery-preview-heading">
-            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-end gap-2 mb-4">
-                <div>
-                    <h2 id="gallery-preview-heading" class="h2 mb-1">Recent Celebrations</h2>
-                    <p class="text-muted-brand mb-0">A glimpse of tables styled across Metro Manila &amp; nearby provinces.</p>
-                </div>
-                <a class="btn btn-brand-outline btn-sm-touch" href="<?= BASE_URL ?>/pages/gallery.php">
-                    <span>Open Full Gallery</span>
-                    <i class="bi bi-images" aria-hidden="true"></i>
-                </a>
-            </div>
-            <div class="row g-3 g-md-4">
-                <?php foreach ($galleryPreview as $item): ?>
-                    <div class="col-6 col-lg-3">
-                        <?= render_overlay_gallery_card($item, true) ?>
-                    </div>
-                <?php endforeach; ?>
+        <section class="mb-3" aria-labelledby="gallery-preview-heading">
+            <div class="text-center mb-0">
+                <h2 id="gallery-preview-heading" class="h2 section-heading-rule mb-2">Recent Celebrations</h2>
+                <p class="text-muted-brand mb-0">A glimpse of tables styled across Metro Manila &amp; nearby provinces.</p>
             </div>
         </section>
+    </div>
+
+    <div class="celebrations-marquee mb-4" role="region" aria-roledescription="carousel" aria-label="Recent Celebrations">
+        <div class="celebrations-marquee-track">
+            <?php foreach ($galleryPreview as $item): ?>
+                <div class="celebrations-marquee-item">
+                    <?= render_overlay_gallery_card($item, true) ?>
+                </div>
+            <?php endforeach; ?>
+            <?php foreach ($galleryPreview as $item): ?>
+                <div class="celebrations-marquee-item" aria-hidden="true">
+                    <?= render_overlay_gallery_card($item, true) ?>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+
+    <div class="container pb-5">
+        <div class="text-center mb-5">
+            <a class="btn btn-brand-outline" href="<?= BASE_URL ?>/pages/gallery.php">
+                <span>Open Full Gallery</span>
+                <i class="bi bi-images" aria-hidden="true"></i>
+            </a>
+        </div>
 
         <!-- Testimonials -->
-        <section class="mb-4" aria-labelledby="testimonials-heading">
+        <section class="mb-0" aria-labelledby="testimonials-heading">
             <div class="text-center mb-4">
                 <h2 id="testimonials-heading" class="h2 section-heading-rule mb-2">Loved by Hosts</h2>
                 <p class="text-muted-brand mb-0">Warm words from couples, families, and event organizers.</p>
@@ -113,7 +124,7 @@ require SHARED_PATH . '/components/navbar.php';
             <div class="row g-4">
                 <?php foreach ($testimonials as $testimonial): ?>
                     <div class="col-md-4">
-                        <article class="brand-card leaf-frame p-4 h-100 d-flex flex-column">
+                        <article class="card brand-card leaf-frame rounded-4 shadow-sm p-4 h-100 d-flex flex-column">
                             <span class="testimonial-quote-icon mb-2" aria-hidden="true">&ldquo;</span>
                             <p class="text-muted-brand flex-grow-1 mb-3"><?= e($testimonial['quote']) ?></p>
                             <div>

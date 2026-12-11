@@ -59,7 +59,7 @@ require SHARED_PATH . '/components/navbar.php';
                 <!-- Main Form Steps -->
                 <div class="col-lg-8">
                     <!-- Step 1: Event Details -->
-                    <section class="brand-card leaf-frame p-4 p-md-5" data-step-panel="1" aria-labelledby="step1-heading">
+                    <section class="card brand-card leaf-frame rounded-4 shadow-sm p-4 p-md-5" data-step-panel="1" aria-labelledby="step1-heading">
                         <h2 id="step1-heading" class="h4 mb-1">1. Event Details</h2>
                         <p class="small text-muted-brand mb-4">Tell us when and where you are celebrating. Crossed-out dates are already fully booked.</p>
 
@@ -152,7 +152,7 @@ require SHARED_PATH . '/components/navbar.php';
                     </section>
 
                     <!-- Step 2: Menu & Add-ons -->
-                    <section class="brand-card leaf-frame p-4 p-md-5 d-none" data-step-panel="2" aria-labelledby="step2-heading">
+                    <section class="card brand-card leaf-frame rounded-4 shadow-sm p-4 p-md-5 d-none" data-step-panel="2" aria-labelledby="step2-heading">
                         <h2 id="step2-heading" class="h4 mb-1">2. Menu &amp; Add-ons</h2>
                         <p class="small text-muted-brand mb-4">Choose your grazing table package, optional add-ons, and any dietary notes.</p>
 
@@ -236,7 +236,7 @@ require SHARED_PATH . '/components/navbar.php';
                     </section>
 
                     <!-- Step 3: Review & Confirm -->
-                    <section class="brand-card leaf-frame p-4 p-md-5 d-none" data-step-panel="3" aria-labelledby="step3-heading">
+                    <section class="card brand-card leaf-frame rounded-4 shadow-sm p-4 p-md-5 d-none" data-step-panel="3" aria-labelledby="step3-heading">
                         <h2 id="step3-heading" class="h4 mb-1">3. Review &amp; Confirm</h2>
                         <p class="small text-muted-brand mb-4">Enter your contact details and review your price breakdown before submitting.</p>
 
@@ -267,7 +267,7 @@ require SHARED_PATH . '/components/navbar.php';
                         </div>
 
                         <!-- Price & Event Breakdown -->
-                        <div class="brand-card-warm p-3 p-md-4 mb-4">
+                        <div class="card brand-card-warm rounded-4 p-3 p-md-4 mb-4">
                             <h3 class="h6 mb-3">Booking Summary</h3>
                             <dl class="row mb-0 small g-2">
                                 <dt class="col-sm-4 text-muted-brand">Event</dt>
@@ -322,7 +322,7 @@ require SHARED_PATH . '/components/navbar.php';
 
                 <!-- Desktop Sticky Running Total Panel -->
                 <aside class="col-lg-4 d-none d-lg-block" aria-label="Running total summary">
-                    <div class="brand-card p-4 booking-summary-card">
+                    <div class="card brand-card rounded-4 shadow-sm p-4 booking-summary-card">
                         <h2 class="h5 mb-3">Running Total</h2>
                         <dl class="row small mb-3 g-2">
                             <dt class="col-5 text-muted-brand">Event Type</dt>
@@ -343,7 +343,7 @@ require SHARED_PATH . '/components/navbar.php';
                             <span class="text-muted-brand">Add-ons</span>
                             <span id="summaryAddonsPrice" class="fw-semibold">₱0</span>
                         </div>
-                        <div class="brand-card-warm p-3">
+                        <div class="card brand-card-warm rounded-4 p-3">
                             <div class="d-flex justify-content-between fw-bold fs-5 mb-1">
                                 <span>Total</span>
                                 <span id="summaryTotal" class="text-chocolate">₱0</span>
@@ -377,7 +377,7 @@ require SHARED_PATH . '/components/navbar.php';
         </div>
 
         <!-- Confirmation Screen (Hidden until Step 3 submit) -->
-        <section id="bookingConfirmation" class="brand-card leaf-frame p-4 p-md-5 mx-auto d-none" aria-labelledby="confirm-heading">
+        <section id="bookingConfirmation" class="card brand-card leaf-frame rounded-4 shadow-sm p-4 p-md-5 mx-auto d-none" aria-labelledby="confirm-heading">
             <div class="text-center mb-4">
                 <div class="state-panel-icon mx-auto mb-3">
                     <i class="bi bi-check2-circle" aria-hidden="true"></i>
@@ -394,7 +394,7 @@ require SHARED_PATH . '/components/navbar.php';
 
             <div class="row g-4 mb-4">
                 <div class="col-md-6">
-                    <div class="brand-card-warm p-4 h-100">
+                    <div class="card brand-card-warm rounded-4 p-4 h-100">
                         <h3 class="h5 mb-2">Payment Instructions</h3>
                         <p class="small text-muted-brand mb-3">
                             To lock in your date, please send your <strong>50% down payment (<span id="confirmDownPayment">₱0</span>)</strong> via any of the channels below:
@@ -410,7 +410,7 @@ require SHARED_PATH . '/components/navbar.php';
                     </div>
                 </div>
                 <div class="col-md-6">
-                    <div class="brand-card p-4 h-100">
+                    <div class="card brand-card rounded-4 shadow-sm p-4 h-100">
                         <h3 class="h5 mb-2">What Happens Next</h3>
                         <ol class="small text-muted-brand d-flex flex-column gap-2 ps-3 mb-0">
                             <li>We sent a copy of your booking summary to <strong id="confirmCustomerEmail">your email</strong>.</li>

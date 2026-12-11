@@ -50,7 +50,7 @@ require SHARED_PATH . '/components/sidebar.php';
         <?= render_empty_state('No Events This Week', 'Your upcoming events for the next 7 days will appear here.', 'bi-calendar-check') ?>
     <?php else: ?>
         <div class="brand-table-wrap">
-            <table class="table brand-table">
+            <table class="table table-striped brand-table">
                 <thead>
                     <tr>
                         <th>Event Date &amp; Time</th>
@@ -141,7 +141,7 @@ require SHARED_PATH . '/components/sidebar.php';
         <div class="row g-3">
             <?php foreach ($lowStockAlerts as $stock): ?>
                 <div class="col-md-4">
-                    <div class="brand-card-warm p-3 h-100 d-flex flex-column justify-content-between gap-2">
+                    <div class="card brand-card-warm rounded-4 p-3 h-100 d-flex flex-column justify-content-between gap-2">
                         <div class="d-flex justify-content-between align-items-start gap-2">
                             <h3 class="h6 mb-0"><?= e($stock['item']) ?></h3>
                             <?= render_status_badge($stock['status']) ?>

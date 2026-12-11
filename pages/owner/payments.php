@@ -56,7 +56,7 @@ require SHARED_PATH . '/components/sidebar.php';
 <section class="mb-4" aria-labelledby="pay-balances-heading">
     <h2 id="pay-balances-heading" class="h4 mb-3">Booking Payments &amp; Balances</h2>
     <div class="brand-table-wrap">
-        <table class="table brand-table">
+        <table class="table table-striped brand-table">
             <thead>
                 <tr>
                     <th>Reference</th>
@@ -98,7 +98,7 @@ require SHARED_PATH . '/components/sidebar.php';
     </div>
 
     <div class="brand-table-wrap">
-        <table class="table brand-table">
+        <table class="table table-striped brand-table">
             <thead>
                 <tr>
                     <th>Date</th>
