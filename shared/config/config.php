@@ -3,16 +3,21 @@
  * Application configuration, path constants, and brand defaults.
  */
 
+require_once __DIR__ . '/env.php';
+
 define('APP_NAME', "Mardi's Bites & Bliss");
 define('APP_TAGLINE', 'Artisanal Grazing Tables & Curated Spreads');
 define('ROOT_PATH', dirname(__DIR__, 2));
 define('SHARED_PATH', ROOT_PATH . '/shared');
 define('MODULES_PATH', ROOT_PATH . '/modules');
 define('PAGES_PATH', ROOT_PATH . '/pages');
+define('UPLOADS_PATH', ROOT_PATH . '/uploads');
+define('RECEIPTS_UPLOAD_PATH', UPLOADS_PATH . '/receipts');
 
-// Base URL relative to htdocs (adjust if deployed to web root)
+// Base URL relative to web root (loaded from .env, defaulting to /Mardi-s-Bites-and-Bliss)
 if (!defined('BASE_URL')) {
-    define('BASE_URL', '/Mardi-s-Bites-and-Bliss');
+    $envBaseUrl = env('BASE_URL', '/Mardi-s-Bites-and-Bliss');
+    define('BASE_URL', ($envBaseUrl !== null && $envBaseUrl !== '') ? rtrim($envBaseUrl, '/') : '/Mardi-s-Bites-and-Bliss');
 }
 
 define('ASSETS_URL', BASE_URL . '/assets');

@@ -1,0 +1,318 @@
+<?php
+/**
+ * Public Guest Booking, Custom Quote, and Reference Tracker Service.
+ * Uses mardis_public_role ('public') and PostgreSQL stored routines ONLY.
+ */
+
+require_once dirname(__DIR__, 2) . '/shared/config/config.php';
+require_once dirname(__DIR__, 2) . '/shared/config/database.php';
+require_once dirname(__DIR__, 2) . '/shared/helpers/validator.php';
+require_once dirname(__DIR__) . '/notifications/Mailer.php';
+
+class PublicBookingService
+{
+    /**
+     * Save a validated receipt image to uploads/receipts/ with a randomized filename.
+     *
+     * @param array<string, mixed> $file
+     */
+    private static function storeReceiptFile(array $file): string
+    {
+        $validated = validateReceiptUpload($file);
+
+        if (!is_dir(RECEIPTS_UPLOAD_PATH) && !mkdir(RECEIPTS_UPLOAD_PATH, 0755, true) && !is_dir(RECEIPTS_UPLOAD_PATH)) {
+            throw new RuntimeException('Unable to prepare receipts upload directory.');
+        }
+
+        $randomName = bin2hex(random_bytes(16)) . '.' . $validated['extension'];
+        $destPath = RECEIPTS_UPLOAD_PATH . DIRECTORY_SEPARATOR . $randomName;
+
+        $moved = is_uploaded_file($validated['tmp_name'])
+            ? move_uploaded_file($validated['tmp_name'], $destPath)
+            : copy($validated['tmp_name'], $destPath);
+
+        if (!$moved) {
+            throw new RuntimeException('Failed to save uploaded receipt image.');
+        }
+
+        return $randomName;
+    }
+
+    /**
+     * Delete an uploaded receipt file if a database call fails afterward.
+     */
+    private static function cleanupReceiptFile(?string $fileName): void
+    {
+        if ($fileName === null || $fileName === '') {
+            return;
+        }
+        $fullPath = RECEIPTS_UPLOAD_PATH . DIRECTORY_SEPARATOR . basename($fileName);
+        if (is_file($fullPath)) {
+            @unlink($fullPath);
+        }
+    }
+
+    /**
+     * Create a standard guest booking (with optional down-payment receipt).
+     *
+     * @param array<string, mixed> $input
+     * @param array<string, mixed>|null $receiptFile
+     * @return array{reference_code:string, status:string, total_price:float}
+     */
+    public static function createStandardBooking(array $input, ?array $receiptFile = null): array
+    {
+        $fullName = validateRequiredString($input, 'full_name', 'Full name', 160);
+        $phoneRaw = validateRequiredString($input, 'phone', 'Phone number', 40);
+        $phoneNormalized = normalizePhone($phoneRaw);
+        if (strlen($phoneNormalized) < 10) {
+            throw new InvalidArgumentException('Phone number must contain at least 10 digits.');
+        }
+
+        $email = validateEmail($input['email'] ?? null, false);
+        $eventType = validateRequiredString($input, 'event_type', 'Event type', 100);
+        $eventDate = validateDate((string) ($input['event_date'] ?? ''), 'Event date');
+        $eventTime = validateTime($input['event_time'] ?? null);
+        $eventLocation = validateRequiredString($input, 'event_location', 'Event location', 1000);
+        $specialRequests = validateOptionalString($input, 'special_requests', 2000);
+
+        $rawItems = $input['items'] ?? null;
+        if (is_string($rawItems)) {
+            $rawItems = json_decode($rawItems, true);
+        }
+        if (!is_array($rawItems) || count($rawItems) === 0) {
+            throw new InvalidArgumentException('At least one package or add-on item is required.');
+        }
+
+        $normalizedItems = [];
+        foreach ($rawItems as $item) {
+            if (!is_array($item)) {
+                throw new InvalidArgumentException('Each booking item must be an object.');
+            }
+            $itemType = validateEnum($item['item_type'] ?? '', ['Package', 'Package_Tier', 'Addon', 'Addon_Tier'], 'Item type');
+            $qty = validatePositiveInt($item['quantity'] ?? 0, 'Item quantity');
+
+            if (in_array($itemType, ['Package', 'Package_Tier'], true)) {
+                $tierId = validatePositiveInt($item['package_tier_id'] ?? 0, 'Package tier ID');
+                $normalizedItems[] = [
+                    'item_type'       => 'Package',
+                    'package_tier_id' => $tierId,
+                    'quantity'        => $qty,
+                ];
+            } else {
+                $tierId = validatePositiveInt($item['addon_tier_id'] ?? 0, 'Add-on tier ID');
+                $normalizedItems[] = [
+                    'item_type'     => 'Addon',
+                    'addon_tier_id' => $tierId,
+                    'quantity'      => $qty,
+                ];
+            }
+        }
+
+        $savedFileName = null;
+        $receiptRef = validateOptionalString($input, 'receipt_ref', 120);
+        $amountClaimed = null;
+
+        $hasFile = is_array($receiptFile) && (($receiptFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE);
+        if ($hasFile) {
+            $amountClaimed = validateNonNegativeNumber($input['amount_claimed'] ?? null, 'Amount claimed');
+            if ($amountClaimed <= 0) {
+                throw new InvalidArgumentException('Amount claimed must be greater than zero when uploading a receipt.');
+            }
+            $savedFileName = self::storeReceiptFile($receiptFile);
+        }
+
+        $result = dbCallProcedure(
+            'CALL sp_create_standard_booking($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13, NULL, NULL, NULL, NULL)',
+            [
+                $fullName,
+                $phoneRaw,
+                $phoneNormalized,
+                $email,
+                $eventType,
+                $eventDate,
+                $eventTime,
+                $eventLocation,
+                json_encode($normalizedItems, JSON_UNESCAPED_SLASHES),
+                $specialRequests,
+                $savedFileName,
+                $receiptRef,
+                $amountClaimed,
+            ],
+            'public'
+        );
+
+        if ($result === false) {
+            self::cleanupReceiptFile($savedFileName);
+            throw new RuntimeException(getDbError() ?: 'Unable to create booking.');
+        }
+
+        $refCode = (string) ($result['o_reference_code'] ?? '');
+        $totalPrice = (float) ($result['o_total_price'] ?? 0);
+        $status = (string) ($result['o_status'] ?? 'Pending Review');
+
+        Mailer::sendBookingConfirmation($email, $fullName, $refCode, $eventDate, $totalPrice);
+
+        return [
+            'reference_code' => $refCode,
+            'status'         => $status,
+            'total_price'    => $totalPrice,
+        ];
+    }
+
+    /**
+     * Create a custom quote request.
+     *
+     * @param array<string, mixed> $input
+     * @return array{reference_code:string, status:string}
+     */
+    public static function createCustomQuote(array $input): array
+    {
+        $fullName = validateRequiredString($input, 'full_name', 'Full name', 160);
+        $phoneRaw = validateRequiredString($input, 'phone', 'Phone number', 40);
+        $phoneNormalized = normalizePhone($phoneRaw);
+        if (strlen($phoneNormalized) < 10) {
+            throw new InvalidArgumentException('Phone number must contain at least 10 digits.');
+        }
+
+        $email = validateEmail($input['email'] ?? null, false);
+        $eventType = validateRequiredString($input, 'event_type', 'Event type', 100);
+        $eventDate = validateDate((string) ($input['event_date'] ?? ''), 'Event date');
+        $eventTime = validateTime($input['event_time'] ?? null);
+        $eventLocation = validateRequiredString($input, 'event_location', 'Event location', 1000);
+        $customPackageLabel = validateRequiredString($input, 'custom_package_label', 'Custom package description', 150);
+        $customPaxLabel = validateRequiredString($input, 'custom_pax_label', 'Estimated pax count', 100);
+        $specialRequests = validateOptionalString($input, 'special_requests', 2000);
+
+        $result = dbCallProcedure(
+            'CALL sp_create_custom_quote($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL, NULL, NULL)',
+            [
+                $fullName,
+                $phoneRaw,
+                $phoneNormalized,
+                $email,
+                $eventType,
+                $eventDate,
+                $eventTime,
+                $eventLocation,
+                $customPackageLabel,
+                $customPaxLabel,
+                $specialRequests,
+            ],
+            'public'
+        );
+
+        if ($result === false) {
+            throw new RuntimeException(getDbError() ?: 'Unable to submit custom quote request.');
+        }
+
+        $refCode = (string) ($result['o_reference_code'] ?? '');
+        $status = (string) ($result['o_status'] ?? 'Pending Review');
+
+        Mailer::sendQuoteAcknowledgement($email, $fullName, $refCode, $eventDate);
+
+        return [
+            'reference_code' => $refCode,
+            'status'         => $status,
+        ];
+    }
+
+    /**
+     * Track a booking by reference code and matching phone or email.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function trackBooking(string $referenceCode, string $contact): ?array
+    {
+        $ref = trim($referenceCode);
+        $contactTrimmed = trim($contact);
+
+        if ($ref === '' || $contactTrimmed === '') {
+            throw new InvalidArgumentException('Reference code and contact (phone or email) are required.');
+        }
+
+        $row = dbFetchOne(
+            'SELECT * FROM fn_track_booking($1, $2)',
+            [$ref, $contactTrimmed],
+            'public'
+        );
+
+        if ($row === false) {
+            throw new RuntimeException(getDbError() ?: 'Unable to look up booking.');
+        }
+
+        if ($row === null) {
+            return null;
+        }
+
+        $items = json_decode((string) ($row['items'] ?? '[]'), true);
+        $proofs = json_decode((string) ($row['proofs'] ?? '[]'), true);
+        $isFullyPaid = $row['is_fully_paid'] === true
+            || $row['is_fully_paid'] === 't'
+            || $row['is_fully_paid'] === 'true'
+            || $row['is_fully_paid'] === '1';
+
+        return [
+            'reference_code'        => (string) $row['reference_code'],
+            'status'                => (string) $row['status'],
+            'event_type'            => (string) $row['event_type'],
+            'event_date'            => (string) $row['event_date'],
+            'event_time'            => $row['event_time'] !== null ? (string) $row['event_time'] : null,
+            'event_location'        => (string) $row['event_location'],
+            'special_requests'      => $row['special_requests'] !== null ? (string) $row['special_requests'] : null,
+            'promo_notes'           => $row['promo_notes'] !== null ? (string) $row['promo_notes'] : null,
+            'custom_package_label'  => $row['custom_package_label'] !== null ? (string) $row['custom_package_label'] : null,
+            'custom_pax_label'      => $row['custom_pax_label'] !== null ? (string) $row['custom_pax_label'] : null,
+            'total_price'           => (float) $row['total_price'],
+            'down_payment_verified' => (float) $row['down_payment_verified'],
+            'amount_paid_total'     => (float) $row['amount_paid_total'],
+            'balance_due'           => (float) $row['balance_due'],
+            'is_fully_paid'         => $isFullyPaid,
+            'items'                 => is_array($items) ? $items : [],
+            'proofs'                => is_array($proofs) ? $proofs : [],
+        ];
+    }
+
+    /**
+     * Upload a payment receipt for an existing booking via Reference Tracker.
+     *
+     * @param array<string, mixed> $input
+     * @param array<string, mixed> $receiptFile
+     * @return array{proof_id:int, verification_status:string}
+     */
+    public static function uploadPaymentProof(array $input, array $receiptFile): array
+    {
+        $referenceCode = validateRequiredString($input, 'reference_code', 'Reference code', 32);
+        $contact = validateRequiredString($input, 'contact', 'Phone or email', 160);
+        $paymentStage = validateEnum($input['payment_stage'] ?? '', ['Down_Payment', 'Full_Balance'], 'Payment stage');
+        $amountClaimed = validateNonNegativeNumber($input['amount_claimed'] ?? null, 'Amount claimed');
+        if ($amountClaimed <= 0) {
+            throw new InvalidArgumentException('Amount claimed must be greater than zero.');
+        }
+
+        $referenceNumber = validateOptionalString($input, 'reference_number', 120);
+        $savedFileName = self::storeReceiptFile($receiptFile);
+
+        $result = dbCallProcedure(
+            'CALL sp_upload_payment_proof($1, $2, $3, $4, $5, $6, NULL, NULL)',
+            [
+                $referenceCode,
+                $contact,
+                $paymentStage,
+                $amountClaimed,
+                $referenceNumber,
+                $savedFileName,
+            ],
+            'public'
+        );
+
+        if ($result === false) {
+            self::cleanupReceiptFile($savedFileName);
+            throw new RuntimeException(getDbError() ?: 'Unable to upload payment proof.');
+        }
+
+        return [
+            'proof_id'            => (int) ($result['o_proof_id'] ?? 0),
+            'verification_status' => (string) ($result['o_verification_status'] ?? 'Pending'),
+        ];
+    }
+}
