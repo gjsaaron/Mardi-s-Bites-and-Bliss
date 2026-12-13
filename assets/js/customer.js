@@ -230,6 +230,8 @@ function initBookingTracker() {
     ? window.MardiHelpers.formatPeso
     : (v) => `₱${Number(v || 0).toFixed(2)}`;
 
+  const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
+
   async function refreshBooking() {
     const qs = new URLSearchParams({
       reference_code: activeRef,
@@ -245,9 +247,116 @@ function initBookingTracker() {
     document.getElementById('trackerResPaid').textContent = formatPeso(data.amount_paid_total);
     document.getElementById('trackerResBalance').textContent = formatPeso(data.balance_due);
 
+    const totalPrice = Number(data.total_price || 0);
+    const amountPaid = Number(data.amount_paid_total || 0);
+    const dpVerified = Number(data.down_payment_verified || 0);
+    const balanceDue = Number(data.balance_due || 0);
+    const isFullyPaid = Boolean(data.is_fully_paid) || (totalPrice > 0 && balanceDue <= 0);
+    const isClosed = ['Cancelled', 'Rejected'].includes(String(data.status || ''));
+
+    // Render submitted proofs history
+    const proofsSection = document.getElementById('trackerProofsSection');
+    const proofsList = document.getElementById('trackerProofsList');
+    const proofs = Array.isArray(data.proofs) ? data.proofs : [];
+    if (proofsSection && proofsList) {
+      if (proofs.length === 0) {
+        proofsSection.classList.add('d-none');
+        proofsList.innerHTML = '';
+      } else {
+        proofsSection.classList.remove('d-none');
+        proofsList.innerHTML = proofs.map((p) => {
+          const st = String(p.verification_status || 'Pending');
+          const badgeCls = st === 'Verified' ? 'text-bg-success' : (st === 'Rejected' ? 'text-bg-danger' : 'text-bg-warning text-dark');
+          const stageLabel = p.payment_stage === 'Full_Balance' ? 'Full Balance' : 'Down Payment';
+          return `
+            <div class="p-2 px-3 rounded border bg-white small">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span><strong>${esc(stageLabel)}</strong> &middot; ${formatPeso(p.verified_amount ?? p.amount_claimed)}</span>
+                <span class="badge rounded-pill ${badgeCls}">${esc(st)}</span>
+              </div>
+              ${p.rejection_reason ? `<div class="text-danger mt-1">Reason: ${esc(p.rejection_reason)}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    const uploadWrap = document.getElementById('trackerUploadWrap');
+    const fullyPaidCard = document.getElementById('trackerFullyPaidCard');
+    const closedNotice = document.getElementById('trackerClosedNotice');
+    const dpNotice = document.getElementById('trackerDpNotice');
+    const partialEmailBtn = document.getElementById('sendPartialReceiptBtn');
+    const stageSelect = document.getElementById('receiptStage');
+    const amountInput = document.getElementById('receiptAmount');
+
+    if (isClosed) {
+      uploadWrap?.classList.add('d-none');
+      fullyPaidCard?.classList.add('d-none');
+      closedNotice?.classList.remove('d-none');
+    } else if (isFullyPaid) {
+      uploadWrap?.classList.add('d-none');
+      closedNotice?.classList.add('d-none');
+      fullyPaidCard?.classList.remove('d-none');
+    } else {
+      closedNotice?.classList.add('d-none');
+      fullyPaidCard?.classList.add('d-none');
+      uploadWrap?.classList.remove('d-none');
+
+      const dpAlreadyPaid = dpVerified > 0 || (totalPrice > 0 && amountPaid >= Math.round(totalPrice * 50) / 100);
+      if (stageSelect) {
+        const dpOption = stageSelect.querySelector('option[value="Down_Payment"]');
+        if (dpOption) {
+          dpOption.disabled = dpAlreadyPaid;
+          dpOption.hidden = dpAlreadyPaid;
+        }
+        if (dpAlreadyPaid) {
+          stageSelect.value = 'Full_Balance';
+        }
+      }
+      if (dpNotice) {
+        dpNotice.classList.toggle('d-none', !dpAlreadyPaid);
+      }
+      if (amountInput && balanceDue > 0) {
+        amountInput.value = dpAlreadyPaid ? balanceDue.toFixed(2) : (totalPrice > 0 ? (totalPrice * 0.5).toFixed(2) : '');
+      }
+      if (partialEmailBtn) {
+        partialEmailBtn.classList.toggle('d-none', amountPaid <= 0);
+      }
+    }
+
     emptyState?.classList.add('d-none');
     resultCard?.classList.remove('d-none');
   }
+
+  async function requestReceiptEmail(triggerBtn) {
+    if (!activeRef || !activeContact) {
+      window.MardiUI?.showToast('Look up your booking first.', 'error');
+      return;
+    }
+    if (triggerBtn) triggerBtn.disabled = true;
+    try {
+      await window.apiFetch('/api/bookings/send_receipt_email.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reference_code: activeRef,
+          contact: activeContact,
+        }),
+      });
+      window.MardiUI?.showToast('Official receipt sent to your email!', 'success');
+    } catch (err) {
+      window.MardiUI?.showToast(err.message || 'Unable to send receipt email.', 'error');
+    } finally {
+      if (triggerBtn) triggerBtn.disabled = false;
+    }
+  }
+
+  document.getElementById('sendReceiptEmailBtn')?.addEventListener('click', (e) => {
+    requestReceiptEmail(e.currentTarget);
+  });
+  document.getElementById('sendPartialReceiptBtn')?.addEventListener('click', (e) => {
+    requestReceiptEmail(e.currentTarget);
+  });
 
   trackerForm.addEventListener('submit', async (e) => {
     e.preventDefault();

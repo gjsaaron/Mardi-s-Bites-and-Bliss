@@ -82,34 +82,66 @@ require SHARED_PATH . '/components/navbar.php';
                             <dd class="col-sm-8 mb-1 fw-bold text-chocolate" id="trackerResBalance">₱0.00</dd>
                         </dl>
                         <hr class="brand-divider my-3">
-                        <h3 class="h6 mb-3">Upload Payment Receipt</h3>
-                        <form id="uploadReceiptForm" class="row g-2" novalidate>
-                            <div class="col-md-6">
-                                <label for="receiptStage" class="form-label small">Payment Stage</label>
-                                <select id="receiptStage" class="form-select form-select-sm" required>
-                                    <option value="Down_Payment">50% Down Payment</option>
-                                    <option value="Full_Balance">Remaining / Full Balance</option>
-                                </select>
+                        <div id="trackerProofsSection" class="mb-3 d-none">
+                            <h3 class="h6 mb-2">Submitted Receipts</h3>
+                            <div id="trackerProofsList" class="d-flex flex-column gap-2"></div>
+                        </div>
+
+                        <div id="trackerFullyPaidCard" class="p-3 rounded-3 bg-white border border-success-subtle d-none">
+                            <div class="d-flex align-items-center gap-2 text-success fw-semibold mb-2">
+                                <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                                <span>This booking is fully paid!</span>
                             </div>
-                            <div class="col-md-6">
-                                <label for="receiptAmount" class="form-label small">Amount Claimed (₱)</label>
-                                <input type="number" step="0.01" min="1" id="receiptAmount" class="form-control form-control-sm" placeholder="3000" required>
+                            <p class="small text-muted-brand mb-3">No further payment uploads are needed. You can send yourself a digital copy of your official receipt anytime.</p>
+                            <button type="button" class="btn btn-brand btn-sm-touch" id="sendReceiptEmailBtn">
+                                <i class="bi bi-envelope-check" aria-hidden="true"></i>
+                                <span>Send Receipt to Email</span>
+                            </button>
+                        </div>
+
+                        <div id="trackerClosedNotice" class="p-3 rounded-3 bg-white border border-secondary-subtle small text-muted-brand d-none">
+                            Receipt uploads are closed for this booking.
+                        </div>
+
+                        <div id="trackerUploadWrap">
+                            <div id="trackerDpNotice" class="alert alert-success py-2 px-3 small d-none">
+                                Down payment verified! Please upload your receipt for the remaining balance below.
                             </div>
-                            <div class="col-md-6">
-                                <label for="receiptRefNum" class="form-label small">Payment Reference #</label>
-                                <input type="text" id="receiptRefNum" class="form-control form-control-sm" placeholder="e.g. GCASH-123456" required>
-                            </div>
-                            <div class="col-md-6">
-                                <label for="receiptFile" class="form-label small">Receipt Image (JPG/PNG/WEBP)</label>
-                                <input type="file" id="receiptFile" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp" required>
-                            </div>
-                            <div class="col-12 mt-2">
-                                <button type="submit" class="btn btn-brand btn-sm-touch" id="uploadReceiptBtn">
-                                    <i class="bi bi-upload" aria-hidden="true"></i>
-                                    <span>Submit Payment Receipt</span>
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                <h3 class="h6 mb-0">Upload Payment Receipt</h3>
+                                <button type="button" class="btn btn-brand-outline btn-sm d-none" id="sendPartialReceiptBtn">
+                                    <i class="bi bi-envelope" aria-hidden="true"></i>
+                                    <span>Email Current Receipt</span>
                                 </button>
                             </div>
-                        </form>
+                            <form id="uploadReceiptForm" class="row g-2" novalidate>
+                                <div class="col-md-6">
+                                    <label for="receiptStage" class="form-label small">Payment Stage</label>
+                                    <select id="receiptStage" class="form-select form-select-sm" required>
+                                        <option value="Down_Payment">50% Down Payment</option>
+                                        <option value="Full_Balance">Remaining / Full Balance</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="receiptAmount" class="form-label small">Amount Claimed (₱)</label>
+                                    <input type="number" step="0.01" min="1" id="receiptAmount" class="form-control form-control-sm" placeholder="3000" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="receiptRefNum" class="form-label small">Payment Reference #</label>
+                                    <input type="text" id="receiptRefNum" class="form-control form-control-sm" placeholder="e.g. GCASH-123456" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="receiptFile" class="form-label small">Receipt Image (JPG/PNG/WEBP)</label>
+                                    <input type="file" id="receiptFile" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp" required>
+                                </div>
+                                <div class="col-12 mt-2">
+                                    <button type="submit" class="btn btn-brand btn-sm-touch" id="uploadReceiptBtn">
+                                        <i class="bi bi-upload" aria-hidden="true"></i>
+                                        <span>Submit Payment Receipt</span>
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
                     </div>
                 </div>
             </div>
