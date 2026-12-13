@@ -79,7 +79,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (packagesContainer && Array.isArray(catalog.packages) && catalog.packages.length > 0) {
         const preselectPkgId = new URLSearchParams(window.location.search).get('package') || '';
-        const hasMatchingPkg = preselectPkgId !== '' && catalog.packages.some((p) => String(p.id) === preselectPkgId);
+        const slugify = (name) => String(name || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        const matchesPreselect = (pkg) => preselectPkgId !== '' && (String(pkg.id) === preselectPkgId || slugify(pkg.name) === preselectPkgId);
+        const hasMatchingPkg = catalog.packages.some(matchesPreselect);
         const cards = [];
         let firstChecked = false;
         catalog.packages.forEach((pkg) => {
@@ -87,7 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
           tiers.forEach((tier, tierIdx) => {
             const label = `${pkg.name} (${tier.pax_count} pax)`;
             const shouldCheck = hasMatchingPkg
-              ? (String(pkg.id) === preselectPkgId && tierIdx === 0)
+              ? (matchesPreselect(pkg) && tierIdx === 0)
               : !firstChecked;
             const checkedAttr = shouldCheck ? 'checked' : '';
             const selectedClass = shouldCheck ? 'is-selected' : '';
