@@ -1,23 +1,23 @@
 <?php
 require_once dirname(__DIR__) . '/shared/config/config.php';
 require_once SHARED_PATH . '/components/badges.php';
+require_once SHARED_PATH . '/components/cards.php';
 require_once MODULES_PATH . '/packages/data.php';
-require_once MODULES_PATH . '/bookings/availability.php';
 
 $pageTitle = 'Book a Grazing Table';
 $currentPage = 'book';
 $extraCss = ['customer.css', 'booking.css'];
 $extraJs = ['customer.js', 'booking.js'];
 
-$packages = get_grazing_packages();
-$addons = get_grazing_addons();
+$packages = get_live_catalog_packages();
+$addons = get_live_catalog_addons();
 $eventTypes = get_booking_event_types();
-$unavailableDates = get_unavailable_booking_dates();
+$unavailableDates = [];
 $paymentChannels = get_payment_channels();
 
 $preselectedPackage = trim((string) ($_GET['package'] ?? ''));
-if ($preselectedPackage === '' && isset($packages[1])) {
-    $preselectedPackage = $packages[1]['id']; // Default to Classic Grazing Table
+if ($preselectedPackage === '' && isset($packages[0])) {
+    $preselectedPackage = $packages[0]['id'];
 }
 
 require SHARED_PATH . '/components/head.php';
