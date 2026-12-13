@@ -120,4 +120,34 @@ require SHARED_PATH . '/components/sidebar.php';
     </div>
 </section>
 
+<!-- Historical Excel (.xlsx) Importer -->
+<section class="owner-section-card p-3 p-md-4 mt-4" aria-labelledby="excel-import-heading">
+    <h2 id="excel-import-heading" class="h4 mb-1">Import Historical Records (.xlsx)</h2>
+    <p class="small text-muted-brand mb-3">Upload a workbook (supports <code>Mardis.xlsx</code> format or 3-tab <code>Bookings</code> / <code>Stock</code> / <code>Expenses</code>). Preview valid rows before committing.</p>
+    <form id="excelPreviewForm" class="row g-2 align-items-end mb-3" novalidate>
+        <div class="col-md-8">
+            <label for="excelImportFile" class="form-label small">Excel File (.xlsx, max 10 MB)</label>
+            <input type="file" id="excelImportFile" class="form-control" accept=".xlsx" required>
+        </div>
+        <div class="col-md-4">
+            <button type="submit" class="btn btn-brand w-100" id="excelPreviewBtn">
+                <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>
+                <span>Preview Import</span>
+            </button>
+        </div>
+    </form>
+
+    <div id="excelPreviewResult" class="d-none">
+        <div class="d-flex flex-wrap gap-2 mb-3" id="excelPreviewCounts"></div>
+        <div id="excelPreviewErrors" class="alert alert-warning small py-2 px-3 d-none"></div>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-brand-olive" id="excelCommitBtn">
+                <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                <span>Confirm &amp; Commit Import</span>
+            </button>
+            <button type="button" class="btn btn-brand-outline" id="excelCancelPreviewBtn">Clear Preview</button>
+        </div>
+    </div>
+</section>
+
 <?php require SHARED_PATH . '/components/owner-footer.php'; ?>

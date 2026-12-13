@@ -175,4 +175,99 @@ function initReportFiltersAndExport() {
     syncExportHref();
     refreshReports();
   }
+
+  initExcelImporter();
+}
+
+function initExcelImporter() {
+  const previewForm = document.getElementById('excelPreviewForm');
+  const fileInput = document.getElementById('excelImportFile');
+  const resultWrap = document.getElementById('excelPreviewResult');
+  const countsEl = document.getElementById('excelPreviewCounts');
+  const errorsEl = document.getElementById('excelPreviewErrors');
+  const commitBtn = document.getElementById('excelCommitBtn');
+  const clearBtn = document.getElementById('excelCancelPreviewBtn');
+  if (!previewForm || !fileInput) return;
+
+  const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
+  let pendingToken = '';
+
+  function clearPreview() {
+    pendingToken = '';
+    resultWrap?.classList.add('d-none');
+    if (countsEl) countsEl.innerHTML = '';
+    if (errorsEl) { errorsEl.classList.add('d-none'); errorsEl.innerHTML = ''; }
+  }
+
+  clearBtn?.addEventListener('click', () => {
+    previewForm.reset();
+    clearPreview();
+  });
+
+  previewForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!fileInput.files || !fileInput.files[0]) {
+      window.MardiUI?.showToast('Please choose an .xlsx file first.', 'error');
+      return;
+    }
+
+    const fd = new FormData();
+    fd.append('excel_file', fileInput.files[0]);
+    const previewBtn = document.getElementById('excelPreviewBtn');
+    if (previewBtn) previewBtn.disabled = true;
+    try {
+      const data = await window.apiFetch('/api/import/excel_preview.php', { method: 'POST', body: fd });
+      pendingToken = data.import_token || '';
+      const s = data.summary || {};
+      if (countsEl) {
+        countsEl.innerHTML = `
+          <span class="badge rounded-pill text-bg-success">Bookings valid: ${Number(s.bookings_valid || 0)}</span>
+          <span class="badge rounded-pill text-bg-success">Stock valid: ${Number(s.stock_valid || 0)}</span>
+          <span class="badge rounded-pill text-bg-success">Expenses valid: ${Number(s.expenses_valid || 0)}</span>
+          <span class="badge rounded-pill ${Number(s.error_count || 0) > 0 ? 'text-bg-warning text-dark' : 'text-bg-light border text-dark'}">Errors: ${Number(s.error_count || 0)}</span>
+        `;
+      }
+      const errs = Array.isArray(data.errors) ? data.errors : [];
+      if (errorsEl) {
+        if (errs.length > 0) {
+          errorsEl.innerHTML = errs.slice(0, 15).map((msg) => `<div>${esc(msg)}</div>`).join('');
+          errorsEl.classList.remove('d-none');
+        } else {
+          errorsEl.classList.add('d-none');
+        }
+      }
+      resultWrap?.classList.remove('d-none');
+      window.MardiUI?.showToast('Excel preview ready. Review counts and click Commit to import.', 'success');
+    } catch (err) {
+      clearPreview();
+      window.MardiUI?.showToast(err.message || 'Excel preview failed.', 'error');
+    } finally {
+      if (previewBtn) previewBtn.disabled = false;
+    }
+  });
+
+  commitBtn?.addEventListener('click', async () => {
+    if (!pendingToken) {
+      window.MardiUI?.showToast('Run Preview Import first.', 'error');
+      return;
+    }
+    commitBtn.disabled = true;
+    try {
+      const res = await window.apiFetch('/api/import/excel_commit.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ import_token: pendingToken }),
+      });
+      window.MardiUI?.showToast(
+        `Imported: ${res.imported_bookings} bookings, ${res.imported_stock} stock, ${res.imported_expenses} expenses (${res.skipped_duplicates} duplicates skipped).`,
+        'success'
+      );
+      previewForm.reset();
+      clearPreview();
+    } catch (err) {
+      window.MardiUI?.showToast(err.message || 'Excel commit failed.', 'error');
+    } finally {
+      commitBtn.disabled = false;
+    }
+  });
 }
