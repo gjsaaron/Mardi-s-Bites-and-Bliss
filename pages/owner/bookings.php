@@ -37,7 +37,6 @@ require SHARED_PATH . '/components/sidebar.php';
                 <option value="Quote Sent">Quote Sent</option>
                 <option value="Awaiting Down Payment">Awaiting Down Payment</option>
                 <option value="Confirmed">Confirmed</option>
-                <option value="Rescheduled">Rescheduled</option>
                 <option value="Completed">Completed</option>
                 <option value="Cancelled">Cancelled</option>
                 <option value="Rejected">Rejected</option>
