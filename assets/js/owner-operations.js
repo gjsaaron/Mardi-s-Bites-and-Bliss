@@ -304,8 +304,6 @@ async function initPackagesCatalogApi() {
               </div>
             `;
           }).join('');
-          pkgGrid.dataset.mobilePage = '0';
-          window.MardiMobilePager?.apply(pkgGrid, ':scope > div', 'ownerPackagesPager', 5);
         }
       }
 
@@ -327,8 +325,6 @@ async function initPackagesCatalogApi() {
               </div>
             `;
           }).join('');
-          pkgGrid.dataset.mobilePage = '0';
-          window.MardiMobilePager?.apply(pkgGrid, ':scope > div', 'ownerPackagesPager', 5);
         }
       }
     } catch (err) {
