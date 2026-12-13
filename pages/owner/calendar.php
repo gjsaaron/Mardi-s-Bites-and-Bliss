@@ -61,14 +61,19 @@ require SHARED_PATH . '/components/sidebar.php';
             </button>
         </div>
     </div>
+    <div class="owner-calendar-grid d-none d-md-grid mb-2" aria-hidden="true">
+        <div class="text-center small fw-semibold text-muted-brand py-1">Sun</div>
+        <div class="text-center small fw-semibold text-muted-brand py-1">Mon</div>
+        <div class="text-center small fw-semibold text-muted-brand py-1">Tue</div>
+        <div class="text-center small fw-semibold text-muted-brand py-1">Wed</div>
+        <div class="text-center small fw-semibold text-muted-brand py-1">Thu</div>
+        <div class="text-center small fw-semibold text-muted-brand py-1">Fri</div>
+        <div class="text-center small fw-semibold text-muted-brand py-1">Sat</div>
+    </div>
     <div class="owner-calendar-grid" id="calMonthGrid">
-        <?php for ($day = 1; $day <= $daysInMonth; $day++): ?>
-            <div class="owner-calendar-cell">
-                <div class="d-flex justify-content-between align-items-center small fw-bold">
-                    <span><?= e((string) $day) ?></span>
-                </div>
-            </div>
-        <?php endfor; ?>
+        <div class="owner-calendar-cell" style="grid-column: 1 / -1;">
+            <p class="small text-muted-brand mb-0">Loading calendar...</p>
+        </div>
     </div>
 </section>
 

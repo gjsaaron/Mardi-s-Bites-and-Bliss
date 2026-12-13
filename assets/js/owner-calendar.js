@@ -95,8 +95,11 @@ function addDaysIso(iso, delta) {
   return toLocalIso(dt);
 }
 
+let activeCalendarRequestId = 0;
+
 async function loadLiveCalendar(year, month) {
   if (!window.apiFetch) return;
+  const requestId = ++activeCalendarRequestId;
   const monthGrid = document.getElementById('calMonthGrid');
   const monthTitle = document.getElementById('calMonthTitle');
   const weekGrid = document.getElementById('calWeekGrid');
@@ -108,6 +111,9 @@ async function loadLiveCalendar(year, month) {
     const labelDate = new Date(year, month - 1, 1);
     monthTitle.textContent = labelDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   }
+  if (monthGrid) {
+    monthGrid.innerHTML = '<div class="owner-calendar-cell" style="grid-column: 1 / -1;"><p class="small text-muted-brand mb-0">Loading month...</p></div>';
+  }
 
   const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
   const baseUrl = window.BASE_URL || '/Mardi-s-Bites-and-Bliss';
@@ -115,6 +121,7 @@ async function loadLiveCalendar(year, month) {
 
   try {
     const data = await window.apiFetch(`/api/bookings/calendar.php?year=${year}&month=${month}`);
+    if (requestId !== activeCalendarRequestId) return;
     const days = Array.isArray(data.days) ? data.days : [];
 
     // Build lookup maps for events and -3d prep milestones
@@ -154,7 +161,11 @@ async function loadLiveCalendar(year, month) {
     }
 
     if (monthGrid) {
-      monthGrid.innerHTML = days.map((d) => {
+      const firstDayIndex = new Date(year, month - 1, 1).getDay();
+      const leadingSpacers = Array.from({ length: firstDayIndex }, () =>
+        '<div class="owner-calendar-cell d-none d-md-flex bg-transparent border-0 opacity-25" aria-hidden="true"></div>'
+      ).join('');
+      monthGrid.innerHTML = leadingSpacers + days.map((d) => {
         const dayNum = parseInt(String(d.date || '').split('-')[2] || '0', 10);
         const isToday = d.date === todayIso;
         const events = Array.isArray(d.events) ? d.events : [];
