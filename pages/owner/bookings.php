@@ -52,7 +52,7 @@ require SHARED_PATH . '/components/sidebar.php';
             <tr>
                 <th>Reference</th>
                 <th>Event &amp; Customer</th>
-                <th>Event Date &amp; Package</th>
+                <th>Event Date &amp; Source</th>
                 <th>Total / Balance</th>
                 <th>Status</th>
                 <th>Actions</th>
