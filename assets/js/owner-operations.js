@@ -103,16 +103,8 @@ function initInventoryFilterAndRestock() {
                 <div class="d-flex flex-wrap gap-1">
                   <button type="button"
                           class="btn btn-brand-outline btn-sm-touch"
-                          data-bs-toggle="modal"
-                          data-bs-target="#restockModal"
-                          data-restock-id="${item.id}"
-                          data-restock-item="${esc(item.item_name)}">
-                    Adjust
-                  </button>
-                  <button type="button"
-                          class="btn btn-brand-outline btn-sm-touch"
                           data-edit-inventory-id="${item.id}">
-                    Edit
+                    Edit / Adjust
                   </button>
                   <button type="button"
                           class="btn btn-outline-danger btn-sm-touch"
@@ -152,9 +144,10 @@ function initInventoryFilterAndRestock() {
       if (stockWrap) stockWrap.classList.remove('d-none');
       if (stockEl) { stockEl.required = true; stockEl.value = '10'; }
       if (activeEl) activeEl.checked = true;
+      document.getElementById('editStockAdjustWrap')?.classList.add('d-none');
     });
 
-    // Edit & Delete button handlers
+    // Edit / Adjust & Delete button handlers
     tableBody.addEventListener('click', async (e) => {
       const editBtn = e.target.closest('[data-edit-inventory-id]');
       if (editBtn) {
@@ -163,7 +156,7 @@ function initInventoryFilterAndRestock() {
         if (!item) return;
 
         document.getElementById('editInventoryId').value = String(item.id);
-        document.getElementById('addInventoryItemModalLabel').textContent = 'Edit Inventory Item';
+        document.getElementById('addInventoryItemModalLabel').textContent = 'Edit / Adjust Inventory Item';
         document.getElementById('newItemName').value = item.item_name || '';
         document.getElementById('newItemCategory').value = item.category || '';
         document.getElementById('newItemUnit').value = item.unit_of_measure || '';
@@ -175,6 +168,17 @@ function initInventoryFilterAndRestock() {
         const stockEl = document.getElementById('newItemStock');
         if (stockWrap) stockWrap.classList.add('d-none');
         if (stockEl) { stockEl.required = false; stockEl.value = String(item.current_stock ?? 0); }
+
+        const adjWrap = document.getElementById('editStockAdjustWrap');
+        const adjCur = document.getElementById('editCurrentStockDisplay');
+        const adjType = document.getElementById('editAdjustType');
+        const adjQty = document.getElementById('editAdjustQty');
+        const adjRem = document.getElementById('editAdjustRemarks');
+        if (adjWrap) adjWrap.classList.remove('d-none');
+        if (adjCur) adjCur.textContent = `Current: ${Number(item.current_stock ?? 0)} ${item.unit_of_measure || ''}`;
+        if (adjType) adjType.value = '';
+        if (adjQty) adjQty.value = '';
+        if (adjRem) adjRem.value = '';
 
         const modalEl = document.getElementById('addInventoryItemModal');
         if (modalEl && typeof bootstrap !== 'undefined') {
@@ -873,6 +877,15 @@ function initStandardOwnerForms() {
 
       if (cfg.id === 'addInventoryItemForm' && window.apiFetch) {
         const editId = document.getElementById('editInventoryId')?.value || '';
+        const adjType = document.getElementById('editAdjustType')?.value || '';
+        const adjQty = parseFloat(document.getElementById('editAdjustQty')?.value || '0');
+        const adjRemarks = document.getElementById('editAdjustRemarks')?.value.trim() || 'Adjustment';
+
+        if (editId && adjType && !(adjQty > 0)) {
+          window.MardiUI?.showToast('Enter a quantity greater than zero for stock adjustment.', 'error');
+          return;
+        }
+
         try {
           await window.apiFetch('/api/inventory/save.php', {
             method: 'POST',
@@ -888,6 +901,20 @@ function initStandardOwnerForms() {
               is_active: document.getElementById('newItemIsActive')?.checked ?? true,
             }),
           });
+
+          if (editId && adjType && adjQty > 0) {
+            await window.apiFetch('/api/inventory/adjust.php', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                inventory_item_id: parseInt(editId, 10),
+                change_type: adjType,
+                quantity_change: adjQty,
+                remarks: adjRemarks,
+              }),
+            });
+          }
+
           if (typeof reloadInventoryFn === 'function') await reloadInventoryFn();
         } catch (err) {
           window.MardiUI?.showToast(err.message || 'Failed to save inventory item.', 'error');

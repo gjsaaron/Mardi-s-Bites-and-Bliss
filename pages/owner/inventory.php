@@ -167,6 +167,31 @@ require SHARED_PATH . '/components/sidebar.php';
                         <input class="form-check-input" type="checkbox" id="newItemIsActive" checked>
                         <label class="form-check-label" for="newItemIsActive">Item Active</label>
                     </div>
+                    <div id="editStockAdjustWrap" class="border-top pt-3 d-none">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fw-semibold small">Adjust Stock (Optional)</span>
+                            <span class="badge rounded-pill text-bg-light border text-dark" id="editCurrentStockDisplay">Current: 0</span>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label for="editAdjustType" class="form-label small">Adjustment Type</label>
+                                <select id="editAdjustType" class="form-select form-select-sm">
+                                    <option value="">No stock change</option>
+                                    <option value="Stock_In">Stock In (+)</option>
+                                    <option value="Manual_Usage">Manual Usage (-)</option>
+                                    <option value="Spoilage_Adjustment">Spoilage / Damage (-)</option>
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label for="editAdjustQty" class="form-label small">Quantity</label>
+                                <input type="number" step="0.01" min="0" id="editAdjustQty" class="form-control form-control-sm" placeholder="0">
+                            </div>
+                            <div class="col-12">
+                                <label for="editAdjustRemarks" class="form-label small">Remarks / Supplier (Optional)</label>
+                                <input type="text" id="editAdjustRemarks" class="form-control form-control-sm" maxlength="1000" placeholder="e.g. S&amp;R / Event prep">
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-brand-outline btn-sm-touch" data-bs-dismiss="modal">Cancel</button>
