@@ -24,7 +24,7 @@ function initBookingsListApi() {
   const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
   const formatPeso = window.MardiHelpers ? window.MardiHelpers.formatPeso : (v) => `₱${Number(v || 0).toFixed(2)}`;
   const baseUrl = window.BASE_URL || '/Mardi-s-Bites-and-Bliss';
-  const getPageLimit = () => (window.MardiMobilePager?.isMobile() ? 5 : 20);
+  const getPageLimit = () => 5;
   let currentOffset = 0;
   let totalRows = 0;
   let debounceTimer = null;

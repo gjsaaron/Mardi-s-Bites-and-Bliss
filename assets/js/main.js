@@ -347,7 +347,7 @@ window.MardiMobilePager = {
     const items = Array.from(container.querySelectorAll(itemSelector));
     let pagerEl = document.getElementById(pagerId);
 
-    if (!this.isMobile() || items.length <= perPage) {
+    if (items.length <= perPage) {
       items.forEach((el) => el.classList.remove('d-none'));
       if (pagerEl) pagerEl.classList.add('d-none');
       return;

@@ -304,6 +304,8 @@ async function initPackagesCatalogApi() {
               </div>
             `;
           }).join('');
+          pkgGrid.dataset.mobilePage = '0';
+          window.MardiMobilePager?.apply(pkgGrid, ':scope > div', 'ownerPackagesPager', 5);
         }
       }
 
@@ -325,6 +327,8 @@ async function initPackagesCatalogApi() {
               </div>
             `;
           }).join('');
+          pkgGrid.dataset.mobilePage = '0';
+          window.MardiMobilePager?.apply(pkgGrid, ':scope > div', 'ownerPackagesPager', 5);
         }
       }
     } catch (err) {
@@ -564,7 +568,7 @@ async function initCustomersApi() {
   const nextBtn = document.getElementById('customersNextPage');
   const pageInfo = document.getElementById('customersPaginationInfo');
 
-  const getLimit = () => (window.MardiMobilePager?.isMobile() ? 5 : 20);
+  const getLimit = () => 5;
   let currentOffset = 0;
   let totalRows = 0;
 
@@ -703,7 +707,7 @@ async function initPaymentsAndExpensesApi() {
   }
 
   if (expensesBody) {
-    const getExpLimit = () => (window.MardiMobilePager?.isMobile() ? 5 : 20);
+    const getExpLimit = () => 5;
     let expOffset = 0;
     let expensesById = {};
 
