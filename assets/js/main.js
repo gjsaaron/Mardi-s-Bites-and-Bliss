@@ -13,29 +13,25 @@ let mbbActiveRequests = 0;
 
 function setBackgroundLoading(isLoading) {
   if (!document.body) return;
-  let bar = document.getElementById('mbbGlobalLoaderBar');
-  let pill = document.getElementById('mbbGlobalLoaderPill');
+  let overlay = document.getElementById('mbbGlobalLoaderOverlay');
 
-  if (!bar) {
-    bar = document.createElement('div');
-    bar.id = 'mbbGlobalLoaderBar';
-    bar.className = 'mbb-loader-bar';
-    bar.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(bar);
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'mbbGlobalLoaderOverlay';
+    overlay.className = 'mbb-loader-overlay';
+    overlay.setAttribute('role', 'status');
+    overlay.setAttribute('aria-live', 'polite');
+    overlay.innerHTML = `
+      <div class="mbb-loader-card">
+        <div class="mbb-loader-spinner" aria-hidden="true"></div>
+        <div class="mbb-loader-title">Please wait</div>
+        <div class="mbb-loader-sub">Loading your request...</div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
   }
 
-  if (!pill) {
-    pill = document.createElement('div');
-    pill.id = 'mbbGlobalLoaderPill';
-    pill.className = 'mbb-loader-pill';
-    pill.setAttribute('role', 'status');
-    pill.setAttribute('aria-live', 'polite');
-    pill.innerHTML = '<span class="spinner-border" aria-hidden="true"></span><span>Loading...</span>';
-    document.body.appendChild(pill);
-  }
-
-  bar.classList.toggle('is-active', isLoading);
-  pill.classList.toggle('is-active', isLoading);
+  overlay.classList.toggle('is-active', isLoading);
 }
 
 async function apiFetch(path, options = {}) {
