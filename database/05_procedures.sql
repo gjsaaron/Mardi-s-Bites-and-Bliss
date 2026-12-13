@@ -2013,6 +2013,7 @@ $$;
 
 
 -- 20. Admin Save Site Settings
+DROP PROCEDURE IF EXISTS sp_save_site_settings(TEXT, TEXT, TEXT, TEXT, INTEGER, INTEGER, INTEGER, INTEGER);
 CREATE OR REPLACE PROCEDURE sp_save_site_settings(
     p_business_name          TEXT,
     p_contact_phone          TEXT,
@@ -2021,7 +2022,8 @@ CREATE OR REPLACE PROCEDURE sp_save_site_settings(
     p_down_payment_percent   INTEGER,
     p_prep_lead_days         INTEGER,
     p_reminder_lead_days     INTEGER,
-    p_default_daily_capacity INTEGER
+    p_default_daily_capacity INTEGER,
+    p_payment_channels       JSONB DEFAULT '[]'::JSONB
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -2055,11 +2057,12 @@ BEGIN
 
     INSERT INTO site_settings (
         id, business_name, contact_phone, contact_email, gcash_number,
-        down_payment_percent, prep_lead_days, reminder_lead_days, default_daily_capacity, updated_at
+        down_payment_percent, prep_lead_days, reminder_lead_days, default_daily_capacity, payment_channels, updated_at
     )
     VALUES (
         1, TRIM(p_business_name), TRIM(p_contact_phone), TRIM(p_contact_email), TRIM(p_gcash_number),
-        p_down_payment_percent, p_prep_lead_days, p_reminder_lead_days, p_default_daily_capacity, NOW()
+        p_down_payment_percent, p_prep_lead_days, p_reminder_lead_days, p_default_daily_capacity,
+        COALESCE(p_payment_channels, '[]'::JSONB), NOW()
     )
     ON CONFLICT (id) DO UPDATE
     SET business_name          = EXCLUDED.business_name,
@@ -2070,6 +2073,7 @@ BEGIN
         prep_lead_days         = EXCLUDED.prep_lead_days,
         reminder_lead_days     = EXCLUDED.reminder_lead_days,
         default_daily_capacity = EXCLUDED.default_daily_capacity,
+        payment_channels       = EXCLUDED.payment_channels,
         updated_at             = NOW();
 END;
 $$;

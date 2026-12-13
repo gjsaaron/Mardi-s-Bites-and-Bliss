@@ -170,10 +170,15 @@ DO UPDATE SET required_quantity = EXCLUDED.required_quantity;
 -- 9. Default Site Settings
 INSERT INTO site_settings (
     id, business_name, contact_phone, contact_email, gcash_number,
-    down_payment_percent, prep_lead_days, reminder_lead_days, default_daily_capacity
+    down_payment_percent, prep_lead_days, reminder_lead_days, default_daily_capacity, payment_channels
 )
 VALUES (
     1, 'Mardi''s Bites & Bliss', '+63 917 555 0148', 'hello@mardisbites.ph', '0917 555 0148',
-    50, 3, 2, 3
+    50, 3, 2, 3,
+    '[
+        {"method":"GCash","account_name":"Mardi''s Bites & Bliss","account_number":"0917 555 0148","qr_image":""},
+        {"method":"Maya","account_name":"Mardi''s Bites & Bliss","account_number":"0917 555 0148","qr_image":""},
+        {"method":"Bank Transfer (BPI)","account_name":"Mardi''s Bites & Bliss Catering","account_number":"1234-5678-90","qr_image":""}
+    ]'::JSONB
 )
 ON CONFLICT (id) DO NOTHING;

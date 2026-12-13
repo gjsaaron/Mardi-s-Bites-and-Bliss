@@ -1747,6 +1747,7 @@ $$;
 
 
 -- 28. Site Settings Read
+DROP FUNCTION IF EXISTS fn_get_site_settings();
 CREATE OR REPLACE FUNCTION fn_get_site_settings()
 RETURNS TABLE (
     business_name          VARCHAR(160),
@@ -1757,6 +1758,7 @@ RETURNS TABLE (
     prep_lead_days         INTEGER,
     reminder_lead_days     INTEGER,
     default_daily_capacity INTEGER,
+    payment_channels       JSONB,
     updated_at             TIMESTAMPTZ
 )
 LANGUAGE sql
@@ -1772,6 +1774,7 @@ AS $$
         s.prep_lead_days,
         s.reminder_lead_days,
         s.default_daily_capacity,
+        s.payment_channels,
         s.updated_at
     FROM site_settings s
     WHERE s.id = 1;

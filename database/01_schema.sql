@@ -213,5 +213,6 @@ CREATE TABLE IF NOT EXISTS site_settings (
     prep_lead_days         INTEGER NOT NULL DEFAULT 3 CHECK (prep_lead_days BETWEEN 1 AND 14),
     reminder_lead_days     INTEGER NOT NULL DEFAULT 2 CHECK (reminder_lead_days BETWEEN 1 AND 14),
     default_daily_capacity INTEGER NOT NULL DEFAULT 3 CHECK (default_daily_capacity BETWEEN 1 AND 20),
+    payment_channels       JSONB NOT NULL DEFAULT '[]'::JSONB,
     updated_at             TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
