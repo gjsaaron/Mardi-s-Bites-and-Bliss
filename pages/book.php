@@ -438,7 +438,7 @@ require SHARED_PATH . '/components/navbar.php';
             </div>
 
             <div class="d-flex flex-wrap justify-content-center gap-3">
-                <a class="btn btn-brand" href="<?= BASE_URL ?>/pages/contact.php#booking-tracker">Track Booking &amp; Upload Receipt</a>
+                <a class="btn btn-brand" href="<?= BASE_URL ?>/pages/track.php">Track Booking &amp; Upload Receipt</a>
                 <a class="btn btn-brand-outline" href="<?= BASE_URL ?>/index.php">Back to Home</a>
                 <a class="btn btn-brand-outline" href="<?= BASE_URL ?>/pages/book.php">Book Another Event</a>
             </div>

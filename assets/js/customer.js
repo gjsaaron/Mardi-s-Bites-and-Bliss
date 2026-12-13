@@ -260,6 +260,18 @@ function initBookingTracker() {
     }
   });
 
+  // Auto-fill and lookup if ?ref=...&contact=... are passed (e.g. from email button)
+  const urlParams = new URLSearchParams(window.location.search);
+  const preRef = urlParams.get('ref') || '';
+  const preContact = urlParams.get('contact') || '';
+  if (preRef) document.getElementById('trackRefCode').value = preRef;
+  if (preContact) document.getElementById('trackContact').value = preContact;
+  if (preRef && preContact) {
+    activeRef = preRef.trim();
+    activeContact = preContact.trim();
+    refreshBooking().catch(() => {});
+  }
+
   if (receiptForm) {
     receiptForm.addEventListener('submit', async (e) => {
       e.preventDefault();

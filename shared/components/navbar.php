@@ -44,7 +44,7 @@ $activeNav = $currentPage ?? '';
                 </li>
             </ul>
             <div class="d-flex flex-wrap align-items-center gap-2 ms-lg-auto">
-                <a class="btn btn-brand-outline btn-nav-track" href="<?= BASE_URL ?>/pages/contact.php#booking-tracker">
+                <a class="btn btn-brand-outline btn-nav-track" href="<?= BASE_URL ?>/pages/track.php">
                     <i class="bi bi-search" aria-hidden="true"></i>
                     <span>Track Your Booking</span>
                 </a>
