@@ -39,6 +39,14 @@ class CustomerService
         }
 
         $total = count($rows) > 0 ? (int) $rows[0]['total_count'] : 0;
+        if ($total === 0 && $pg['offset'] > 0) {
+            $probe = dbFetchOne(
+                'SELECT total_count FROM fn_list_customers($1, $2, 1, 0)',
+                [$repeatOnly ? 'true' : 'false', $search],
+                'admin'
+            );
+            $total = is_array($probe) ? (int) ($probe['total_count'] ?? 0) : 0;
+        }
         $mapped = array_map(static fn (array $r): array => [
             'id'                   => (int) $r['id'],
             'full_name'            => (string) $r['full_name'],

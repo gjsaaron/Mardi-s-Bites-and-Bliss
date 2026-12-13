@@ -42,6 +42,14 @@ class InventoryService
         }
 
         $total = count($rows) > 0 ? (int) $rows[0]['total_count'] : 0;
+        if ($total === 0 && $pg['offset'] > 0) {
+            $probe = dbFetchOne(
+                'SELECT total_count FROM fn_list_inventory_items($1, $2, $3, 1, 0)',
+                [$category, $lowStockOnly ? 'true' : 'false', $search],
+                'admin'
+            );
+            $total = is_array($probe) ? (int) ($probe['total_count'] ?? 0) : 0;
+        }
         $mapped = array_map(static fn (array $r): array => [
             'id'                => (int) $r['id'],
             'item_name'         => (string) $r['item_name'],
@@ -180,6 +188,14 @@ class InventoryService
         }
 
         $total = count($rows) > 0 ? (int) $rows[0]['total_count'] : 0;
+        if ($total === 0 && $pg['offset'] > 0) {
+            $probe = dbFetchOne(
+                'SELECT total_count FROM fn_list_inventory_logs($1, 1, 0)',
+                [$itemId],
+                'admin'
+            );
+            $total = is_array($probe) ? (int) ($probe['total_count'] ?? 0) : 0;
+        }
         $mapped = array_map(static fn (array $r): array => [
             'id'                 => (int) $r['id'],
             'inventory_item_id'  => (int) $r['inventory_item_id'],

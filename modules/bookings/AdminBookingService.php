@@ -48,6 +48,14 @@ class AdminBookingService
         }
 
         $total = count($rows) > 0 ? (int) $rows[0]['total_count'] : 0;
+        if ($total === 0 && $pg['offset'] > 0) {
+            $probe = dbFetchOne(
+                'SELECT total_count FROM fn_list_admin_bookings($1, $2, $3, $4, 1, 0)',
+                [$status, $dateFrom, $dateTo, $search],
+                'admin'
+            );
+            $total = is_array($probe) ? (int) ($probe['total_count'] ?? 0) : 0;
+        }
         $mapped = array_map(static function (array $r): array {
             return [
                 'id'                    => (int) $r['id'],

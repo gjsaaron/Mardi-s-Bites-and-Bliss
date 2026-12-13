@@ -96,6 +96,14 @@ class FinanceService
         }
 
         $total = count($rows) > 0 ? (int) $rows[0]['total_count'] : 0;
+        if ($total === 0 && $pg['offset'] > 0) {
+            $probe = dbFetchOne(
+                'SELECT total_count FROM fn_list_ledger($1, $2, $3, $4, $5, 1, 0)',
+                [$type, $category, $from, $to, $search],
+                'admin'
+            );
+            $total = is_array($probe) ? (int) ($probe['total_count'] ?? 0) : 0;
+        }
         $mapped = array_map(static fn (array $r): array => [
             'id'               => (int) $r['id'],
             'booking_id'       => $r['booking_id'] !== null ? (int) $r['booking_id'] : null,

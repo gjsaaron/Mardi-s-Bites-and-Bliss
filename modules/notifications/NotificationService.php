@@ -37,6 +37,17 @@ class NotificationService
 
         $total = count($rows) > 0 ? (int) $rows[0]['total_count'] : 0;
         $unreadCount = count($rows) > 0 ? (int) $rows[0]['unread_count'] : 0;
+        if ($total === 0 && $pg['offset'] > 0) {
+            $probe = dbFetchOne(
+                'SELECT total_count, unread_count FROM fn_list_notifications($1, 1, 0)',
+                [$unreadOnly ? 'true' : 'false'],
+                'admin'
+            );
+            if (is_array($probe)) {
+                $total = (int) ($probe['total_count'] ?? 0);
+                $unreadCount = (int) ($probe['unread_count'] ?? 0);
+            }
+        }
 
         $mapped = array_map(static fn (array $r): array => [
             'id'                        => (int) $r['id'],
