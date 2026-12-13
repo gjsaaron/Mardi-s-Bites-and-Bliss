@@ -1,8 +1,11 @@
 <?php
 require_once dirname(__DIR__, 2) . '/shared/config/config.php';
+require_once SHARED_PATH . '/helpers/auth_guard.php';
+if (getAuthenticatedAdmin() === null) {
+    header('Location: ' . BASE_URL . '/pages/owner/login.php');
+    exit;
+}
 require_once SHARED_PATH . '/components/badges.php';
-require_once MODULES_PATH . '/owner/data.php';
-require_once MODULES_PATH . '/owner/operations-data.php';
 
 $pageTitle = 'Reports';
 $ownerPageHeading = 'Sales & Operations Reports';
@@ -11,15 +14,6 @@ $bodyClass = 'owner-body';
 $extraCss = ['owner.css'];
 $includeChartJs = true;
 $extraJs = ['owner-reports.js'];
-
-$reports = get_reports_summary();
-$bookings = get_owner_bookings();
-
-$chartPayload = [
-    'labels' => array_column($reports['monthly'], 'period'),
-    'revenue' => array_column($reports['monthly'], 'revenue'),
-    'expenses' => array_column($reports['monthly'], 'expenses'),
-];
 
 require SHARED_PATH . '/components/head.php';
 require SHARED_PATH . '/components/sidebar.php';
@@ -31,86 +25,74 @@ require SHARED_PATH . '/components/sidebar.php';
         <div class="col-md-5">
             <span class="form-label d-block">Summary View</span>
             <div class="d-flex flex-wrap gap-2">
-                <button type="button" class="btn btn-brand btn-sm-touch" data-report-view="weekly">Weekly</button>
-                <button type="button" class="btn btn-brand-outline btn-sm-touch" data-report-view="monthly">Monthly</button>
+                <button type="button" class="btn btn-brand btn-sm-touch" data-report-view="monthly">Monthly</button>
+                <button type="button" class="btn btn-brand-outline btn-sm-touch" data-report-view="by-package">By Package</button>
                 <button type="button" class="btn btn-brand-outline btn-sm-touch" data-report-view="per-event">Per-Event</button>
             </div>
         </div>
         <div class="col-6 col-md-3">
             <label for="reportStartDate" class="form-label">From</label>
-            <input type="date" id="reportStartDate" class="form-control" value="<?= e(date('Y-m-01')) ?>">
+            <input type="date" id="reportStartDate" class="form-control" value="<?= e(date('Y-01-01')) ?>">
         </div>
         <div class="col-6 col-md-3">
             <label for="reportEndDate" class="form-label">To</label>
-            <input type="date" id="reportEndDate" class="form-control" value="<?= e(date('Y-m-t')) ?>">
+            <input type="date" id="reportEndDate" class="form-control" value="<?= e(date('Y-12-31')) ?>">
+        </div>
+        <div class="col-12 col-md-1 text-md-end">
+            <a id="exportCsvLink"
+               class="btn btn-brand-outline btn-sm-touch w-100"
+               href="<?= BASE_URL ?>/api/finance/export_csv.php?report_type=cashflow&date_from=<?= e(date('Y-01-01')) ?>&date_to=<?= e(date('Y-12-31')) ?>"
+               title="Export Cashflow CSV">
+                <i class="bi bi-download" aria-hidden="true"></i>
+                <span class="d-md-none ms-1">Export CSV</span>
+            </a>
         </div>
     </div>
 </section>
 
 <!-- Revenue vs Expenses Chart -->
-<section class="owner-section-card p-3 p-md-4 mb-4" aria-label="Revenue vs Expenses Chart">
-    <h2 class="h4 mb-3">Revenue vs. Expenses</h2>
+<section class="owner-section-card p-3 p-md-4 mb-4" aria-label="Revenue Chart">
+    <h2 class="h4 mb-3">Sales Overview</h2>
     <div class="sales-chart-wrap">
         <canvas id="ownerReportsChart"
                 role="img"
-                aria-label="Bar chart comparing monthly revenue and expenses"
-                data-chart="<?= e(json_encode($chartPayload, JSON_THROW_ON_ERROR)) ?>"></canvas>
-    </div>
-</section>
-
-<!-- Weekly Table -->
-<section data-report-panel="weekly" aria-label="Weekly summary">
-    <h2 class="h4 mb-3">Weekly Summary</h2>
-    <div class="brand-table-wrap">
-        <table class="table table-striped brand-table">
-            <thead>
-                <tr>
-                    <th>Period</th>
-                    <th>Events</th>
-                    <th>Revenue</th>
-                    <th>Expenses</th>
-                    <th>Net</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php foreach ($reports['weekly'] as $row): ?>
-                    <tr>
-                        <td class="fw-semibold"><?= e($row['period']) ?></td>
-                        <td><?= e((string) $row['events']) ?></td>
-                        <td><?= e(format_peso($row['revenue'])) ?></td>
-                        <td><?= e(format_peso($row['expenses'])) ?></td>
-                        <td class="fw-bold text-olive"><?= e(format_peso($row['revenue'] - $row['expenses'])) ?></td>
-                    </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
+                aria-label="Bar chart of monthly sales"></canvas>
     </div>
 </section>
 
 <!-- Monthly Table -->
-<section class="d-none" data-report-panel="monthly" aria-label="Monthly summary">
+<section data-report-panel="monthly" aria-label="Monthly summary">
     <h2 class="h4 mb-3">Monthly Summary</h2>
     <div class="brand-table-wrap">
         <table class="table table-striped brand-table">
             <thead>
                 <tr>
                     <th>Month</th>
-                    <th>Events</th>
-                    <th>Revenue</th>
-                    <th>Expenses</th>
-                    <th>Net</th>
+                    <th>Bookings</th>
+                    <th>Sales</th>
                 </tr>
             </thead>
-            <tbody>
-                <?php foreach ($reports['monthly'] as $row): ?>
-                    <tr>
-                        <td class="fw-semibold"><?= e($row['period']) ?></td>
-                        <td><?= e((string) $row['events']) ?></td>
-                        <td><?= e(format_peso($row['revenue'])) ?></td>
-                        <td><?= e(format_peso($row['expenses'])) ?></td>
-                        <td class="fw-bold text-olive"><?= e(format_peso($row['revenue'] - $row['expenses'])) ?></td>
-                    </tr>
-                <?php endforeach; ?>
+            <tbody id="reportMonthlyBody">
+                <tr><td colspan="3" class="text-center text-muted-brand py-4">Loading monthly summary...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- By Package Table -->
+<section class="d-none" data-report-panel="by-package" aria-label="By package summary">
+    <h2 class="h4 mb-3">Sales by Package</h2>
+    <div class="brand-table-wrap">
+        <table class="table table-striped brand-table">
+            <thead>
+                <tr>
+                    <th>Package</th>
+                    <th>Bookings</th>
+                    <th>Total Sales</th>
+                </tr>
+            </thead>
+            <tbody id="reportPackageBody">
+                <tr><td colspan="3" class="text-center text-muted-brand py-4">Loading package summary...</td></tr>
             </tbody>
         </table>
     </div>
@@ -125,23 +107,14 @@ require SHARED_PATH . '/components/sidebar.php';
                 <tr>
                     <th>Reference</th>
                     <th>Event</th>
-                    <th>Guests</th>
+                    <th>Date</th>
                     <th>Total</th>
                     <th>Paid</th>
                     <th>Status</th>
                 </tr>
             </thead>
-            <tbody>
-                <?php foreach ($bookings as $b): ?>
-                    <tr>
-                        <td class="fw-semibold">#<?= e($b['id']) ?></td>
-                        <td><?= e($b['event_name']) ?></td>
-                        <td><?= e((string) $b['guests']) ?></td>
-                        <td><?= e(format_peso($b['total_amount'])) ?></td>
-                        <td><?= e(format_peso($b['paid_amount'])) ?></td>
-                        <td><?= render_status_badge($b['status']) ?></td>
-                    </tr>
-                <?php endforeach; ?>
+            <tbody id="reportEventsBody">
+                <tr><td colspan="6" class="text-center text-muted-brand py-4">Loading event summary...</td></tr>
             </tbody>
         </table>
     </div>

@@ -9,7 +9,7 @@ $currentPage = 'tables';
 $extraCss = ['customer.css'];
 $extraJs = ['customer.js'];
 
-$packages = get_grazing_packages();
+$packages = get_live_catalog_packages();
 $categories = array_values(array_unique(array_column($packages, 'category')));
 
 require SHARED_PATH . '/components/head.php';

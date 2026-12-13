@@ -1,5 +1,10 @@
 <?php
 require_once dirname(__DIR__, 2) . '/shared/config/config.php';
+require_once SHARED_PATH . '/helpers/auth_guard.php';
+if (getAuthenticatedAdmin() === null) {
+    header('Location: ' . BASE_URL . '/pages/owner/login.php');
+    exit;
+}
 require_once SHARED_PATH . '/components/badges.php';
 require_once SHARED_PATH . '/components/states.php';
 require_once MODULES_PATH . '/owner/data.php';
@@ -33,8 +38,37 @@ require SHARED_PATH . '/components/sidebar.php';
 ?>
 
 <p class="text-muted-brand mb-4">
-    Welcome back, Mardi. Here is your weekly schedule, prep reminders, stock alerts, and balances.
+    Welcome back, <span id="dashAdminName">Admin</span>. Here is your live weekly schedule, stock health, pending requests, and balances.
 </p>
+
+<!-- Live KPI Summary Cards -->
+<section class="row g-3 mb-4" aria-label="Dashboard overview">
+    <div class="col-6 col-lg-3">
+        <div class="owner-section-card p-3 h-100">
+            <div class="small text-muted-brand">Upcoming (7 Days)</div>
+            <div class="fs-4 fw-bold text-olive" id="kpiUpcomingCount">0</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="owner-section-card p-3 h-100">
+            <div class="small text-muted-brand">Pending Reviews &amp; Receipts</div>
+            <div class="fs-4 fw-bold text-chocolate" id="kpiPendingCount">0</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="owner-section-card p-3 h-100">
+            <div class="small text-muted-brand">Low-Stock Alerts</div>
+            <div class="fs-4 fw-bold" id="kpiLowStockCount">0</div>
+            <div class="small text-muted-brand" id="kpiInventoryTotal">0 tracked items</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="owner-section-card p-3 h-100">
+            <div class="small text-muted-brand">Year-to-Date Sales</div>
+            <div class="fs-4 fw-bold text-olive" id="kpiTotalSales">₱0.00</div>
+        </div>
+    </div>
+</section>
 
 <!-- 1. Weekly Schedule -->
 <section class="mb-4" aria-labelledby="dash-weekly-heading">
@@ -46,53 +80,25 @@ require SHARED_PATH . '/components/sidebar.php';
         </a>
     </div>
 
-    <?php if (empty($weeklyEvents)): ?>
+    <div id="dashWeeklyEmpty">
         <?= render_empty_state('No Events This Week', 'Your upcoming events for the next 7 days will appear here.', 'bi-calendar-check') ?>
-    <?php else: ?>
-        <div class="brand-table-wrap">
-            <table class="table table-striped brand-table">
-                <thead>
-                    <tr>
-                        <th>Event Date &amp; Time</th>
-                        <th>Event &amp; Venue</th>
-                        <th>Guests</th>
-                        <th>Prep Starts (-3d)</th>
-                        <th>Reminder (-2d)</th>
-                        <th>Status</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($weeklyEvents as $event): ?>
-                        <?php
-                        $prepStart = date('M j', strtotime($event['event_date'] . ' -3 days'));
-                        $reminderDate = date('M j', strtotime($event['event_date'] . ' -2 days'));
-                        ?>
-                        <tr>
-                            <td>
-                                <div class="fw-semibold"><?= e(format_date($event['event_date'])) ?></div>
-                                <div class="small text-muted-brand"><?= e($event['event_time']) ?></div>
-                            </td>
-                            <td>
-                                <div class="fw-semibold"><?= e($event['event_name']) ?></div>
-                                <div class="small text-muted-brand"><?= e($event['venue']) ?></div>
-                            </td>
-                            <td><?= e((string) $event['guests']) ?></td>
-                            <td class="small"><?= e($prepStart) ?></td>
-                            <td class="small"><?= e($reminderDate) ?></td>
-                            <td><?= render_status_badge($event['status']) ?></td>
-                            <td>
-                                <a class="btn btn-brand-outline btn-sm-touch"
-                                   href="<?= BASE_URL ?>/pages/owner/booking-details.php?id=<?= urlencode($event['id']) ?>">
-                                    View
-                                </a>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    <?php endif; ?>
+    </div>
+    <div class="brand-table-wrap d-none" id="dashWeeklyTableWrap">
+        <table class="table table-striped brand-table">
+            <thead>
+                <tr>
+                    <th>Event Date &amp; Time</th>
+                    <th>Event &amp; Venue</th>
+                    <th>Client</th>
+                    <th>Prep Starts (-3d)</th>
+                    <th>Reminder (-2d)</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="dashWeeklyBody"></tbody>
+        </table>
+    </div>
 </section>
 
 <!-- 2. Preparation Tasks -->
@@ -105,24 +111,8 @@ require SHARED_PATH . '/components/sidebar.php';
             </div>
         </div>
 
-        <div class="d-flex flex-column gap-2">
-            <?php foreach ($prepTasks as $task): ?>
-                <label class="prep-task-row d-flex flex-wrap justify-content-between align-items-center gap-2 <?= $task['done'] ? 'is-done' : '' ?>">
-                    <div class="form-check mb-0">
-                        <input class="form-check-input prep-task-checkbox"
-                               type="checkbox"
-                               data-task-title="<?= e($task['title']) ?>"
-                               <?= $task['done'] ? 'checked' : '' ?>>
-                        <span class="form-check-label">
-                            <span class="fw-semibold prep-task-title d-block"><?= e($task['title']) ?></span>
-                            <span class="small text-muted-brand"><?= e($task['event_name']) ?> (#<?= e($task['booking_ref']) ?>)</span>
-                        </span>
-                    </div>
-                    <span class="badge rounded-pill <?= $task['urgent'] ? 'text-bg-warning text-dark' : 'text-bg-light border text-dark' ?>">
-                        <?= e($task['due_label']) ?>
-                    </span>
-                </label>
-            <?php endforeach; ?>
+        <div class="d-flex flex-column gap-2" id="dashPrepList">
+            <p class="small text-muted-brand mb-0">No preparation tasks due in the next 7 days.</p>
         </div>
     </div>
 </section>
@@ -138,24 +128,10 @@ require SHARED_PATH . '/components/sidebar.php';
             </a>
         </div>
 
-        <div class="row g-3">
-            <?php foreach ($lowStockAlerts as $stock): ?>
-                <div class="col-md-4">
-                    <div class="card brand-card-warm rounded-4 p-3 h-100 d-flex flex-column justify-content-between gap-2">
-                        <div class="d-flex justify-content-between align-items-start gap-2">
-                            <h3 class="h6 mb-0"><?= e($stock['item']) ?></h3>
-                            <?= render_status_badge($stock['status']) ?>
-                        </div>
-                        <div class="small text-muted-brand">
-                            Current: <strong><?= e((string) $stock['qty']) ?> <?= e($stock['unit']) ?></strong>
-                            (Reorder at <?= e((string) $stock['reorder']) ?>)
-                        </div>
-                        <a class="btn btn-brand btn-sm-touch w-100" href="<?= BASE_URL ?>/pages/owner/inventory.php">
-                            Restock Item
-                        </a>
-                    </div>
-                </div>
-            <?php endforeach; ?>
+        <div class="row g-3" id="dashLowStockGrid">
+            <div class="col-12">
+                <p class="small text-muted-brand mb-0">All tracked inventory items are currently above reorder thresholds.</p>
+            </div>
         </div>
     </div>
 </section>
@@ -171,29 +147,9 @@ require SHARED_PATH . '/components/sidebar.php';
                     <h3 class="h5 mb-0">Pending Requests</h3>
                     <a class="small fw-semibold" href="<?= BASE_URL ?>/pages/owner/bookings.php">View All</a>
                 </div>
-                <?php if (empty($pendingRequests)): ?>
+                <div id="dashPendingList" class="d-flex flex-column gap-3">
                     <?= render_empty_state('No Pending Requests', 'All booking requests have been reviewed.', 'bi-check2-all') ?>
-                <?php else: ?>
-                    <div class="d-flex flex-column gap-3">
-                        <?php foreach ($pendingRequests as $req): ?>
-                            <div class="p-3 rounded border bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                <div>
-                                    <div class="fw-semibold"><?= e($req['event_name']) ?></div>
-                                    <div class="small text-muted-brand">
-                                        <?= e($req['customer_name']) ?> &middot; <?= e(format_date($req['event_date'])) ?> &middot; <?= e(format_peso($req['total_amount'])) ?>
-                                    </div>
-                                </div>
-                                <div class="d-flex align-items-center gap-2">
-                                    <?= render_status_badge($req['status']) ?>
-                                    <a class="btn btn-brand-outline btn-sm-touch"
-                                       href="<?= BASE_URL ?>/pages/owner/booking-details.php?id=<?= urlencode($req['id']) ?>">
-                                        Review
-                                    </a>
-                                </div>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
-                <?php endif; ?>
+                </div>
             </div>
         </div>
 
@@ -204,26 +160,8 @@ require SHARED_PATH . '/components/sidebar.php';
                     <h3 class="h5 mb-0">Unpaid Balances</h3>
                     <a class="small fw-semibold" href="<?= BASE_URL ?>/pages/owner/payments.php">Payments</a>
                 </div>
-                <div class="d-flex flex-column gap-3">
-                    <?php foreach ($unpaidBookings as $unpaid): ?>
-                        <?php $balance = $unpaid['total_amount'] - $unpaid['paid_amount']; ?>
-                        <div class="p-3 rounded border bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
-                            <div>
-                                <div class="fw-semibold"><?= e($unpaid['event_name']) ?></div>
-                                <div class="small text-muted-brand">
-                                    Paid <?= e(format_peso($unpaid['paid_amount'])) ?> of <?= e(format_peso($unpaid['total_amount'])) ?>
-                                </div>
-                            </div>
-                            <div class="d-flex align-items-center gap-2">
-                                <span class="fw-bold text-chocolate"><?= e(format_peso($balance)) ?> due</span>
-                                <button type="button"
-                                        class="btn btn-brand-outline btn-sm-touch"
-                                        data-followup-target="<?= e($unpaid['customer_name']) ?>">
-                                    Follow Up
-                                </button>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
+                <div id="dashUnpaidList" class="d-flex flex-column gap-3">
+                    <?= render_empty_state('No Unpaid Balances', 'All active bookings are settled.', 'bi-cash-coin') ?>
                 </div>
             </div>
         </div>

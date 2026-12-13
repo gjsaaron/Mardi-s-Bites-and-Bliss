@@ -7,10 +7,25 @@
 
 document.addEventListener('DOMContentLoaded', () => {
   initFallingLeaves();
+  initHeroSlideshow();
   initCategoryFilters();
   initGalleryLightbox();
   initContactInquiryForm();
+  initBookingTracker();
 });
+
+function initHeroSlideshow() {
+  const slides = document.querySelectorAll('.hero-bg-slideshow .hero-bg-slide');
+  if (slides.length < 2) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  let currentIndex = 0;
+  setInterval(() => {
+    slides[currentIndex].classList.remove('is-active');
+    currentIndex = (currentIndex + 1) % slides.length;
+    slides[currentIndex].classList.add('is-active');
+  }, 4000);
+}
 
 function initFallingLeaves() {
   if (document.body.classList.contains('owner-body')) return;
@@ -122,7 +137,10 @@ function initContactInquiryForm() {
   const form = document.getElementById('contactInquiryForm');
   if (!form) return;
 
-  form.addEventListener('submit', (event) => {
+  const submitBtn = document.getElementById('contactInquirySubmitBtn');
+  const resultEl = document.getElementById('quoteReferenceResult');
+
+  form.addEventListener('submit', async (event) => {
     event.preventDefault();
     let isValid = true;
 
@@ -147,11 +165,138 @@ function initContactInquiryForm() {
       return;
     }
 
-    form.reset();
-    requiredFields.forEach((field) => field.classList.remove('is-valid', 'is-invalid'));
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const payload = {
+        full_name: document.getElementById('inqName').value.trim(),
+        phone: document.getElementById('inqPhone').value.trim(),
+        email: document.getElementById('inqEmail').value.trim(),
+        event_type: document.getElementById('inqEventType')?.value.trim() || 'Custom Event',
+        event_date: document.getElementById('inqEventDate')?.value || '',
+        event_location: document.getElementById('inqLocation')?.value.trim() || 'Metro Manila',
+        custom_package_label: document.getElementById('inqPackageLabel')?.value.trim() || 'Custom Grazing Table',
+        custom_pax_label: document.getElementById('inqPax')?.value.trim() || 'Custom pax',
+        special_requests: document.getElementById('inqMessage').value.trim(),
+      };
 
-    if (window.MardiUI) {
-      window.MardiUI.showToast('Thank you! Your inquiry has been received. We will reply within 24 hours.', 'success');
+      const data = await window.apiFetch('/api/bookings/quote.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      form.reset();
+      requiredFields.forEach((field) => field.classList.remove('is-valid', 'is-invalid'));
+
+      if (resultEl) {
+        resultEl.textContent = `Custom quote submitted! Reference Code: ${data.reference_code} (Status: ${data.status})`;
+        resultEl.classList.remove('d-none');
+      }
+      if (window.MardiUI) {
+        window.MardiUI.showToast(`Quote request ${data.reference_code} submitted!`, 'success');
+      }
+    } catch (err) {
+      if (window.MardiUI) {
+        window.MardiUI.showToast(err.message || 'Failed to submit custom quote.', 'error');
+      }
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
+}
+
+function initBookingTracker() {
+  const trackerForm = document.getElementById('bookingTrackerForm');
+  const receiptForm = document.getElementById('uploadReceiptForm');
+  if (!trackerForm) return;
+
+  let activeRef = '';
+  let activeContact = '';
+
+  const emptyState = document.getElementById('trackerEmptyState');
+  const resultCard = document.getElementById('trackerResultCard');
+  const formatPeso = window.MardiHelpers
+    ? window.MardiHelpers.formatPeso
+    : (v) => `₱${Number(v || 0).toFixed(2)}`;
+
+  async function refreshBooking() {
+    const qs = new URLSearchParams({
+      reference_code: activeRef,
+      contact: activeContact,
+    });
+    const data = await window.apiFetch(`/api/bookings/track.php?${qs.toString()}`);
+
+    document.getElementById('trackerResRef').textContent = data.reference_code || activeRef;
+    document.getElementById('trackerResStatus').textContent = data.status || 'Unknown';
+    document.getElementById('trackerResEvent').textContent =
+      `${data.event_type || 'Event'} · ${data.event_date || ''} · ${data.event_location || ''}`;
+    document.getElementById('trackerResTotal').textContent = formatPeso(data.total_price);
+    document.getElementById('trackerResPaid').textContent = formatPeso(data.amount_paid_total);
+    document.getElementById('trackerResBalance').textContent = formatPeso(data.balance_due);
+
+    emptyState?.classList.add('d-none');
+    resultCard?.classList.remove('d-none');
+  }
+
+  trackerForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    activeRef = document.getElementById('trackRefCode').value.trim();
+    activeContact = document.getElementById('trackContact').value.trim();
+    if (!activeRef || !activeContact) {
+      window.MardiUI?.showToast('Please enter both reference code and phone/email.', 'error');
+      return;
+    }
+
+    const btn = document.getElementById('trackBookingBtn');
+    if (btn) btn.disabled = true;
+    try {
+      await refreshBooking();
+    } catch (err) {
+      emptyState?.classList.remove('d-none');
+      resultCard?.classList.add('d-none');
+      window.MardiUI?.showToast(err.message || 'Booking not found.', 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  if (receiptForm) {
+    receiptForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!activeRef || !activeContact) {
+        window.MardiUI?.showToast('Look up your booking first.', 'error');
+        return;
+      }
+
+      const fileInput = document.getElementById('receiptFile');
+      if (!fileInput || !fileInput.files || !fileInput.files[0]) {
+        window.MardiUI?.showToast('Please choose a receipt image file.', 'error');
+        return;
+      }
+
+      const fd = new FormData();
+      fd.append('reference_code', activeRef);
+      fd.append('contact', activeContact);
+      fd.append('payment_stage', document.getElementById('receiptStage').value);
+      fd.append('amount_claimed', document.getElementById('receiptAmount').value);
+      fd.append('reference_number', document.getElementById('receiptRefNum').value.trim());
+      fd.append('receipt_file', fileInput.files[0]);
+
+      const btn = document.getElementById('uploadReceiptBtn');
+      if (btn) btn.disabled = true;
+      try {
+        await window.apiFetch('/api/bookings/upload_receipt.php', {
+          method: 'POST',
+          body: fd,
+        });
+        receiptForm.reset();
+        await refreshBooking();
+        window.MardiUI?.showToast('Payment receipt uploaded and awaiting verification.', 'success');
+      } catch (err) {
+        window.MardiUI?.showToast(err.message || 'Failed to upload receipt.', 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  }
 }

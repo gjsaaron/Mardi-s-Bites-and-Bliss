@@ -3,6 +3,88 @@
  * Reusable card and labeled image placeholder components.
  */
 
+function get_live_catalog_packages(): array
+{
+    require_once MODULES_PATH . '/catalog/CatalogService.php';
+    require_once MODULES_PATH . '/packages/data.php';
+
+    try {
+        $catalog = CatalogService::getCatalog();
+        $dbPackages = $catalog['packages'] ?? [];
+        if (empty($dbPackages)) {
+            return get_grazing_packages();
+        }
+
+        $fallbackImages = [
+            ASSETS_URL . '/images/757665902_122180908688857549_5880551058234479526_n.jpg',
+            ASSETS_URL . '/images/784351570_122184498842857549_8262113574241140221_n.jpg',
+            ASSETS_URL . '/images/785080722_122184498818857549_540331355982003667_n.jpg',
+            ASSETS_URL . '/images/778972730_122184408254857549_8574675546209530012_n.jpg',
+        ];
+
+        $mapped = [];
+        foreach ($dbPackages as $idx => $pkg) {
+            $tiers = $pkg['tiers'] ?? [];
+            $paxValues = array_column($tiers, 'pax_count');
+            $prices = array_column($tiers, 'price');
+            $minGuests = !empty($paxValues) ? (int) min($paxValues) : 30;
+            $maxGuests = !empty($paxValues) ? (int) max($paxValues) : 100;
+            $startingPrice = !empty($prices) ? (float) min($prices) : 0.0;
+            $inclusionsRaw = trim((string) ($pkg['inclusions_text'] ?? ''));
+            $inclusions = $inclusionsRaw !== ''
+                ? array_values(array_filter(array_map('trim', preg_split('/[\r\n,;]+/', $inclusionsRaw))))
+                : ['Curated artisanal grazing spread', 'Table styling & serving utensils'];
+
+            $mapped[] = [
+                'id'           => (string) $pkg['id'],
+                'name'         => (string) $pkg['name'],
+                'category'     => 'Signature',
+                'price'        => $startingPrice,
+                'min_guests'   => $minGuests,
+                'max_guests'   => $maxGuests,
+                'setup_length' => 'Custom table setup',
+                'summary'      => (string) ($pkg['description'] ?? ''),
+                'inclusions'   => $inclusions,
+                'image'        => $fallbackImages[$idx % count($fallbackImages)],
+                'featured'     => $idx < 3,
+                'tiers'        => $tiers,
+            ];
+        }
+        return $mapped;
+    } catch (Throwable $e) {
+        return get_grazing_packages();
+    }
+}
+
+function get_live_catalog_addons(): array
+{
+    require_once MODULES_PATH . '/catalog/CatalogService.php';
+    require_once MODULES_PATH . '/packages/data.php';
+
+    try {
+        $catalog = CatalogService::getCatalog();
+        $dbAddons = $catalog['addons'] ?? [];
+        if (empty($dbAddons)) {
+            return get_grazing_addons();
+        }
+        $mapped = [];
+        foreach ($dbAddons as $addon) {
+            $tiers = $addon['tiers'] ?? [];
+            $prices = array_column($tiers, 'price');
+            $mapped[] = [
+                'id'          => (string) $addon['id'],
+                'name'        => (string) $addon['name'],
+                'price'       => !empty($prices) ? (float) min($prices) : 0.0,
+                'description' => (string) ($addon['description'] ?? ''),
+                'tiers'       => $tiers,
+            ];
+        }
+        return $mapped;
+    } catch (Throwable $e) {
+        return get_grazing_addons();
+    }
+}
+
 /**
  * Render a labeled image placeholder (or real <img> if $imageSrc is provided).
  */

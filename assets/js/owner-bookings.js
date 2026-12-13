@@ -1,84 +1,255 @@
 /**
- * Owner Bookings list filtering & Booking Details modal/tab interactions.
+ * Owner Bookings list filtering & Booking Details full API integration.
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-  initBookingsTableFilter();
-  initBookingDetailsForms();
+  initBookingsListApi();
+  initBookingDetailApi();
 });
 
-function initBookingsTableFilter() {
+function initBookingsListApi() {
   const searchInput = document.getElementById('bookingsSearchInput');
   const statusSelect = document.getElementById('bookingsStatusFilter');
-  const rows = document.querySelectorAll('.booking-table-row');
+  const tableBody = document.getElementById('bookingsTableBody');
   const emptyState = document.getElementById('bookingsEmptyState');
   const tableWrap = document.getElementById('bookingsTableWrap');
 
-  if (!searchInput || !statusSelect || rows.length === 0) return;
+  if (!searchInput || !statusSelect || !tableBody) return;
 
-  function applyFilter() {
-    const query = searchInput.value.trim().toLowerCase();
-    const status = statusSelect.value;
-    let visibleCount = 0;
+  const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
+  const formatPeso = window.MardiHelpers ? window.MardiHelpers.formatPeso : (v) => `₱${Number(v || 0).toFixed(2)}`;
+  const baseUrl = window.BASE_URL || '/Mardi-s-Bites-and-Bliss';
+  let debounceTimer = null;
 
-    rows.forEach((row) => {
-      const haystack = (row.getAttribute('data-search') || '').toLowerCase();
-      const rowStatus = row.getAttribute('data-status') || '';
-      const matchesQuery = query === '' || haystack.includes(query);
-      const matchesStatus = status === 'all' || rowStatus === status;
-      const show = matchesQuery && matchesStatus;
+  async function loadBookings() {
+    if (!window.apiFetch) return;
+    const query = searchInput.value.trim();
+    const rawStatus = statusSelect.value;
+    const apiStatus = rawStatus === 'all' ? '' : rawStatus;
 
-      row.classList.toggle('d-none', !show);
-      if (show) visibleCount += 1;
+    const qs = new URLSearchParams({
+      search: query,
+      status: apiStatus,
+      limit: '50',
+      offset: '0',
     });
 
-    if (emptyState && tableWrap) {
-      emptyState.classList.toggle('d-none', visibleCount > 0);
-      tableWrap.classList.toggle('d-none', visibleCount === 0);
-    }
-  }
+    try {
+      const data = await window.apiFetch(`/api/bookings/admin_list.php?${qs.toString()}`);
+      const rows = Array.isArray(data.rows) ? data.rows : [];
 
-  searchInput.addEventListener('input', applyFilter);
-  statusSelect.addEventListener('change', applyFilter);
-}
-
-function initBookingDetailsForms() {
-  const formConfigs = [
-    { id: 'editBookingForm', modalId: 'editBookingModal', toast: 'Booking details updated.' },
-    { id: 'rescheduleBookingForm', modalId: 'rescheduleBookingModal', toast: 'Booking rescheduled and customer notified.' },
-    { id: 'addNoteForm', modalId: null, toast: 'Internal note added to booking.' },
-    { id: 'recordPaymentForm', modalId: 'recordPaymentModal', toast: 'Payment recorded successfully.' },
-  ];
-
-  formConfigs.forEach((cfg) => {
-    const form = document.getElementById(cfg.id);
-    if (!form) return;
-
-    form.addEventListener('submit', (event) => {
-      event.preventDefault();
-      if (!form.checkValidity()) {
-        form.classList.add('was-validated');
-        if (window.MardiUI) {
-          window.MardiUI.showToast('Please fill in all required fields.', 'error');
-        }
+      if (rows.length === 0) {
+        tableBody.innerHTML = '';
+        emptyState?.classList.remove('d-none');
+        tableWrap?.classList.add('d-none');
         return;
       }
 
-      if (cfg.modalId && typeof bootstrap !== 'undefined') {
-        const modalEl = document.getElementById(cfg.modalId);
-        if (modalEl) {
-          bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+      emptyState?.classList.add('d-none');
+      tableWrap?.classList.remove('d-none');
+
+      tableBody.innerHTML = rows.map((b) => {
+        const balance = Number(b.balance_due ?? (Number(b.total_price || 0) - Number(b.amount_paid_total || 0)));
+        return `
+          <tr class="booking-table-row">
+            <td class="fw-semibold text-nowrap">${esc(b.reference_code || `#${b.id}`)}</td>
+            <td>
+              <div class="fw-semibold">${esc(b.event_type || 'Event')}</div>
+              <div class="small text-muted-brand">${esc(b.customer_name || '')} &middot; ${esc(b.event_location || '')}</div>
+            </td>
+            <td>
+              <div class="fw-semibold">${esc(b.event_date || '')} ${b.event_time ? `(${esc(b.event_time)})` : ''}</div>
+              <div class="small text-muted-brand">${esc(b.package_summary || '')}</div>
+            </td>
+            <td>
+              <div class="fw-semibold">${formatPeso(b.total_price)}</div>
+              <div class="small ${balance > 0 ? 'text-chocolate fw-semibold' : 'text-muted-brand'}">
+                ${balance > 0 ? `${formatPeso(balance)} balance` : 'Fully paid'}
+              </div>
+            </td>
+            <td><span class="badge rounded-pill text-bg-secondary">${esc(b.status || '')}</span></td>
+            <td>
+              <a class="btn btn-brand-outline btn-sm-touch"
+                 href="${baseUrl}/pages/owner/booking-details.php?booking_id=${encodeURIComponent(b.id)}">
+                View Details
+              </a>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    } catch (err) {
+      tableBody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4">${esc(err.message || 'Unable to load bookings.')}</td></tr>`;
+    }
+  }
+
+  searchInput.addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(loadBookings, 250);
+  });
+  statusSelect.addEventListener('change', loadBookings);
+
+  loadBookings();
+}
+
+function initBookingDetailApi() {
+  const detailContent = document.getElementById('bookingDetailContent');
+  const detailEmpty = document.getElementById('bookingDetailEmpty');
+  if (!detailContent) return;
+
+  const params = new URLSearchParams(window.location.search);
+  const bookingId = parseInt(params.get('booking_id') || params.get('id') || '0', 10);
+  if (!bookingId || !window.apiFetch) {
+    detailContent.classList.add('d-none');
+    detailEmpty?.classList.remove('d-none');
+    return;
+  }
+
+  const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
+  const formatPeso = window.MardiHelpers ? window.MardiHelpers.formatPeso : (v) => `₱${Number(v || 0).toFixed(2)}`;
+  const baseUrl = window.BASE_URL || '/Mardi-s-Bites-and-Bliss';
+
+  async function loadDetail() {
+    try {
+      const detail = await window.apiFetch(`/api/bookings/detail.php?booking_id=${bookingId}`);
+      const b = detail.booking || detail;
+
+      document.getElementById('bdRefCode').textContent = b.reference_code || `#${bookingId}`;
+      document.getElementById('bdStatusBadge').textContent = b.status || '—';
+      document.getElementById('bdEventTitle').textContent = b.event_type || 'Booking Details';
+      document.getElementById('bdClient').textContent = `${b.customer_name || ''} (${b.phone_normalized || b.customer_phone || ''})`;
+      document.getElementById('bdDateTime').textContent = `${b.event_date || ''} ${b.event_time ? `· ${b.event_time}` : ''}`;
+      document.getElementById('bdVenue').textContent = b.event_location || '—';
+      document.getElementById('bdFinancials').textContent = `${formatPeso(b.total_price)} / Paid ${formatPeso(b.amount_paid_total)}`;
+      document.getElementById('bdBalance').textContent = formatPeso(b.balance_due);
+      document.getElementById('bdSpecialRequests').textContent = b.special_requests || 'None';
+      document.getElementById('bdPromoNotes').textContent = b.promo_notes || 'None';
+
+      const itemsList = document.getElementById('bdItemsList');
+      const items = Array.isArray(detail.items) ? detail.items : [];
+      if (itemsList) {
+        if (items.length === 0) {
+          itemsList.innerHTML = '<p class="small text-muted-brand mb-0">Custom quote or no line items recorded.</p>';
+        } else {
+          itemsList.innerHTML = items.map((it) => `
+            <div class="p-3 rounded border bg-white d-flex justify-content-between align-items-center">
+              <div>
+                <div class="fw-semibold">${esc(it.item_name || it.item_label || it.item_type)}</div>
+                <div class="small text-muted-brand">Qty: ${Number(it.quantity || 1)}</div>
+              </div>
+              <div class="fw-bold text-chocolate">${formatPeso(it.subtotal || it.unit_price || 0)}</div>
+            </div>
+          `).join('');
         }
       }
 
-      if (cfg.id === 'addNoteForm') {
-        form.reset();
+      const proofsList = document.getElementById('bdProofsList');
+      const proofs = Array.isArray(detail.proofs) ? detail.proofs : [];
+      if (proofsList) {
+        if (proofs.length === 0) {
+          proofsList.innerHTML = '<p class="small text-muted-brand mb-0">No payment proofs uploaded yet.</p>';
+        } else {
+          proofsList.innerHTML = proofs.map((p) => `
+            <div class="card brand-card-warm rounded-3 p-3 mb-3">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <strong>${esc(p.payment_stage || 'Payment')} &mdash; ${esc(p.verification_status || '')}</strong>
+                <span class="small text-muted-brand">Ref: ${esc(p.reference_number || '—')} &middot; Claimed: ${formatPeso(p.amount_claimed)}</span>
+              </div>
+              <img src="${baseUrl}/api/bookings/receipt_image.php?proof_id=${encodeURIComponent(p.id)}"
+                   alt="Payment receipt #${esc(p.id)}"
+                   class="img-fluid rounded border mb-2"
+                   style="max-height: 260px; object-fit: contain;">
+              ${p.verification_status === 'Pending' ? `
+                <div class="d-flex gap-2">
+                  <button type="button" class="btn btn-brand-olive btn-sm-touch" data-proof-verify="${p.id}" data-proof-amount="${Number(p.amount_claimed || 0)}">Verify Payment</button>
+                  <button type="button" class="btn btn-brand-danger btn-sm-touch" data-proof-reject="${p.id}">Reject</button>
+                </div>
+              ` : ''}
+            </div>
+          `).join('');
+        }
       }
-      form.classList.remove('was-validated');
+    } catch (_) {
+      detailContent.classList.add('d-none');
+      detailEmpty?.classList.remove('d-none');
+    }
 
-      if (window.MardiUI) {
-        window.MardiUI.showToast(cfg.toast, 'success');
+    try {
+      const prep = await window.apiFetch(`/api/bookings/prep_sheet.php?booking_id=${bookingId}`);
+      const prepEl = document.getElementById('bdPrepSheet');
+      if (prepEl) {
+        const reqs = Array.isArray(prep.required_consumables) ? prep.required_consumables : [];
+        prepEl.innerHTML = reqs.length === 0
+          ? '<p class="small text-muted-brand mb-0">No mapped consumables for this booking.</p>'
+          : reqs.map((c) => `
+              <div class="d-flex justify-content-between py-2 border-bottom small">
+                <span class="fw-semibold">${esc(c.item_name)}</span>
+                <span>${Number(c.total_required_qty || c.required_quantity || 0)} ${esc(c.unit_of_measure || '')}</span>
+              </div>
+            `).join('');
+      }
+    } catch (_) {
+      // Ignore prep sheet errors
+    }
+  }
+
+  async function runUpdate(payload, successMsg) {
+    try {
+      await window.apiFetch('/api/bookings/update_status.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ booking_id: bookingId, ...payload }),
+      });
+      window.MardiUI?.showToast(successMsg, 'success');
+      await loadDetail();
+    } catch (err) {
+      window.MardiUI?.showToast(err.message || 'Action failed.', 'error');
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    const actionBtn = e.target.closest('[data-booking-action]');
+    if (actionBtn) {
+      const action = actionBtn.getAttribute('data-booking-action');
+      runUpdate({ action }, `Booking updated (${action}).`);
+      return;
+    }
+
+    const verifyBtn = e.target.closest('[data-proof-verify]');
+    if (verifyBtn) {
+      runUpdate({
+        action: 'verify_payment',
+        proof_id: parseInt(verifyBtn.getAttribute('data-proof-verify'), 10),
+        verified_amount: parseFloat(verifyBtn.getAttribute('data-proof-amount') || '0'),
+      }, 'Payment proof verified.');
+      return;
+    }
+
+    const rejectBtn = e.target.closest('[data-proof-reject]');
+    if (rejectBtn) {
+      runUpdate({
+        action: 'reject_payment',
+        proof_id: parseInt(rejectBtn.getAttribute('data-proof-reject'), 10),
+      }, 'Payment proof rejected.');
+    }
+  });
+
+  const reschedForm = document.getElementById('rescheduleBookingForm');
+  if (reschedForm) {
+    reschedForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const newDate = document.getElementById('rescheduleDate')?.value || '';
+      const newTime = document.getElementById('rescheduleTime')?.value || '';
+      if (!newDate) {
+        window.MardiUI?.showToast('Please select a new date.', 'error');
+        return;
+      }
+      await runUpdate({ action: 'reschedule', new_event_date: newDate, new_event_time: newTime }, 'Booking rescheduled.');
+      const modalEl = document.getElementById('rescheduleBookingModal');
+      if (modalEl && typeof bootstrap !== 'undefined') {
+        bootstrap.Modal.getOrCreateInstance(modalEl).hide();
       }
     });
-  });
+  }
+
+  loadDetail();
 }

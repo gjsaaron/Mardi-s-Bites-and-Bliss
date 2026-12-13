@@ -157,7 +157,7 @@ require SHARED_PATH . '/components/navbar.php';
                         <p class="small text-muted-brand mb-4">Choose your grazing table package, optional add-ons, and any dietary notes.</p>
 
                         <h3 class="h6 mb-2">Select a Grazing Package</h3>
-                        <div class="row g-3 mb-2">
+                        <div class="row g-3 mb-2" id="bookingPackagesContainer">
                             <?php foreach ($packages as $pkg): ?>
                                 <?php $isSelected = ($pkg['id'] === $preselectedPackage); ?>
                                 <div class="col-md-6">
@@ -190,7 +190,7 @@ require SHARED_PATH . '/components/navbar.php';
                         <hr class="brand-divider">
 
                         <h3 class="h6 mb-3">Optional Add-ons</h3>
-                        <div class="d-flex flex-column gap-2 mb-4">
+                        <div class="d-flex flex-column gap-2 mb-4" id="bookingAddonsContainer">
                             <?php foreach ($addons as $addon): ?>
                                 <label class="addon-toggle-row d-flex justify-content-between align-items-center gap-3">
                                     <div class="form-check mb-0">
@@ -423,7 +423,8 @@ require SHARED_PATH . '/components/navbar.php';
             </div>
 
             <div class="d-flex flex-wrap justify-content-center gap-3">
-                <a class="btn btn-brand" href="<?= BASE_URL ?>/index.php">Back to Home</a>
+                <a class="btn btn-brand" href="<?= BASE_URL ?>/pages/contact.php#booking-tracker">Track Booking &amp; Upload Receipt</a>
+                <a class="btn btn-brand-outline" href="<?= BASE_URL ?>/index.php">Back to Home</a>
                 <a class="btn btn-brand-outline" href="<?= BASE_URL ?>/pages/book.php">Book Another Event</a>
             </div>
         </section>

@@ -1,5 +1,10 @@
 <?php
 require_once dirname(__DIR__, 2) . '/shared/config/config.php';
+require_once SHARED_PATH . '/helpers/auth_guard.php';
+if (getAuthenticatedAdmin() === null) {
+    header('Location: ' . BASE_URL . '/pages/owner/login.php');
+    exit;
+}
 
 $pageTitle = 'Settings';
 $ownerPageHeading = 'Settings';
@@ -56,6 +61,13 @@ require SHARED_PATH . '/components/sidebar.php';
                     <input type="text" id="setGcash" class="form-control" value="0917 555 0148" required>
                 </div>
             </div>
+        </section>
+    </div>
+
+    <div class="col-12">
+        <section class="owner-section-card p-3 p-md-4">
+            <h2 class="h4 mb-2">System &amp; Database Node Health</h2>
+            <div id="settingsDbHealth" class="small text-muted-brand">Checking PostgreSQL node status...</div>
         </section>
     </div>
 

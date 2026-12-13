@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!wizard) return;
 
   const unavailableMap = JSON.parse(wizard.getAttribute('data-unavailable-dates') || '{}');
+  const availabilityCache = {};
   const downPaymentRate = parseFloat(wizard.getAttribute('data-down-payment-rate') || '0.5');
 
   let currentStep = 1;
@@ -53,10 +54,129 @@ document.addEventListener('DOMContentLoaded', () => {
     return `${y}-${m}-${d}`;
   }
 
+  function to24HourTime(timeLabel) {
+    const trimmed = String(timeLabel || '').trim();
+    if (!trimmed) return '';
+    if (/^\d{2}:\d{2}(:\d{2})?$/.test(trimmed)) return trimmed.slice(0, 5);
+    const match = trimmed.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+    if (!match) return '';
+    let hour = parseInt(match[1], 10);
+    const minute = match[2];
+    const period = match[3].toUpperCase();
+    if (period === 'PM' && hour < 12) hour += 12;
+    if (period === 'AM' && hour === 12) hour = 0;
+    return `${String(hour).padStart(2, '0')}:${minute}`;
+  }
+
+  async function loadCatalogFromApi() {
+    const packagesContainer = document.getElementById('bookingPackagesContainer');
+    const addonsContainer = document.getElementById('bookingAddonsContainer');
+    if (!window.apiFetch || (!packagesContainer && !addonsContainer)) return;
+
+    try {
+      const catalog = await window.apiFetch('/api/catalog/packages.php');
+      const escapeHtml = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
+
+      if (packagesContainer && Array.isArray(catalog.packages) && catalog.packages.length > 0) {
+        const cards = [];
+        let firstChecked = false;
+        catalog.packages.forEach((pkg) => {
+          const tiers = Array.isArray(pkg.tiers) ? pkg.tiers : [];
+          tiers.forEach((tier) => {
+            const label = `${pkg.name} (${tier.pax_count} pax)`;
+            const checkedAttr = !firstChecked ? 'checked' : '';
+            const selectedClass = !firstChecked ? 'is-selected' : '';
+            firstChecked = true;
+            cards.push(`
+              <div class="col-md-6">
+                <label class="package-select-card d-block h-100 ${selectedClass}">
+                  <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                    <div class="form-check mb-0">
+                      <input class="form-check-input"
+                             type="radio"
+                             name="package_id"
+                             value="${tier.id}"
+                             data-package-tier-id="${tier.id}"
+                             data-package-name="${escapeHtml(label)}"
+                             data-package-price="${tier.price}"
+                             ${checkedAttr}>
+                      <span class="fw-semibold ms-1">${escapeHtml(pkg.name)}</span>
+                    </div>
+                    <span class="fw-bold text-chocolate">${formatPeso(tier.price)}</span>
+                  </div>
+                  <div class="small text-muted-brand ps-4 mb-1">${tier.pax_count} guests</div>
+                  <p class="small text-muted-brand ps-4 mb-0">${escapeHtml(pkg.description || '')}</p>
+                </label>
+              </div>
+            `);
+          });
+        });
+        if (cards.length > 0) {
+          packagesContainer.innerHTML = cards.join('');
+        }
+      }
+
+      if (addonsContainer && Array.isArray(catalog.addons) && catalog.addons.length > 0) {
+        const rows = [];
+        catalog.addons.forEach((addon) => {
+          const tiers = Array.isArray(addon.tiers) ? addon.tiers : [];
+          tiers.forEach((tier) => {
+            const label = `${addon.name} (${tier.pax_label})`;
+            rows.push(`
+              <label class="addon-toggle-row d-flex justify-content-between align-items-center gap-3">
+                <div class="form-check mb-0">
+                  <input class="form-check-input"
+                         type="checkbox"
+                         name="addons[]"
+                         value="${tier.id}"
+                         data-addon-tier-id="${tier.id}"
+                         data-addon-name="${escapeHtml(label)}"
+                         data-addon-price="${tier.price}">
+                  <span class="form-check-label">
+                    <span class="fw-semibold d-block">${escapeHtml(label)}</span>
+                    <span class="small text-muted-brand">${escapeHtml(addon.description || '')}</span>
+                  </span>
+                </div>
+                <span class="fw-semibold text-chocolate text-nowrap">+${formatPeso(tier.price)}</span>
+              </label>
+            `);
+          });
+        });
+        if (rows.length > 0) {
+          addonsContainer.innerHTML = rows.join('');
+        }
+      }
+
+      updateSummary();
+    } catch (_) {
+      // Keep PHP-rendered fallback if catalog endpoint is unreachable
+    }
+  }
+
+  async function ensureMonthAvailability(year, monthOneBased) {
+    const key = `${year}-${String(monthOneBased).padStart(2, '0')}`;
+    if (availabilityCache[key] || !window.apiFetch) return;
+    availabilityCache[key] = true;
+    try {
+      const days = await window.apiFetch(`/api/catalog/availability.php?year=${year}&month=${monthOneBased}`);
+      if (Array.isArray(days)) {
+        days.forEach((d) => {
+          if (!d.is_available && d.date) {
+            unavailableMap[d.date] = d.max_events === 0 ? 'Blocked date' : 'Fully booked';
+          }
+        });
+        renderCalendar();
+      }
+    } catch (_) {
+      // Ignore transient errors and keep existing map
+    }
+  }
+
   function renderCalendar() {
     if (!calendarGrid || !calendarMonthLabel) return;
     const year = calendarViewDate.getFullYear();
     const month = calendarViewDate.getMonth();
+    ensureMonthAvailability(year, month + 1);
 
     calendarMonthLabel.textContent = calendarViewDate.toLocaleDateString('en-US', {
       month: 'long',
@@ -132,6 +252,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!checked) return null;
     return {
       id: checked.value,
+      tierId: parseInt(checked.getAttribute('data-package-tier-id') || checked.value, 10) || 0,
       name: checked.getAttribute('data-package-name') || '',
       price: parseFloat(checked.getAttribute('data-package-price') || '0'),
     };
@@ -142,6 +263,7 @@ document.addEventListener('DOMContentLoaded', () => {
     wizard.querySelectorAll('input[name="addons[]"]:checked').forEach((checkbox) => {
       addons.push({
         id: checkbox.value,
+        tierId: parseInt(checkbox.getAttribute('data-addon-tier-id') || checkbox.value, 10) || 0,
         name: checkbox.getAttribute('data-addon-name') || '',
         price: parseFloat(checkbox.getAttribute('data-addon-price') || '0'),
       });
@@ -327,36 +449,84 @@ document.addEventListener('DOMContentLoaded', () => {
     updateSummary();
   });
 
-  wizard.addEventListener('submit', (event) => {
+  wizard.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!validateStep(3)) return;
 
     const pkg = getSelectedPackage();
     const addons = getSelectedAddons();
-    const total = (pkg ? pkg.price : 0) + addons.reduce((s, a) => s + a.price, 0);
-    const downPayment = total * downPaymentRate;
-    const refNumber = `MB-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-
     const rawType = document.getElementById('eventType').value;
     const otherType = document.getElementById('eventTypeOther')?.value.trim() || '';
     const displayType = rawType === 'Other' && otherType ? `Other: ${otherType}` : rawType;
 
-    document.getElementById('confirmRefNumber').textContent = `#${refNumber}`;
-    document.getElementById('confirmEventSummary').textContent =
-      `${displayType} on ${formatDisplayDate(selectedDateIso)}`;
-    document.getElementById('confirmDownPayment').textContent = formatPeso(downPayment);
-    document.getElementById('confirmCustomerEmail').textContent = document.getElementById('contactEmail').value.trim();
+    const allergies = Array.from(wizard.querySelectorAll('input[name="allergies[]"]:checked'))
+      .map((el) => el.value);
+    const notesText = document.getElementById('specialRequests')?.value.trim() || '';
+    const guestCountVal = document.getElementById('guestCount')?.value.trim() || '';
+    const channelVal = document.getElementById('preferredChannel')?.value || '';
+    const combinedRequests = [
+      guestCountVal ? `Guests: ${guestCountVal}` : '',
+      channelVal ? `Preferred channel: ${channelVal}` : '',
+      allergies.length ? `Dietary: ${allergies.join(', ')}` : '',
+      notesText,
+    ].filter(Boolean).join(' | ');
 
-    wizard.classList.add('d-none');
-    document.getElementById('mobileTotalBar')?.classList.add('d-none');
-    document.getElementById('bookingConfirmation')?.classList.remove('d-none');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const items = [];
+    if (pkg && pkg.tierId > 0) {
+      items.push({ item_type: 'Package', package_tier_id: pkg.tierId, quantity: 1 });
+    }
+    addons.forEach((a) => {
+      if (a.tierId > 0) {
+        items.push({ item_type: 'Addon', addon_tier_id: a.tierId, quantity: 1 });
+      }
+    });
 
-    if (window.MardiUI) {
-      window.MardiUI.showToast(`Booking request #${refNumber} submitted!`, 'success');
+    const fd = new FormData();
+    fd.append('full_name', document.getElementById('contactName').value.trim());
+    fd.append('phone', document.getElementById('contactPhone').value.trim());
+    fd.append('email', document.getElementById('contactEmail').value.trim());
+    fd.append('event_type', displayType);
+    fd.append('event_date', selectedDateIso);
+    fd.append('event_time', to24HourTime(document.getElementById('eventTime')?.value || ''));
+    fd.append('event_location', document.getElementById('eventVenue').value.trim());
+    fd.append('special_requests', combinedRequests);
+    fd.append('items', JSON.stringify(items));
+
+    submitBtn.disabled = true;
+    try {
+      const created = await window.apiFetch('/api/bookings/create.php', {
+        method: 'POST',
+        body: fd,
+      });
+
+      const refNumber = created.reference_code || 'MBB-PENDING';
+      const total = Number(created.total_price || ((pkg ? pkg.price : 0) + addons.reduce((s, a) => s + a.price, 0)));
+      const downPayment = total * downPaymentRate;
+
+      document.getElementById('confirmRefNumber').textContent = refNumber;
+      document.getElementById('confirmEventSummary').textContent =
+        `${displayType} on ${formatDisplayDate(selectedDateIso)}`;
+      document.getElementById('confirmDownPayment').textContent = formatPeso(downPayment);
+      document.getElementById('confirmCustomerEmail').textContent = document.getElementById('contactEmail').value.trim();
+
+      wizard.classList.add('d-none');
+      document.getElementById('mobileTotalBar')?.classList.add('d-none');
+      document.getElementById('bookingConfirmation')?.classList.remove('d-none');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      if (window.MardiUI) {
+        window.MardiUI.showToast(`Booking request ${refNumber} submitted!`, 'success');
+      }
+    } catch (err) {
+      if (window.MardiUI) {
+        window.MardiUI.showToast(err.message || 'Unable to submit booking request.', 'error');
+      }
+    } finally {
+      submitBtn.disabled = false;
     }
   });
 
+  loadCatalogFromApi();
   renderCalendar();
   showStep(1);
 });

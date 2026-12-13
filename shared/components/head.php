@@ -40,6 +40,7 @@ $additionalCss = isset($extraCss) && is_array($extraCss) ? $extraCss : [];
     <?php foreach ($additionalCss as $cssFile): ?>
         <link href="<?= ASSETS_URL ?>/css/<?= e($cssFile) ?>?v=<?= @filemtime(ROOT_PATH . '/assets/css/' . $cssFile) ?: 1 ?>" rel="stylesheet">
     <?php endforeach; ?>
+    <script>window.BASE_URL = <?= json_encode(BASE_URL, JSON_UNESCAPED_SLASHES) ?>;</script>
 </head>
 
 <body data-bs-theme="light"<?= $bodyClassAttr ?>>

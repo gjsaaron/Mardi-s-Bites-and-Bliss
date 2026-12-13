@@ -1,8 +1,11 @@
 <?php
 require_once dirname(__DIR__, 2) . '/shared/config/config.php';
+require_once SHARED_PATH . '/helpers/auth_guard.php';
+if (getAuthenticatedAdmin() === null) {
+    header('Location: ' . BASE_URL . '/pages/owner/login.php');
+    exit;
+}
 require_once SHARED_PATH . '/components/badges.php';
-require_once MODULES_PATH . '/owner/data.php';
-require_once MODULES_PATH . '/owner/operations-data.php';
 
 $pageTitle = 'Payments & Expenses';
 $ownerPageHeading = 'Payments & Expenses';
@@ -10,15 +13,6 @@ $currentPage = 'payments';
 $bodyClass = 'owner-body';
 $extraCss = ['owner.css'];
 $extraJs = ['owner-operations.js'];
-
-$bookings = get_owner_bookings();
-$expenses = get_owner_expenses();
-
-$totalCollected = array_sum(array_column($bookings, 'paid_amount'));
-$totalBilled = array_sum(array_column($bookings, 'total_amount'));
-$totalBalances = max(0, $totalBilled - $totalCollected);
-$totalExpenses = array_sum(array_column($expenses, 'amount'));
-$netCashflow = $totalCollected - $totalExpenses;
 
 require SHARED_PATH . '/components/head.php';
 require SHARED_PATH . '/components/sidebar.php';
@@ -28,26 +22,26 @@ require SHARED_PATH . '/components/sidebar.php';
 <section class="row g-3 mb-4" aria-label="Financial summary">
     <div class="col-6 col-lg-3">
         <div class="owner-section-card p-3 h-100">
-            <div class="small text-muted-brand">Collected Payments</div>
-            <div class="fs-4 fw-bold text-olive"><?= e(format_peso($totalCollected)) ?></div>
+            <div class="small text-muted-brand">Money In (Collected)</div>
+            <div class="fs-4 fw-bold text-olive" id="payCollected">₱0.00</div>
         </div>
     </div>
     <div class="col-6 col-lg-3">
         <div class="owner-section-card p-3 h-100">
-            <div class="small text-muted-brand">Unpaid Balances</div>
-            <div class="fs-4 fw-bold text-chocolate"><?= e(format_peso($totalBalances)) ?></div>
+            <div class="small text-muted-brand">Collectibles Due</div>
+            <div class="fs-4 fw-bold text-chocolate" id="payBalances">₱0.00</div>
         </div>
     </div>
     <div class="col-6 col-lg-3">
         <div class="owner-section-card p-3 h-100">
-            <div class="small text-muted-brand">Logged Expenses</div>
-            <div class="fs-4 fw-bold"><?= e(format_peso($totalExpenses)) ?></div>
+            <div class="small text-muted-brand">Money Out (Expenses)</div>
+            <div class="fs-4 fw-bold" id="payExpenses">₱0.00</div>
         </div>
     </div>
     <div class="col-6 col-lg-3">
         <div class="owner-section-card p-3 h-100">
             <div class="small text-muted-brand">Net Cashflow</div>
-            <div class="fs-4 fw-bold text-olive"><?= e(format_peso($netCashflow)) ?></div>
+            <div class="fs-4 fw-bold text-olive" id="payNet">₱0.00</div>
         </div>
     </div>
 </section>
@@ -67,21 +61,10 @@ require SHARED_PATH . '/components/sidebar.php';
                     <th>Status</th>
                 </tr>
             </thead>
-            <tbody>
-                <?php foreach ($bookings as $b): ?>
-                    <?php $bal = max(0, $b['total_amount'] - $b['paid_amount']); ?>
-                    <tr>
-                        <td class="fw-semibold">#<?= e($b['id']) ?></td>
-                        <td>
-                            <div class="fw-semibold"><?= e($b['event_name']) ?></div>
-                            <div class="small text-muted-brand"><?= e($b['customer_name']) ?></div>
-                        </td>
-                        <td><?= e(format_peso($b['total_amount'])) ?></td>
-                        <td><?= e(format_peso($b['paid_amount'])) ?></td>
-                        <td class="fw-semibold <?= $bal > 0 ? 'text-chocolate' : '' ?>"><?= e(format_peso($bal)) ?></td>
-                        <td><?= render_status_badge($b['status']) ?></td>
-                    </tr>
-                <?php endforeach; ?>
+            <tbody id="payBalancesBody">
+                <tr>
+                    <td colspan="6" class="text-center text-muted-brand py-4">Loading booking balances...</td>
+                </tr>
             </tbody>
         </table>
     </div>
@@ -107,15 +90,10 @@ require SHARED_PATH . '/components/sidebar.php';
                     <th>Amount</th>
                 </tr>
             </thead>
-            <tbody>
-                <?php foreach ($expenses as $exp): ?>
-                    <tr>
-                        <td><?= e(format_date($exp['date'])) ?></td>
-                        <td><span class="badge rounded-pill text-bg-light border text-dark"><?= e($exp['category']) ?></span></td>
-                        <td><?= e($exp['description']) ?></td>
-                        <td class="fw-semibold"><?= e(format_peso($exp['amount'])) ?></td>
-                    </tr>
-                <?php endforeach; ?>
+            <tbody id="payExpensesBody">
+                <tr>
+                    <td colspan="4" class="text-center text-muted-brand py-4">Loading expenses...</td>
+                </tr>
             </tbody>
         </table>
     </div>
@@ -143,11 +121,11 @@ require SHARED_PATH . '/components/sidebar.php';
                     </div>
                     <div>
                         <label for="expAmount" class="form-label">Amount (₱)</label>
-                        <input type="number" id="expAmount" class="form-control" min="1" placeholder="1500" required>
+                        <input type="number" id="expAmount" class="form-control" min="1" step="0.01" placeholder="1500" required>
                     </div>
                     <div>
                         <label for="expDesc" class="form-label">Description</label>
-                        <input type="text" id="expDesc" class="form-control" placeholder="e.g. Fresh strawberries & crackers" required>
+                        <input type="text" id="expDesc" class="form-control" placeholder="e.g. Fresh strawberries &amp; crackers" required>
                     </div>
                 </div>
                 <div class="modal-footer">

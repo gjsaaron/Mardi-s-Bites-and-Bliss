@@ -14,26 +14,10 @@ BEGIN
             NOCREATEDB
             NOCREATEROLE
             NOINHERIT;
-    ELSE
-        ALTER ROLE mardis_public_role
-            WITH LOGIN
-            PASSWORD 'MardisPublic2026!'
-            NOSUPERUSER
-            NOCREATEDB
-            NOCREATEROLE
-            NOINHERIT;
     END IF;
 
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'mardis_admin_role') THEN
         CREATE ROLE mardis_admin_role
-            WITH LOGIN
-            PASSWORD 'MardisAdmin2026!'
-            NOSUPERUSER
-            NOCREATEDB
-            NOCREATEROLE
-            NOINHERIT;
-    ELSE
-        ALTER ROLE mardis_admin_role
             WITH LOGIN
             PASSWORD 'MardisAdmin2026!'
             NOSUPERUSER

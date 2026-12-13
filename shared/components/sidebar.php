@@ -34,7 +34,7 @@ $ownerMenuItems = [
         <div class="p-3 d-flex flex-column h-100">
             <div class="mb-4 d-none d-lg-block">
                 <a class="brand-logo-link" href="<?= BASE_URL ?>/pages/owner/dashboard.php" aria-label="<?= e(APP_NAME) ?> Owner Dashboard">
-                    <img src="<?= ASSETS_URL ?>/images/logo.jpg" alt="<?= e(APP_NAME) ?>" class="brand-logo-img brand-logo-img--sidebar">
+                    <img src="<?= ASSETS_URL ?>/images/logo.png" alt="<?= e(APP_NAME) ?>" class="brand-logo-img brand-logo-img--sidebar">
                 </a>
             </div>
 
@@ -50,7 +50,7 @@ $ownerMenuItems = [
             </nav>
 
             <hr class="border-light opacity-25 my-3">
-            <a class="owner-nav-link" href="<?= BASE_URL ?>/pages/owner/login.php">
+            <a class="owner-nav-link" href="<?= BASE_URL ?>/pages/owner/login.php" data-owner-logout>
                 <i class="bi bi-box-arrow-left" aria-hidden="true"></i>
                 <span>Log Out</span>
             </a>
@@ -74,12 +74,11 @@ $ownerMenuItems = [
                     <button class="btn btn-brand-outline btn-sm-touch position-relative" type="button"
                             data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
                         <i class="bi bi-bell" aria-hidden="true"></i>
-                        <span class="badge rounded-pill bg-danger ms-1">2</span>
+                        <span class="badge rounded-pill bg-danger ms-1 d-none" id="ownerNotifBadge">0</span>
                     </button>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm" id="ownerNotifMenu">
                         <li><h6 class="dropdown-header">Reminders &amp; Alerts</h6></li>
-                        <li><a class="dropdown-item py-2" href="<?= BASE_URL ?>/pages/owner/dashboard.php">Prep starts in 3 days: Santos Wedding</a></li>
-                        <li><a class="dropdown-item py-2" href="<?= BASE_URL ?>/pages/owner/inventory.php">Low stock: Brie Wheel (2 left)</a></li>
+                        <li><span class="dropdown-item-text small text-muted-brand">Loading notifications...</span></li>
                     </ul>
                 </div>
 
@@ -87,13 +86,13 @@ $ownerMenuItems = [
                     <button class="btn btn-brand-outline btn-sm-touch dropdown-toggle" type="button"
                             data-bs-toggle="dropdown" aria-expanded="false">
                         <i class="bi bi-person-circle" aria-hidden="true"></i>
-                        <span class="d-none d-sm-inline">Mardi</span>
+                        <span class="d-none d-sm-inline" id="ownerAdminName">Admin</span>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end shadow-sm">
                         <li><a class="dropdown-item py-2" href="<?= BASE_URL ?>/pages/owner/settings.php">Settings</a></li>
                         <li><a class="dropdown-item py-2" href="<?= BASE_URL ?>/index.php">View Customer Site</a></li>
                         <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item py-2" href="<?= BASE_URL ?>/pages/owner/login.php">Log Out</a></li>
+                        <li><a class="dropdown-item py-2" href="<?= BASE_URL ?>/pages/owner/login.php" data-owner-logout>Log Out</a></li>
                     </ul>
                 </div>
             </div>

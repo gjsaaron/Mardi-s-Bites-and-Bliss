@@ -1,5 +1,5 @@
 /**
- * Owner Calendar view switcher (Month / Week / Day).
+ * Owner Calendar view switcher (Month / Week / Day) + live API hydration.
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -21,4 +21,219 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
   });
+
+  const now = new Date();
+  let viewYear = now.getFullYear();
+  let viewMonth = now.getMonth() + 1;
+
+  document.getElementById('calPrevMonth')?.addEventListener('click', () => {
+    viewMonth -= 1;
+    if (viewMonth < 1) {
+      viewMonth = 12;
+      viewYear -= 1;
+    }
+    loadLiveCalendar(viewYear, viewMonth);
+  });
+
+  document.getElementById('calNextMonth')?.addEventListener('click', () => {
+    viewMonth += 1;
+    if (viewMonth > 12) {
+      viewMonth = 1;
+      viewYear += 1;
+    }
+    loadLiveCalendar(viewYear, viewMonth);
+  });
+
+  loadLiveCalendar(viewYear, viewMonth);
 });
+
+function toLocalIso(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function addDaysIso(iso, delta) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + delta);
+  return toLocalIso(dt);
+}
+
+async function loadLiveCalendar(year, month) {
+  if (!window.apiFetch) return;
+  const monthGrid = document.getElementById('calMonthGrid');
+  const monthTitle = document.getElementById('calMonthTitle');
+  const weekGrid = document.getElementById('calWeekGrid');
+  const dayBody = document.getElementById('calDayBody');
+  const conflictAlert = document.getElementById('calConflictAlert');
+  const conflictList = document.getElementById('calConflictList');
+
+  if (monthTitle) {
+    const labelDate = new Date(year, month - 1, 1);
+    monthTitle.textContent = labelDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  }
+
+  const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
+  const baseUrl = window.BASE_URL || '/Mardi-s-Bites-and-Bliss';
+  const todayIso = toLocalIso(new Date());
+
+  try {
+    const data = await window.apiFetch(`/api/bookings/calendar.php?year=${year}&month=${month}`);
+    const days = Array.isArray(data.days) ? data.days : [];
+
+    // Build lookup maps for events and -3d prep milestones
+    const dayMap = {};
+    const prepByDate = {};
+    const conflicts = [];
+
+    days.forEach((d) => {
+      dayMap[d.date] = d;
+      const events = Array.isArray(d.events) ? d.events : [];
+      const maxEv = Number(d.max_events ?? 3);
+      const confCount = Number(d.confirmed_count || 0);
+      if (maxEv === 0 || confCount >= maxEv) {
+        conflicts.push({
+          date: d.date,
+          message: maxEv === 0 ? (d.capacity_note || 'Blocked date') : `${confCount}/${maxEv} confirmed events (full capacity)`,
+        });
+      }
+      events.forEach((ev) => {
+        if (!['Cancelled', 'Rejected'].includes(String(ev.status || ''))) {
+          const prepIso = addDaysIso(d.date, -3);
+          if (!prepByDate[prepIso]) prepByDate[prepIso] = [];
+          prepByDate[prepIso].push({ ...ev, event_date: d.date });
+        }
+      });
+    });
+
+    if (conflictAlert && conflictList) {
+      if (conflicts.length > 0) {
+        conflictList.innerHTML = conflicts.map((c) => `<div>${esc(c.date)}: ${esc(c.message)}</div>`).join('');
+        conflictAlert.classList.remove('d-none');
+        conflictAlert.classList.add('d-flex');
+      } else {
+        conflictAlert.classList.add('d-none');
+        conflictAlert.classList.remove('d-flex');
+      }
+    }
+
+    if (monthGrid) {
+      monthGrid.innerHTML = days.map((d) => {
+        const dayNum = parseInt(String(d.date || '').split('-')[2] || '0', 10);
+        const isToday = d.date === todayIso;
+        const events = Array.isArray(d.events) ? d.events : [];
+        const preps = prepByDate[d.date] || [];
+        const maxEv = Number(d.max_events ?? 3);
+        const confCount = Number(d.confirmed_count || 0);
+        const isFullOrBlocked = maxEv === 0 || confCount >= maxEv;
+
+        const eventPills = events.map((ev) => {
+          const bid = ev.booking_id || ev.id || '';
+          const label = ev.customer_name || ev.event_type || ev.reference_code || 'Booking';
+          return `
+            <a class="cal-pill cal-pill--event"
+               href="${baseUrl}/pages/owner/booking-details.php?booking_id=${encodeURIComponent(bid)}"
+               title="${esc(ev.reference_code || label)} (${esc(ev.status || '')})">
+              ${esc(label)}
+            </a>
+          `;
+        }).join('');
+
+        const prepPills = preps.map((pr) => {
+          const bid = pr.booking_id || pr.id || '';
+          const label = pr.customer_name || pr.reference_code || 'Event';
+          return `
+            <a class="cal-pill cal-pill--prep"
+               href="${baseUrl}/pages/owner/booking-details.php?booking_id=${encodeURIComponent(bid)}"
+               title="Prep starts for ${esc(pr.event_date)}">
+              Prep: ${esc(label)}
+            </a>
+          `;
+        }).join('');
+
+        const slotLabel = maxEv === 0 ? 'Blocked' : `${confCount}/${maxEv} booked`;
+
+        return `
+          <div class="owner-calendar-cell ${isToday ? 'is-today' : ''} ${isFullOrBlocked ? 'has-conflict' : ''}">
+            <div class="d-flex justify-content-between align-items-center small fw-bold">
+              <span>${dayNum}</span>
+              ${isToday
+                ? '<span class="badge rounded-pill text-bg-success">Today</span>'
+                : `<span class="text-muted-brand fw-normal" style="font-size:0.7rem;">${esc(slotLabel)}</span>`}
+            </div>
+            ${eventPills}
+            ${prepPills}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Populate Week & Day views for today's 7-day window
+    if (weekGrid) {
+      const weekCards = [];
+      for (let offset = 0; offset < 7; offset += 1) {
+        const iso = addDaysIso(todayIso, offset);
+        const dObj = dayMap[iso];
+        const evs = dObj && Array.isArray(dObj.events) ? dObj.events : [];
+        const preps = prepByDate[iso] || [];
+        const [y, m, d] = iso.split('-').map(Number);
+        const heading = new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+
+        let bodyHtml = '<p class="small text-muted-brand mb-0">No events or prep scheduled.</p>';
+        if (evs.length > 0 || preps.length > 0) {
+          const evLinks = evs.map((ev) => `
+            <a class="cal-pill cal-pill--event p-2"
+               href="${baseUrl}/pages/owner/booking-details.php?booking_id=${encodeURIComponent(ev.booking_id || ev.id)}">
+              Event: ${esc(ev.customer_name || ev.reference_code || 'Booking')} (${esc(ev.event_time || 'TBD')})
+            </a>
+          `).join('');
+          const prepLinks = preps.map((pr) => `
+            <a class="cal-pill cal-pill--prep p-2"
+               href="${baseUrl}/pages/owner/booking-details.php?booking_id=${encodeURIComponent(pr.booking_id || pr.id)}">
+              Prep Starts: ${esc(pr.customer_name || pr.reference_code || 'Event')}
+            </a>
+          `).join('');
+          bodyHtml = `<div class="d-flex flex-column gap-2">${evLinks}${prepLinks}</div>`;
+        }
+
+        weekCards.push(`
+          <div class="col-md-6 col-lg-4">
+            <div class="owner-section-card p-3 h-100">
+              <div class="fw-bold mb-2">${esc(heading)}</div>
+              ${bodyHtml}
+            </div>
+          </div>
+        `);
+      }
+      weekGrid.innerHTML = weekCards.join('');
+    }
+
+    if (dayBody) {
+      const todayData = dayMap[todayIso];
+      const todayEvents = todayData && Array.isArray(todayData.events) ? todayData.events : [];
+      const todayPreps = prepByDate[todayIso] || [];
+      if (todayEvents.length === 0 && todayPreps.length === 0) {
+        dayBody.innerHTML = '<p class="text-muted-brand mb-0">No events or prep start milestones scheduled for today. Check the Week view for upcoming events.</p>';
+      } else {
+        const evHtml = todayEvents.map((ev) => `
+          <div class="p-3 rounded border bg-white d-flex justify-content-between align-items-center">
+            <div>
+              <div class="fw-semibold">${esc(ev.customer_name || ev.reference_code || 'Booking')}</div>
+              <div class="small text-muted-brand">${esc(ev.event_time || 'TBD')} &middot; ${esc(ev.event_type || '')}</div>
+            </div>
+            <span class="badge rounded-pill text-bg-secondary">${esc(ev.status || '')}</span>
+          </div>
+        `).join('');
+        const prepHtml = todayPreps.map((pr) => `
+          <div class="p-3 rounded border bg-white">
+            <strong>Prep Starts Today:</strong> ${esc(pr.customer_name || pr.reference_code || 'Event')} (Event on ${esc(pr.event_date)})
+          </div>
+        `).join('');
+        dayBody.innerHTML = `<div class="d-flex flex-column gap-2">${evHtml}${prepHtml}</div>`;
+      }
+    }
+  } catch (err) {
+    window.MardiUI?.showToast(err.message || 'Unable to load calendar.', 'error');
+  }
+}

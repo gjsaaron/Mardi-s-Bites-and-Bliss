@@ -21,14 +21,14 @@ $activeNav = $currentPage ?? '';
         </button>
 
         <div class="collapse navbar-collapse" id="customerNavbar">
-            <ul class="navbar-nav mx-auto mb-2 mb-lg-0 gap-lg-1">
+            <ul class="navbar-nav mx-auto mb-2 mb-lg-0 gap-lg-3">
                 <li class="nav-item">
                     <a class="nav-link <?= nav_active($activeNav, 'home') ?>" <?= nav_aria_current($activeNav, 'home') ?>
                        href="<?= BASE_URL ?>/index.php">Home</a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link <?= nav_active($activeNav, 'tables') ?>" <?= nav_aria_current($activeNav, 'tables') ?>
-                       href="<?= BASE_URL ?>/pages/grazing-tables.php">Our Grazing Tables</a>
+                       href="<?= BASE_URL ?>/pages/grazing-tables.php">Our Packages</a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link <?= nav_active($activeNav, 'gallery') ?>" <?= nav_aria_current($activeNav, 'gallery') ?>
@@ -43,8 +43,8 @@ $activeNav = $currentPage ?? '';
                        href="<?= BASE_URL ?>/pages/contact.php">Contact</a>
                 </li>
             </ul>
-            <div class="d-flex align-items-center gap-2">
-                <a class="btn btn-brand" href="<?= BASE_URL ?>/pages/book.php">
+            <div class="d-flex align-items-center gap-2 ms-lg-auto">
+                <a class="btn btn-brand btn-nav-book" href="<?= BASE_URL ?>/pages/book.php">
                     <i class="bi bi-calendar2-check" aria-hidden="true"></i>
                     <span>Book Now</span>
                 </a>

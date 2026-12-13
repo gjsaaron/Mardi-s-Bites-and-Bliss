@@ -5,9 +5,18 @@ require_once SHARED_PATH . '/components/states.php';
 require_once MODULES_PATH . '/packages/data.php';
 
 $requestedId = trim((string) ($_GET['id'] ?? ''));
-$allPackages = get_grazing_packages();
-$package = $requestedId !== '' ? get_package_by_id($requestedId) : ($allPackages[0] ?? null);
-$addons = get_grazing_addons();
+$allPackages = get_live_catalog_packages();
+$package = null;
+foreach ($allPackages as $candidate) {
+    if ((string) $candidate['id'] === $requestedId) {
+        $package = $candidate;
+        break;
+    }
+}
+if ($package === null && $requestedId === '') {
+    $package = $allPackages[0] ?? null;
+}
+$addons = get_live_catalog_addons();
 
 $pageTitle = $package ? $package['name'] : 'Package Not Found';
 $currentPage = 'tables';

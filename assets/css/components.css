@@ -248,11 +248,16 @@ textarea:focus-visible,
   .brand-logo-curve {
     position: relative;
     z-index: 2;
-    background-color: var(--color-cream-elevated);
-    padding: 6px 16px;
-    border-radius: 0 0 28px 28px;
-    margin-bottom: -18px;
-    box-shadow: 0 6px 14px rgba(56, 39, 25, 0.08);
+    background-color: transparent;
+    padding: 0;
+    border-radius: 0;
+    margin-bottom: 0;
+    box-shadow: none;
+  }
+
+  .brand-logo-curve .brand-logo-img {
+    height: 48px;
+    max-width: 96px;
   }
 }
 .logo-placeholder {
@@ -636,14 +641,23 @@ textarea:focus-visible,
    Customer Navbar & Footer
    ========================================================================== */
 .customer-navbar {
-  background-color: var(--color-cream-elevated);
-  border-bottom: 1px solid var(--border-subtle);
-  padding-top: 12px;
-  padding-bottom: 12px;
+  background-color: rgba(255, 253, 249, 0.22);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border-bottom: 0;
+  box-shadow: 0 4px 16px rgba(56, 39, 25, 0.14);
+  padding-top: 10px;
+  padding-bottom: 10px;
   z-index: 1030;
 }
 
 @media (min-width: 992px) {
+  .customer-navbar .navbar-nav {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
   .logo-placeholder--navbar {
     position: relative;
     z-index: 2;
@@ -657,19 +671,34 @@ textarea:focus-visible,
 .customer-navbar .nav-link {
   color: var(--color-dark-brown);
   font-weight: 500;
-  padding: 10px 14px;
+  font-size: 0.95rem;
+  padding: 8px 10px;
   min-height: var(--touch-target-min);
   display: inline-flex;
   align-items: center;
   border-radius: var(--radius-pill);
-  transition: background-color var(--transition-base), color var(--transition-base);
+  transition: color var(--transition-base), opacity var(--transition-base);
 }
 
 .customer-navbar .nav-link:hover,
 .customer-navbar .nav-link.active {
-  color: var(--color-olive-dark);
-  background-color: var(--color-olive-light);
+  color: rgb(223, 210, 141);
+  background-color: transparent;
   font-weight: 600;
+}
+
+.customer-navbar .btn-nav-book {
+  background: linear-gradient(180deg, #874A13 0%, #6B380B 100%);
+  border-color: #6B380B;
+  color: var(--color-white);
+  padding: 10px 24px;
+  box-shadow: 0 4px 12px rgba(56, 39, 25, 0.22);
+}
+
+.customer-navbar .btn-nav-book:hover {
+  background: linear-gradient(180deg, #945217 0%, #753E0E 100%);
+  border-color: #753E0E;
+  color: var(--color-white);
 }
 
 .customer-navbar .navbar-toggler {

@@ -1,8 +1,12 @@
 <?php
 require_once dirname(__DIR__, 2) . '/shared/config/config.php';
+require_once SHARED_PATH . '/helpers/auth_guard.php';
+if (getAuthenticatedAdmin() === null) {
+    header('Location: ' . BASE_URL . '/pages/owner/login.php');
+    exit;
+}
 require_once SHARED_PATH . '/components/badges.php';
 require_once SHARED_PATH . '/components/states.php';
-require_once MODULES_PATH . '/owner/operations-data.php';
 
 $pageTitle = 'Inventory';
 $ownerPageHeading = 'Inventory';
@@ -10,8 +14,6 @@ $currentPage = 'inventory';
 $bodyClass = 'owner-body';
 $extraCss = ['owner.css'];
 $extraJs = ['owner-operations.js'];
-
-$items = get_inventory_items();
 
 require SHARED_PATH . '/components/head.php';
 require SHARED_PATH . '/components/sidebar.php';
@@ -26,9 +28,9 @@ require SHARED_PATH . '/components/sidebar.php';
             <option value="low-only">Low Stock &amp; Out of Stock Only</option>
         </select>
     </div>
-    <button type="button" class="btn btn-brand" data-bs-toggle="modal" data-bs-target="#restockModal">
+    <button type="button" class="btn btn-brand" data-bs-toggle="modal" data-bs-target="#addInventoryItemModal">
         <i class="bi bi-plus-circle" aria-hidden="true"></i>
-        <span>Log Restock</span>
+        <span>Add Inventory Item</span>
     </button>
 </section>
 
@@ -45,45 +47,10 @@ require SHARED_PATH . '/components/sidebar.php';
                 <th>Action</th>
             </tr>
         </thead>
-        <tbody>
-            <?php foreach ($items as $item): ?>
-                <?php
-                $badgeKey = $item['status'] === 'confirmed' ? 'confirmed' : $item['status'];
-                $pct = min(100, (int) round(($item['qty'] / max(1, $item['reorder'] * 2)) * 100));
-                $widthClass = $pct === 0 ? 'w-0' : ($pct <= 35 ? 'w-25' : ($pct <= 65 ? 'w-50' : ($pct <= 85 ? 'w-75' : 'w-100')));
-                ?>
-                <tr class="inventory-row" data-stock-status="<?= e($item['status']) ?>">
-                    <td class="fw-semibold"><?= e($item['name']) ?></td>
-                    <td><?= e($item['category']) ?></td>
-                    <td>
-                        <div class="fw-semibold"><?= e((string) $item['qty']) ?> <?= e($item['unit']) ?></div>
-                        <div class="progress stock-progress mt-1">
-                            <div class="progress-bar <?= $widthClass ?> <?= $item['status'] === 'out-of-stock' ? 'bg-danger' : ($item['status'] === 'low-stock' ? 'bg-warning' : 'bg-success') ?>"
-                                 role="progressbar"
-                                 aria-valuenow="<?= e((string) $pct) ?>"
-                                 aria-valuemin="0"
-                                 aria-valuemax="100"></div>
-                        </div>
-                    </td>
-                    <td><?= e((string) $item['reorder']) ?> <?= e($item['unit']) ?></td>
-                    <td>
-                        <?php if ($item['status'] === 'confirmed'): ?>
-                            <span class="status-badge status-badge--confirmed"><i class="bi bi-check-circle" aria-hidden="true"></i><span>In Stock</span></span>
-                        <?php else: ?>
-                            <?= render_status_badge($badgeKey) ?>
-                        <?php endif; ?>
-                    </td>
-                    <td>
-                        <button type="button"
-                                class="btn btn-brand-outline btn-sm-touch"
-                                data-bs-toggle="modal"
-                                data-bs-target="#restockModal"
-                                data-restock-item="<?= e($item['name']) ?>">
-                            Restock
-                        </button>
-                    </td>
-                </tr>
-            <?php endforeach; ?>
+        <tbody id="inventoryTableBody">
+            <tr>
+                <td colspan="6" class="text-center text-muted-brand py-4">Loading inventory...</td>
+            </tr>
         </tbody>
     </table>
 </div>
@@ -118,6 +85,50 @@ require SHARED_PATH . '/components/sidebar.php';
                 <div class="modal-footer">
                     <button type="button" class="btn btn-brand-outline btn-sm-touch" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-brand btn-sm-touch">Save Restock</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add Inventory Item Modal -->
+<div class="modal fade brand-modal" id="addInventoryItemModal" tabindex="-1" aria-labelledby="addInventoryItemModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="addInventoryItemForm" novalidate>
+                <div class="modal-header">
+                    <h2 class="modal-title h5 mb-0" id="addInventoryItemModalLabel">Add Inventory Item</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body d-flex flex-column gap-3">
+                    <div>
+                        <label for="newItemName" class="form-label">Item Name</label>
+                        <input type="text" id="newItemName" class="form-control" placeholder="e.g. Brie Cheese Wheel" required>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label for="newItemCategory" class="form-label">Category</label>
+                            <input type="text" id="newItemCategory" class="form-control" placeholder="Cheese" required>
+                        </div>
+                        <div class="col-6">
+                            <label for="newItemUnit" class="form-label">Unit</label>
+                            <input type="text" id="newItemUnit" class="form-control" placeholder="pcs / kg / packs" required>
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label for="newItemStock" class="form-label">Initial Stock</label>
+                            <input type="number" step="0.01" min="0" id="newItemStock" class="form-control" value="10" required>
+                        </div>
+                        <div class="col-6">
+                            <label for="newItemReorder" class="form-label">Reorder Threshold</label>
+                            <input type="number" step="0.01" min="0" id="newItemReorder" class="form-control" value="3" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-brand btn-sm-touch">Save Item</button>
                 </div>
             </form>
         </div>

@@ -3,10 +3,13 @@
    ========================================================================== */
 
 main,
-.customer-navbar,
 .customer-footer {
   position: relative;
   z-index: 1;
+}
+
+.customer-navbar {
+  z-index: 1030;
 }
 
 .falling-leaves-layer {
@@ -62,21 +65,46 @@ main,
 
 .hero-banner {
   position: relative;
-  min-height: 440px;
-  background:
-    linear-gradient(95deg, rgba(56, 39, 25, 0.88) 0%, rgba(56, 39, 25, 0.65) 46%, rgba(56, 39, 25, 0.2) 100%),
-    url("../images/810485538_122186980874857549_5039151431941602299_n.jpg");
-  background-size: cover;
-  background-position: center;
+  margin-top: -92px;
+  padding-top: 92px;
+  min-height: 520px;
+  background-color: #382719;
   color: var(--color-white);
   overflow: hidden;
   display: flex;
   align-items: center;
 }
 
+.hero-bg-slideshow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.hero-bg-slide {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  opacity: 0;
+  transition: opacity 1s ease-in-out;
+}
+
+.hero-bg-slide.is-active {
+  opacity: 1;
+}
+
+.hero-bg-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(95deg, rgba(56, 39, 25, 0.88) 0%, rgba(56, 39, 25, 0.65) 46%, rgba(56, 39, 25, 0.2) 100%);
+}
+
 @media (min-width: 992px) {
   .hero-banner {
-    min-height: 500px;
+    min-height: 590px;
   }
 }
 
