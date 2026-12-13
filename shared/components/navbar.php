@@ -43,7 +43,11 @@ $activeNav = $currentPage ?? '';
                        href="<?= BASE_URL ?>/pages/contact.php">Contact</a>
                 </li>
             </ul>
-            <div class="d-flex align-items-center gap-2 ms-lg-auto">
+            <div class="d-flex flex-wrap align-items-center gap-2 ms-lg-auto">
+                <a class="btn btn-brand-outline btn-nav-track" href="<?= BASE_URL ?>/pages/contact.php#booking-tracker">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <span>Track Your Booking</span>
+                </a>
                 <a class="btn btn-brand btn-nav-book" href="<?= BASE_URL ?>/pages/book.php">
                     <i class="bi bi-calendar2-check" aria-hidden="true"></i>
                     <span>Book Now</span>
