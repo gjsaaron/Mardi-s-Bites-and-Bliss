@@ -156,4 +156,26 @@ require SHARED_PATH . '/components/sidebar.php';
     </div>
 </div>
 
+<!-- Receipt Full-Size Preview Modal -->
+<div class="modal fade brand-modal" id="receiptPreviewModal" tabindex="-1" aria-labelledby="receiptPreviewModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5 mb-0" id="receiptPreviewModalLabel">Payment Receipt Preview</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center bg-light">
+                <img id="receiptPreviewModalImg" src="" alt="Full-size payment receipt" class="img-fluid rounded border" style="max-height: 75vh; object-fit: contain;">
+            </div>
+            <div class="modal-footer">
+                <a id="receiptPreviewModalLink" href="#" target="_blank" rel="noopener" class="btn btn-brand-outline btn-sm-touch">
+                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                    <span>Open in New Tab</span>
+                </a>
+                <button type="button" class="btn btn-brand btn-sm-touch" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <?php require SHARED_PATH . '/components/owner-footer.php'; ?>

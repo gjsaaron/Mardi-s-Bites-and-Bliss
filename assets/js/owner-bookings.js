@@ -148,28 +148,60 @@ function initBookingDetailApi() {
 
       const proofsList = document.getElementById('bdProofsList');
       const proofs = Array.isArray(detail.proofs) ? detail.proofs : [];
+      const cleanBaseUrl = baseUrl.replace(/\/+$/, '');
       if (proofsList) {
         if (proofs.length === 0) {
           proofsList.innerHTML = '<p class="small text-muted-brand mb-0">No payment proofs uploaded yet.</p>';
         } else {
-          proofsList.innerHTML = proofs.map((p) => `
-            <div class="card brand-card-warm rounded-3 p-3 mb-3">
-              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                <strong>${esc(p.payment_stage || 'Payment')} &mdash; ${esc(p.verification_status || '')}</strong>
-                <span class="small text-muted-brand">Ref: ${esc(p.reference_number || '—')} &middot; Claimed: ${formatPeso(p.amount_claimed)}</span>
-              </div>
-              <img src="${baseUrl}/api/bookings/receipt_image.php?proof_id=${encodeURIComponent(p.id)}"
-                   alt="Payment receipt #${esc(p.id)}"
-                   class="img-fluid rounded border mb-2"
-                   style="max-height: 260px; object-fit: contain;">
-              ${p.verification_status === 'Pending' ? `
-                <div class="d-flex gap-2">
-                  <button type="button" class="btn btn-brand-olive btn-sm-touch" data-proof-verify="${p.id}" data-proof-amount="${Number(p.amount_claimed || 0)}">Verify Payment</button>
-                  <button type="button" class="btn btn-brand-danger btn-sm-touch" data-proof-reject="${p.id}">Reject</button>
+          proofsList.innerHTML = proofs.map((p) => {
+            const imgUrl = `${cleanBaseUrl}/api/bookings/receipt_image.php?proof_id=${encodeURIComponent(p.id)}&v=${Date.now()}`;
+            const st = String(p.verification_status || 'Pending');
+            const badgeCls = st === 'Verified' ? 'text-bg-success' : (st === 'Rejected' ? 'text-bg-danger' : 'text-bg-warning text-dark');
+            return `
+              <div class="card brand-card-warm rounded-3 p-3 mb-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                  <div>
+                    <strong>${esc(p.payment_stage || 'Payment')}</strong>
+                    <span class="badge rounded-pill ${badgeCls} ms-1">${esc(st)}</span>
+                  </div>
+                  <span class="small text-muted-brand">
+                    Ref: ${esc(p.reference_number || '—')} &middot; Claimed: ${formatPeso(p.amount_claimed)}
+                    ${p.verified_amount != null ? ` &middot; Verified: <strong>${formatPeso(p.verified_amount)}</strong>` : ''}
+                  </span>
                 </div>
-              ` : ''}
-            </div>
-          `).join('');
+                ${p.rejection_reason ? `<div class="alert alert-danger py-2 px-3 small mb-2">Rejection reason: ${esc(p.rejection_reason)}</div>` : ''}
+                <div class="bg-white rounded border p-2 text-center mb-2" style="min-height: 160px;">
+                  <img src="${imgUrl}"
+                       alt="Payment receipt #${esc(p.id)}"
+                       class="img-fluid rounded receipt-preview-trigger"
+                       style="max-height: 300px; width: auto; object-fit: contain; cursor: zoom-in;"
+                       data-receipt-url="${imgUrl}"
+                       data-receipt-label="${esc(p.payment_stage || 'Payment')} — Ref: ${esc(p.reference_number || `#${p.id}`)}"
+                       onerror="this.classList.add('d-none'); this.nextElementSibling.classList.remove('d-none');">
+                  <div class="text-danger small py-4 d-none">
+                    <i class="bi bi-image-alt fs-4 d-block mb-1" aria-hidden="true"></i>
+                    Unable to load receipt image. Verify the file exists in <code>uploads/receipts/</code>.
+                  </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                  <button type="button" class="btn btn-brand-outline btn-sm-touch receipt-preview-trigger"
+                          data-receipt-url="${imgUrl}"
+                          data-receipt-label="${esc(p.payment_stage || 'Payment')} — Ref: ${esc(p.reference_number || `#${p.id}`)}">
+                    <i class="bi bi-zoom-in" aria-hidden="true"></i>
+                    <span>Zoom Preview</span>
+                  </button>
+                  <a href="${imgUrl}" target="_blank" rel="noopener" class="btn btn-brand-outline btn-sm-touch">
+                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                    <span>Open Full Size</span>
+                  </a>
+                  ${st === 'Pending' ? `
+                    <button type="button" class="btn btn-brand-olive btn-sm-touch" data-proof-verify="${p.id}" data-proof-amount="${Number(p.amount_claimed || 0)}">Verify Payment</button>
+                    <button type="button" class="btn btn-brand-danger btn-sm-touch" data-proof-reject="${p.id}">Reject</button>
+                  ` : ''}
+                </div>
+              </div>
+            `;
+          }).join('');
         }
       }
     } catch (_) {
@@ -211,6 +243,23 @@ function initBookingDetailApi() {
   }
 
   document.addEventListener('click', (e) => {
+    const previewTrigger = e.target.closest('.receipt-preview-trigger');
+    if (previewTrigger) {
+      const url = previewTrigger.getAttribute('data-receipt-url') || '';
+      const label = previewTrigger.getAttribute('data-receipt-label') || 'Payment Receipt Preview';
+      const modalEl = document.getElementById('receiptPreviewModal');
+      const modalImg = document.getElementById('receiptPreviewModalImg');
+      const modalLink = document.getElementById('receiptPreviewModalLink');
+      const modalTitle = document.getElementById('receiptPreviewModalLabel');
+      if (modalEl && modalImg && typeof bootstrap !== 'undefined') {
+        modalImg.src = url;
+        if (modalLink) modalLink.href = url;
+        if (modalTitle) modalTitle.textContent = label;
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      }
+      return;
+    }
+
     const actionBtn = e.target.closest('[data-booking-action]');
     if (actionBtn) {
       const action = actionBtn.getAttribute('data-booking-action');
