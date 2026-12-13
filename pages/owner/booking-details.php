@@ -55,11 +55,15 @@ require SHARED_PATH . '/components/sidebar.php';
             </ul>
 
             <div class="d-grid gap-2" id="bdActionButtons">
-                <button type="button" class="btn btn-brand-olive btn-sm-touch" data-booking-action="approve">
+                <button type="button" class="btn btn-brand-olive btn-sm-touch" id="btnApproveBooking" data-booking-action="approve">
                     <i class="bi bi-check2-circle" aria-hidden="true"></i>
-                    <span>Approve / Confirm</span>
+                    <span>Approve (Await DP)</span>
                 </button>
-                <button type="button" class="btn btn-brand-outline btn-sm-touch" data-bs-toggle="modal" data-bs-target="#rescheduleBookingModal">
+                <button type="button" class="btn btn-brand-outline btn-sm-touch" id="btnSetQuote" data-bs-toggle="modal" data-bs-target="#setQuoteModal">
+                    <i class="bi bi-calculator" aria-hidden="true"></i>
+                    <span>Set Custom Quote</span>
+                </button>
+                <button type="button" class="btn btn-brand-outline btn-sm-touch" id="btnRescheduleBooking" data-bs-toggle="modal" data-bs-target="#rescheduleBookingModal">
                     <i class="bi bi-calendar2-week" aria-hidden="true"></i>
                     <span>Reschedule</span>
                 </button>
@@ -67,15 +71,19 @@ require SHARED_PATH . '/components/sidebar.php';
                     <i class="bi bi-wallet2" aria-hidden="true"></i>
                     <span>Mark DP Paid (50%)</span>
                 </button>
-                <button type="button" class="btn btn-brand-outline btn-sm-touch" data-booking-action="mark_fully_paid">
+                <button type="button" class="btn btn-brand-outline btn-sm-touch" id="btnMarkFullyPaid" data-booking-action="mark_fully_paid">
                     <i class="bi bi-cash-coin" aria-hidden="true"></i>
                     <span>Mark Fully Paid</span>
                 </button>
-                <button type="button" class="btn btn-brand-outline btn-sm-touch" data-booking-action="complete">
+                <button type="button" class="btn btn-brand-outline btn-sm-touch" id="btnCompleteBooking" data-booking-action="complete">
                     <i class="bi bi-flag" aria-hidden="true"></i>
                     <span>Mark Completed</span>
                 </button>
-                <button type="button" class="btn btn-brand-danger btn-sm-touch" data-booking-action="cancel">
+                <button type="button" class="btn btn-brand-danger btn-sm-touch" id="btnRejectBooking" data-booking-action="reject">
+                    <i class="bi bi-slash-circle" aria-hidden="true"></i>
+                    <span>Reject Booking</span>
+                </button>
+                <button type="button" class="btn btn-brand-danger btn-sm-touch" id="btnCancelBooking" data-bs-toggle="modal" data-bs-target="#cancelBookingModal">
                     <i class="bi bi-x-circle" aria-hidden="true"></i>
                     <span>Cancel Booking</span>
                 </button>
@@ -178,6 +186,110 @@ require SHARED_PATH . '/components/sidebar.php';
                 </a>
                 <button type="button" class="btn btn-brand btn-sm-touch" data-bs-dismiss="modal">Close</button>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- Set Custom Quote Modal -->
+<div class="modal fade brand-modal" id="setQuoteModal" tabindex="-1" aria-labelledby="setQuoteModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="setQuoteForm" novalidate>
+                <div class="modal-header">
+                    <h2 class="modal-title h5 mb-0" id="setQuoteModalLabel">Set Custom Quote</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body d-flex flex-column gap-3">
+                    <div>
+                        <label for="quoteTotalPrice" class="form-label">Total Quote Price (₱)</label>
+                        <input type="number" step="0.01" min="0.01" id="quoteTotalPrice" class="form-control" required>
+                    </div>
+                    <div>
+                        <label for="quotePromoNotes" class="form-label">Promo / Quote Notes (Optional)</label>
+                        <textarea id="quotePromoNotes" class="form-control" rows="2" maxlength="2000" placeholder="Breakdown, discounts, or inclusions note..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-brand btn-sm-touch">Save &amp; Send Quote</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Verify Payment Proof Modal -->
+<div class="modal fade brand-modal" id="verifyPaymentModal" tabindex="-1" aria-labelledby="verifyPaymentModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="verifyPaymentForm" novalidate>
+                <div class="modal-header">
+                    <h2 class="modal-title h5 mb-0" id="verifyPaymentModalLabel">Verify Payment Proof</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body d-flex flex-column gap-3">
+                    <input type="hidden" id="verifyProofId">
+                    <p class="small text-muted-brand mb-0">Confirm or adjust the actual amount received on your bank/GCash account.</p>
+                    <div>
+                        <label for="verifyAmountInput" class="form-label">Verified Amount (₱)</label>
+                        <input type="number" step="0.01" min="0.01" id="verifyAmountInput" class="form-control" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-brand-olive btn-sm-touch">Confirm Verification</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Reject Payment Proof Modal -->
+<div class="modal fade brand-modal" id="rejectProofModal" tabindex="-1" aria-labelledby="rejectProofModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="rejectProofForm" novalidate>
+                <div class="modal-header">
+                    <h2 class="modal-title h5 mb-0" id="rejectProofModalLabel">Reject Payment Proof</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body d-flex flex-column gap-3">
+                    <input type="hidden" id="rejectProofId">
+                    <div>
+                        <label for="rejectProofReason" class="form-label">Reason (sent to customer)</label>
+                        <textarea id="rejectProofReason" class="form-control" rows="3" maxlength="1000" placeholder="e.g. Screenshot is blurry or reference number does not match."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-brand-danger btn-sm-touch">Reject Proof</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Cancel Booking Modal -->
+<div class="modal fade brand-modal" id="cancelBookingModal" tabindex="-1" aria-labelledby="cancelBookingModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="cancelBookingForm" novalidate>
+                <div class="modal-header">
+                    <h2 class="modal-title h5 mb-0" id="cancelBookingModalLabel">Cancel Booking</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body d-flex flex-column gap-3">
+                    <p class="small text-muted-brand mb-0">If you are refunding any amount, enter it below to automatically record a <code>Money_Out</code> refund in the ledger.</p>
+                    <div>
+                        <label for="cancelRefundAmount" class="form-label">Refund Amount (₱, optional)</label>
+                        <input type="number" step="0.01" min="0" id="cancelRefundAmount" class="form-control" value="0">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-bs-dismiss="modal">Keep Booking</button>
+                    <button type="submit" class="btn btn-brand-danger btn-sm-touch">Confirm Cancellation</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>

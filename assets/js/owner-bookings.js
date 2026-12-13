@@ -10,6 +10,11 @@ document.addEventListener('DOMContentLoaded', () => {
 function initBookingsListApi() {
   const searchInput = document.getElementById('bookingsSearchInput');
   const statusSelect = document.getElementById('bookingsStatusFilter');
+  const dateFromInput = document.getElementById('bookingsDateFrom');
+  const dateToInput = document.getElementById('bookingsDateTo');
+  const prevBtn = document.getElementById('bookingsPrevPage');
+  const nextBtn = document.getElementById('bookingsNextPage');
+  const pageInfo = document.getElementById('bookingsPaginationInfo');
   const tableBody = document.getElementById('bookingsTableBody');
   const emptyState = document.getElementById('bookingsEmptyState');
   const tableWrap = document.getElementById('bookingsTableWrap');
@@ -19,6 +24,9 @@ function initBookingsListApi() {
   const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
   const formatPeso = window.MardiHelpers ? window.MardiHelpers.formatPeso : (v) => `₱${Number(v || 0).toFixed(2)}`;
   const baseUrl = window.BASE_URL || '/Mardi-s-Bites-and-Bliss';
+  const pageLimit = 20;
+  let currentOffset = 0;
+  let totalRows = 0;
   let debounceTimer = null;
 
   async function loadBookings() {
@@ -30,13 +38,26 @@ function initBookingsListApi() {
     const qs = new URLSearchParams({
       search: query,
       status: apiStatus,
-      limit: '50',
-      offset: '0',
+      date_from: dateFromInput?.value || '',
+      date_to: dateToInput?.value || '',
+      limit: String(pageLimit),
+      offset: String(currentOffset),
     });
 
     try {
       const data = await window.apiFetch(`/api/bookings/admin_list.php?${qs.toString()}`);
       const rows = Array.isArray(data.rows) ? data.rows : [];
+      totalRows = Number(data.total || 0);
+
+      if (pageInfo) {
+        if (totalRows === 0) {
+          pageInfo.textContent = 'Showing 0 of 0';
+        } else {
+          pageInfo.textContent = `Showing ${currentOffset + 1}–${Math.min(currentOffset + rows.length, totalRows)} of ${totalRows}`;
+        }
+      }
+      if (prevBtn) prevBtn.disabled = currentOffset <= 0;
+      if (nextBtn) nextBtn.disabled = currentOffset + pageLimit >= totalRows;
 
       if (rows.length === 0) {
         tableBody.innerHTML = '';
@@ -84,9 +105,83 @@ function initBookingsListApi() {
 
   searchInput.addEventListener('input', () => {
     clearTimeout(debounceTimer);
+    currentOffset = 0;
     debounceTimer = setTimeout(loadBookings, 250);
   });
-  statusSelect.addEventListener('change', loadBookings);
+  statusSelect.addEventListener('change', () => { currentOffset = 0; loadBookings(); });
+  dateFromInput?.addEventListener('change', () => { currentOffset = 0; loadBookings(); });
+  dateToInput?.addEventListener('change', () => { currentOffset = 0; loadBookings(); });
+  prevBtn?.addEventListener('click', () => { currentOffset = Math.max(0, currentOffset - pageLimit); loadBookings(); });
+  nextBtn?.addEventListener('click', () => { if (currentOffset + pageLimit < totalRows) { currentOffset += pageLimit; loadBookings(); } });
+
+  // Populate manual booking package tiers
+  const mbTierSelect = document.getElementById('mbPackageTier');
+  const mbTotalInput = document.getElementById('mbTotalPrice');
+  if (mbTierSelect && window.apiFetch) {
+    window.apiFetch('/api/catalog/packages.php').then((catalog) => {
+      const pkgs = Array.isArray(catalog.packages) ? catalog.packages : [];
+      const opts = ['<option value="">Select a package tier...</option>'];
+      pkgs.forEach((p) => {
+        (p.tiers || []).forEach((t) => {
+          opts.push(`<option value="${t.id}" data-tier-price="${t.price}">${esc(p.name)} — ${t.pax_count} pax (${formatPeso(t.price)})</option>`);
+        });
+      });
+      mbTierSelect.innerHTML = opts.join('');
+    }).catch(() => {});
+
+    mbTierSelect.addEventListener('change', () => {
+      const opt = mbTierSelect.selectedOptions && mbTierSelect.selectedOptions[0];
+      if (opt && opt.getAttribute('data-tier-price') && mbTotalInput) {
+        mbTotalInput.value = Number(opt.getAttribute('data-tier-price')).toFixed(2);
+      }
+    });
+  }
+
+  document.getElementById('manualBookingForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const tierId = parseInt(document.getElementById('mbPackageTier')?.value || '0', 10);
+    if (!tierId) {
+      window.MardiUI?.showToast('Please select a package tier.', 'error');
+      return;
+    }
+
+    const payload = {
+      full_name: document.getElementById('mbFullName').value.trim(),
+      phone: document.getElementById('mbPhone').value.trim(),
+      email: document.getElementById('mbEmail').value.trim() || null,
+      event_type: document.getElementById('mbEventType').value.trim(),
+      event_date: document.getElementById('mbEventDate').value,
+      event_time: document.getElementById('mbEventTime').value || null,
+      event_location: document.getElementById('mbEventLocation').value.trim(),
+      items: [{ item_type: 'Package', package_tier_id: tierId, quantity: 1 }],
+      special_requests: document.getElementById('mbSpecialRequests').value.trim() || null,
+      promo_notes: document.getElementById('mbPromoNotes').value.trim() || null,
+      total_price: parseFloat(document.getElementById('mbTotalPrice').value || '0'),
+      down_payment_verified: parseFloat(document.getElementById('mbDpVerified').value || '0'),
+      status: document.getElementById('mbStatus').value,
+    };
+
+    const btn = document.getElementById('mbSubmitBtn');
+    if (btn) btn.disabled = true;
+    try {
+      const created = await window.apiFetch('/api/bookings/manual_create.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      form.reset();
+      const modalEl = document.getElementById('manualBookingModal');
+      if (modalEl && typeof bootstrap !== 'undefined') bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+      window.MardiUI?.showToast(`Manual booking ${created.reference_code} created!`, 'success');
+      currentOffset = 0;
+      await loadBookings();
+    } catch (err) {
+      window.MardiUI?.showToast(err.message || 'Failed to create manual booking.', 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
 
   loadBookings();
 }
@@ -140,6 +235,34 @@ function initBookingDetailApi() {
         dpBtn.disabled = hideDp;
         dpBtn.setAttribute('data-dp-needed', dpNeeded.toFixed(2));
       }
+
+      const btnApprove = document.getElementById('btnApproveBooking');
+      const btnSetQuote = document.getElementById('btnSetQuote');
+      const btnResched = document.getElementById('btnRescheduleBooking');
+      const btnFullyPaid = document.getElementById('btnMarkFullyPaid');
+      const btnComplete = document.getElementById('btnCompleteBooking');
+      const btnReject = document.getElementById('btnRejectBooking');
+      const btnCancel = document.getElementById('btnCancelBooking');
+      const curStatus = String(b.status || '');
+      const isClosed = ['Completed', 'Cancelled', 'Rejected'].includes(curStatus);
+      const balanceDue = Number(b.balance_due || 0);
+      const totalPrice = Number(b.total_price || 0);
+
+      if (btnApprove) btnApprove.classList.toggle('d-none', curStatus !== 'Pending Review');
+      if (btnSetQuote) btnSetQuote.classList.toggle('d-none', !['Pending Review', 'Quote Sent'].includes(curStatus));
+      if (btnResched) btnResched.classList.toggle('d-none', isClosed);
+      if (btnFullyPaid) {
+        btnFullyPaid.classList.toggle('d-none', isClosed || Boolean(b.is_fully_paid) || balanceDue <= 0 || totalPrice <= 0);
+        btnFullyPaid.setAttribute('data-balance-due', String(balanceDue));
+      }
+      if (btnComplete) btnComplete.classList.toggle('d-none', curStatus !== 'Confirmed');
+      if (btnReject) btnReject.classList.toggle('d-none', isClosed);
+      if (btnCancel) btnCancel.classList.toggle('d-none', isClosed);
+
+      const qPrice = document.getElementById('quoteTotalPrice');
+      const qNotes = document.getElementById('quotePromoNotes');
+      if (qPrice) qPrice.value = totalPrice > 0 ? totalPrice.toFixed(2) : '';
+      if (qNotes) qNotes.value = b.promo_notes || '';
 
       const itemsList = document.getElementById('bdItemsList');
       const items = Array.isArray(detail.items) ? detail.items : [];
@@ -284,27 +407,92 @@ function initBookingDetailApi() {
         runUpdate({ action }, `50% down payment (${formatPeso(dpNeeded)}) recorded.`);
         return;
       }
+      if (action === 'mark_fully_paid') {
+        const balDue = parseFloat(actionBtn.getAttribute('data-balance-due') || '0');
+        if (!window.confirm(`Mark remaining balance of ${formatPeso(balDue)} as fully paid?`)) {
+          return;
+        }
+        runUpdate({ action }, 'Booking marked fully paid.');
+        return;
+      }
+      if (action === 'reject') {
+        if (!window.confirm('Are you sure you want to reject this booking request?')) {
+          return;
+        }
+        runUpdate({ action }, 'Booking rejected.');
+        return;
+      }
       runUpdate({ action }, `Booking updated (${action}).`);
       return;
     }
 
     const verifyBtn = e.target.closest('[data-proof-verify]');
     if (verifyBtn) {
-      runUpdate({
-        action: 'verify_payment',
-        proof_id: parseInt(verifyBtn.getAttribute('data-proof-verify'), 10),
-        verified_amount: parseFloat(verifyBtn.getAttribute('data-proof-amount') || '0'),
-      }, 'Payment proof verified.');
+      const pid = verifyBtn.getAttribute('data-proof-verify') || '';
+      const amt = parseFloat(verifyBtn.getAttribute('data-proof-amount') || '0');
+      const modalEl = document.getElementById('verifyPaymentModal');
+      if (modalEl && typeof bootstrap !== 'undefined') {
+        document.getElementById('verifyProofId').value = pid;
+        document.getElementById('verifyAmountInput').value = amt > 0 ? amt.toFixed(2) : '';
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      }
       return;
     }
 
     const rejectBtn = e.target.closest('[data-proof-reject]');
     if (rejectBtn) {
-      runUpdate({
-        action: 'reject_payment',
-        proof_id: parseInt(rejectBtn.getAttribute('data-proof-reject'), 10),
-      }, 'Payment proof rejected.');
+      const pid = rejectBtn.getAttribute('data-proof-reject') || '';
+      const modalEl = document.getElementById('rejectProofModal');
+      if (modalEl && typeof bootstrap !== 'undefined') {
+        document.getElementById('rejectProofId').value = pid;
+        document.getElementById('rejectProofReason').value = '';
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      }
     }
+  });
+
+  document.getElementById('setQuoteForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const totalPrice = parseFloat(document.getElementById('quoteTotalPrice')?.value || '0');
+    const promoNotes = document.getElementById('quotePromoNotes')?.value.trim() || '';
+    if (!(totalPrice > 0)) {
+      window.MardiUI?.showToast('Total quote price must be greater than zero.', 'error');
+      return;
+    }
+    await runUpdate({ action: 'set_quote', total_price: totalPrice, promo_notes: promoNotes }, 'Custom quote saved and sent.');
+    const modalEl = document.getElementById('setQuoteModal');
+    if (modalEl && typeof bootstrap !== 'undefined') bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+  });
+
+  document.getElementById('verifyPaymentForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const proofId = parseInt(document.getElementById('verifyProofId')?.value || '0', 10);
+    const verifiedAmount = parseFloat(document.getElementById('verifyAmountInput')?.value || '0');
+    if (!proofId || !(verifiedAmount > 0)) {
+      window.MardiUI?.showToast('Verified amount must be greater than zero.', 'error');
+      return;
+    }
+    await runUpdate({ action: 'verify_payment', proof_id: proofId, verified_amount: verifiedAmount }, 'Payment proof verified.');
+    const modalEl = document.getElementById('verifyPaymentModal');
+    if (modalEl && typeof bootstrap !== 'undefined') bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+  });
+
+  document.getElementById('rejectProofForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const proofId = parseInt(document.getElementById('rejectProofId')?.value || '0', 10);
+    const reason = document.getElementById('rejectProofReason')?.value.trim() || '';
+    if (!proofId) return;
+    await runUpdate({ action: 'reject_payment', proof_id: proofId, rejection_reason: reason }, 'Payment proof rejected.');
+    const modalEl = document.getElementById('rejectProofModal');
+    if (modalEl && typeof bootstrap !== 'undefined') bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+  });
+
+  document.getElementById('cancelBookingForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const refundAmount = parseFloat(document.getElementById('cancelRefundAmount')?.value || '0');
+    await runUpdate({ action: 'cancel', refund_amount: refundAmount > 0 ? refundAmount : 0 }, 'Booking cancelled.');
+    const modalEl = document.getElementById('cancelBookingModal');
+    if (modalEl && typeof bootstrap !== 'undefined') bootstrap.Modal.getOrCreateInstance(modalEl).hide();
   });
 
   const reschedForm = document.getElementById('rescheduleBookingForm');
