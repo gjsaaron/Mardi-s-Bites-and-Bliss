@@ -26,6 +26,7 @@ class DashboardService
                 'inventory_health'     => ['total_items' => 0, 'low_stock_count' => 0, 'shortage_events_count' => 0],
                 'pending_counts'       => ['reviews' => 0, 'quotes' => 0, 'receipts' => 0],
                 'unread_notifications' => [],
+                'recent_receipts'      => [],
             ];
         }
 
@@ -34,6 +35,7 @@ class DashboardService
             'inventory_health'     => json_decode((string) ($row['inventory_health'] ?? '{}'), true) ?: [],
             'pending_counts'       => json_decode((string) ($row['pending_counts'] ?? '{}'), true) ?: [],
             'unread_notifications' => json_decode((string) ($row['unread_notifications'] ?? '[]'), true) ?: [],
+            'recent_receipts'      => json_decode((string) ($row['recent_receipts'] ?? '[]'), true) ?: [],
         ];
     }
 }

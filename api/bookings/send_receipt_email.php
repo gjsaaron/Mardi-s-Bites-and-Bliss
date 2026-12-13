@@ -38,9 +38,11 @@ try {
         jsonError('Please look up your booking using your email address to receive the receipt by email.', 422);
     }
 
+    $clientName = trim((string) ($booking['client_name'] ?? '')) ?: 'Valued Guest';
+
     $sent = Mailer::sendPaymentReceiptEmail(
         $targetEmail,
-        (string) ($booking['client_name'] ?? 'Valued Guest'),
+        $clientName,
         (string) ($booking['reference_code'] ?? $referenceCode),
         (string) ($booking['event_type'] ?? 'Event'),
         (string) ($booking['event_date'] ?? ''),

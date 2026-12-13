@@ -21,6 +21,8 @@
 | **2. System Design & Code** | [01_SYSTEM_ARCHITECTURE_AND_CODE.md](./01_SYSTEM_ARCHITECTURE_AND_CODE.md) | ASCII architecture, complete backend file manifest, PHP module reference, security breakdown, and change log |
 | **3. Database Reference** | [02_DATABASE_REFERENCE.md](./02_DATABASE_REFERENCE.md) | All 15 tables, 30 custom indexes, 6 triggers, 26 `fn_*` functions, 17 `sp_*` procedures, role matrix, and FR/Rubric traceability |
 | **4. Frontend Integration** | [FRONTEND_HANDOFF.md](../FRONTEND_HANDOFF.md) | Frontend folder boundaries, `fetch()` / `FormData` patterns, session cookies, and smoke test commands |
+| **4. Frontend Backlog Handoff** | [06_FRONTEND_INTEGRATION_HANDOFF.md](./06_FRONTEND_INTEGRATION_HANDOFF.md) | Exact specs (FR IDs, endpoints, payloads, line numbers) for the 20 remaining frontend-only UI tasks |
 | **5. Testing & Benchmarks** | [03_TESTING_AND_BENCHMARKS.md](./03_TESTING_AND_BENCHMARKS.md) | Slice 1–6 QA matrix, security negative tests, 1M-row `EXPLAIN (ANALYZE, BUFFERS)` benchmarks, and HA rehearsal template |
+| **5. Integration & FR Audit** | [05_SYSTEM_INTEGRATION_AND_FR_AUDIT.md](./05_SYSTEM_INTEGRATION_AND_FR_AUDIT.md) | Full-stack FR-01–FR-21 traceability matrix, 45-endpoint / 46-routine orphan scan, and P0/P1/P2 findings |
 | **6. Deployment & Operations** | [04_DEPLOYMENT_AND_OPERATIONS.md](./04_DEPLOYMENT_AND_OPERATIONS.md) | Windows + XAMPP + PostgreSQL 18 setup, `.env` reference, bootstrap order, Task Scheduler, backups, and maintenance |
 | **6. HA Failover Operations** | [11_ha_failover_runbook.md](../database/11_ha_failover_runbook.md) | Copy-paste Windows PowerShell runbook for two-machine streaming replication, live failover demo, and `pg_rewind` recovery |

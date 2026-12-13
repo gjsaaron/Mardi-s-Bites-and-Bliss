@@ -143,6 +143,7 @@ END;
 $$;
 
 -- 4. Public Booking Reference Tracker (requires reference_code + phone or email)
+DROP FUNCTION IF EXISTS fn_track_booking(TEXT, TEXT);
 CREATE OR REPLACE FUNCTION fn_track_booking(
     p_reference_code TEXT,
     p_contact        TEXT
@@ -150,6 +151,8 @@ CREATE OR REPLACE FUNCTION fn_track_booking(
 RETURNS TABLE (
     booking_id            BIGINT,
     reference_code        VARCHAR(32),
+    client_name           VARCHAR(160),
+    customer_email        VARCHAR(160),
     status                VARCHAR(30),
     event_type            VARCHAR(100),
     event_date            DATE,
@@ -195,6 +198,8 @@ BEGIN
     SELECT
         b.id AS booking_id,
         b.reference_code,
+        c.full_name AS client_name,
+        c.email AS customer_email,
         b.status,
         b.event_type,
         b.event_date,
@@ -909,12 +914,14 @@ END;
 $$;
 
 -- 14. Priority Admin Dashboard Summary
+DROP FUNCTION IF EXISTS fn_get_dashboard_summary();
 CREATE OR REPLACE FUNCTION fn_get_dashboard_summary()
 RETURNS TABLE (
     upcoming_events_7d   JSONB,
     inventory_health     JSONB,
     pending_counts       JSONB,
-    unread_notifications JSONB
+    unread_notifications JSONB,
+    recent_receipts      JSONB
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -929,6 +936,7 @@ DECLARE
     v_pending_quotes    INTEGER;
     v_pending_receipts  INTEGER;
     v_unread_notifs     JSONB;
+    v_recent_receipts   JSONB;
 BEGIN
     SELECT COALESCE(
         jsonb_agg(
@@ -940,6 +948,7 @@ BEGIN
                 'event_date', b.event_date,
                 'event_time', b.event_time,
                 'event_location', b.event_location,
+                'status', b.status,
                 'special_requests', b.special_requests,
                 'promo_notes', b.promo_notes,
                 'balance_due', b.balance_due,
@@ -1026,6 +1035,31 @@ BEGIN
         LIMIT 15
     ) t;
 
+    SELECT COALESCE(
+        jsonb_agg(r ORDER BY r.uploaded_at DESC, r.proof_id DESC),
+        '[]'::JSONB
+    )
+    INTO v_recent_receipts
+    FROM (
+        SELECT
+            pp.id AS proof_id,
+            pp.booking_id,
+            b.reference_code,
+            c.full_name AS client_name,
+            pp.payment_stage,
+            pp.amount_claimed,
+            pp.verified_amount,
+            pp.reference_number,
+            pp.verification_status,
+            pp.uploaded_at,
+            (pp.file_path IS NOT NULL AND TRIM(pp.file_path) <> '') AS has_file
+        FROM payment_proofs pp
+        JOIN bookings b ON b.id = pp.booking_id
+        JOIN customers c ON c.id = b.customer_id
+        ORDER BY pp.uploaded_at DESC, pp.id DESC
+        LIMIT 6
+    ) r;
+
     RETURN QUERY SELECT
         v_upcoming,
         jsonb_build_object(
@@ -1038,7 +1072,8 @@ BEGIN
             'quotes', COALESCE(v_pending_quotes, 0),
             'receipts', COALESCE(v_pending_receipts, 0)
         ),
-        v_unread_notifs;
+        v_unread_notifs,
+        v_recent_receipts;
 END;
 $$;
 

@@ -285,6 +285,8 @@ class PublicBookingService
 
         return [
             'reference_code'        => (string) $row['reference_code'],
+            'client_name'           => (string) ($row['client_name'] ?? ''),
+            'customer_email'        => $row['customer_email'] !== null ? (string) $row['customer_email'] : null,
             'status'                => (string) $row['status'],
             'event_type'            => (string) $row['event_type'],
             'event_date'            => (string) $row['event_date'],
@@ -344,10 +346,12 @@ class PublicBookingService
 
         try {
             $tracked = self::trackBooking($referenceCode, $contact);
-            $customerName = $tracked['client_name'] ?? 'Guest';
-            $emailTo = filter_var($contact, FILTER_VALIDATE_EMAIL) ? $contact : '';
-            if ($emailTo !== '') {
-                Mailer::sendReceiptUploadedAcknowledgement($emailTo, (string) $customerName, $referenceCode, $paymentStage, $amountClaimed);
+            $customerName = trim((string) ($tracked['client_name'] ?? '')) ?: 'Guest';
+            $emailTo = filter_var($contact, FILTER_VALIDATE_EMAIL)
+                ? $contact
+                : trim((string) ($tracked['customer_email'] ?? ''));
+            if ($emailTo !== '' && filter_var($emailTo, FILTER_VALIDATE_EMAIL)) {
+                Mailer::sendReceiptUploadedAcknowledgement($emailTo, $customerName, $referenceCode, $paymentStage, $amountClaimed);
             }
             Mailer::sendAdminAlert(
                 "Payment Receipt Uploaded ({$referenceCode})",
