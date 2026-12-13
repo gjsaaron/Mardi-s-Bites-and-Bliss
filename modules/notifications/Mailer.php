@@ -443,7 +443,8 @@ class Mailer
         string $newStatus,
         string $eventDate,
         float $totalPrice,
-        float $balanceDue
+        float $balanceDue,
+        ?string $extraNote = null
     ): bool {
         if ($toEmail === null || trim($toEmail) === '') {
             return false;
@@ -463,6 +464,17 @@ class Mailer
         $headline = $actionLabels[$action] ?? 'Booking status updated';
         $trackUrl = self::buildTrackingUrl($referenceCode, $toEmail);
 
+        $rows = [
+            ['label' => 'Reference Code', 'value' => $referenceCode],
+            ['label' => 'Current Status', 'value' => $newStatus],
+            ['label' => 'Event Date', 'value' => $eventDate],
+            ['label' => 'Total Price', 'value' => '₱' . number_format($totalPrice, 2)],
+            ['label' => 'Balance Due', 'value' => '₱' . number_format($balanceDue, 2)],
+        ];
+        if ($extraNote !== null && trim($extraNote) !== '') {
+            $rows[] = ['label' => 'Note', 'value' => trim($extraNote)];
+        }
+
         $subject = "{$headline} ({$referenceCode}) - Mardi's Bites and Bliss";
         $bodyText = "Hi {$fullName},\n\n"
             . "{$headline}.\n\n"
@@ -470,25 +482,145 @@ class Mailer
             . "Current Status: {$newStatus}\n"
             . "Event Date: {$eventDate}\n"
             . "Total Price: PHP " . number_format($totalPrice, 2) . "\n"
-            . "Balance Due: PHP " . number_format($balanceDue, 2) . "\n\n"
-            . "Track your booking here:\n{$trackUrl}\n";
+            . "Balance Due: PHP " . number_format($balanceDue, 2) . "\n"
+            . ($extraNote !== null && trim($extraNote) !== '' ? "Note: " . trim($extraNote) . "\n" : '')
+            . "\nTrack your booking here:\n{$trackUrl}\n";
 
         $bodyHtml = self::renderHtmlTemplate(
             $headline,
             $fullName,
             "{$headline}. Here are your latest booking details.",
-            [
-                ['label' => 'Reference Code', 'value' => $referenceCode],
-                ['label' => 'Current Status', 'value' => $newStatus],
-                ['label' => 'Event Date', 'value' => $eventDate],
-                ['label' => 'Total Price', 'value' => '₱' . number_format($totalPrice, 2)],
-                ['label' => 'Balance Due', 'value' => '₱' . number_format($balanceDue, 2)],
-            ],
+            $rows,
             'Track Your Booking',
             $trackUrl,
             'Use the button above to view your booking status or upload payment receipts.'
         );
 
         return self::send($toEmail, $fullName, $subject, $bodyText, $bodyHtml);
+    }
+
+    /**
+     * Acknowledge a newly uploaded payment receipt.
+     */
+    public static function sendReceiptUploadedAcknowledgement(
+        ?string $toEmail,
+        string $fullName,
+        string $referenceCode,
+        string $paymentStage,
+        float $amountClaimed
+    ): bool {
+        if ($toEmail === null || trim($toEmail) === '') {
+            return false;
+        }
+
+        $stageLabel = $paymentStage === 'Full_Balance' ? 'Full / Remaining Balance' : 'Down Payment';
+        $trackUrl = self::buildTrackingUrl($referenceCode, $toEmail);
+        $subject = "Payment Receipt Received ({$referenceCode}) - Mardi's Bites and Bliss";
+        $bodyText = "Hi {$fullName},\n\n"
+            . "We have received your {$stageLabel} receipt (PHP " . number_format($amountClaimed, 2) . ").\n"
+            . "Our team will verify it shortly.\n\n"
+            . "Track your booking here:\n{$trackUrl}\n";
+
+        $bodyHtml = self::renderHtmlTemplate(
+            'Payment Receipt Received',
+            $fullName,
+            'We have received your payment receipt and queued it for admin verification.',
+            [
+                ['label' => 'Reference Code', 'value' => $referenceCode],
+                ['label' => 'Payment Stage', 'value' => $stageLabel],
+                ['label' => 'Amount Claimed', 'value' => '₱' . number_format($amountClaimed, 2)],
+                ['label' => 'Verification Status', 'value' => 'Pending'],
+            ],
+            'Track Your Booking',
+            $trackUrl,
+            'You will receive another email once our team verifies your payment.'
+        );
+
+        return self::send($toEmail, $fullName, $subject, $bodyText, $bodyHtml);
+    }
+
+    /**
+     * Send an official digital receipt email (used automatically on full payment and on-demand).
+     */
+    public static function sendPaymentReceiptEmail(
+        ?string $toEmail,
+        string $fullName,
+        string $referenceCode,
+        string $eventType,
+        string $eventDate,
+        string $eventLocation,
+        float $totalPrice,
+        float $amountPaid,
+        float $balanceDue
+    ): bool {
+        if ($toEmail === null || trim($toEmail) === '') {
+            return false;
+        }
+
+        $trackUrl = self::buildTrackingUrl($referenceCode, $toEmail);
+        $paymentStatus = $balanceDue <= 0 ? 'Fully Paid' : 'Partial Payment Verified';
+        $subject = "Official Receipt ({$referenceCode}) - Mardi's Bites and Bliss";
+        $bodyText = "Hi {$fullName},\n\n"
+            . "Here is your official payment receipt from Mardi's Bites and Bliss.\n\n"
+            . "Reference Code: {$referenceCode}\n"
+            . "Event: {$eventType}\n"
+            . "Event Date: {$eventDate}\n"
+            . "Location: {$eventLocation}\n"
+            . "Total Price: PHP " . number_format($totalPrice, 2) . "\n"
+            . "Amount Paid: PHP " . number_format($amountPaid, 2) . "\n"
+            . "Balance Due: PHP " . number_format($balanceDue, 2) . "\n"
+            . "Payment Status: {$paymentStatus}\n\n"
+            . "View your booking anytime:\n{$trackUrl}\n";
+
+        $bodyHtml = self::renderHtmlTemplate(
+            'Official Payment Receipt',
+            $fullName,
+            "Thank you for your payment! Below is your receipt summary for your upcoming event with Mardi's Bites and Bliss.",
+            [
+                ['label' => 'Reference Code', 'value' => $referenceCode],
+                ['label' => 'Event', 'value' => $eventType],
+                ['label' => 'Event Date', 'value' => $eventDate],
+                ['label' => 'Venue', 'value' => $eventLocation],
+                ['label' => 'Total Price', 'value' => '₱' . number_format($totalPrice, 2)],
+                ['label' => 'Total Paid', 'value' => '₱' . number_format($amountPaid, 2)],
+                ['label' => 'Balance Due', 'value' => '₱' . number_format($balanceDue, 2)],
+                ['label' => 'Status', 'value' => $paymentStatus],
+            ],
+            'View Booking Summary',
+            $trackUrl,
+            'Keep this email as your digital copy of payment confirmation. Thank you for celebrating with us!'
+        );
+
+        return self::send($toEmail, $fullName, $subject, $bodyText, $bodyHtml);
+    }
+
+    /**
+     * Send an internal alert email to the configured admin/SMTP inbox.
+     */
+    public static function sendAdminAlert(string $subject, string $headline, array $rows): bool
+    {
+        $adminEmail = trim((string) env('ADMIN_ALERT_EMAIL', env('SMTP_USER', '')));
+        if ($adminEmail === '' || !filter_var($adminEmail, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+
+        $bodyText = $headline . "\n\n";
+        foreach ($rows as $row) {
+            $bodyText .= $row['label'] . ': ' . $row['value'] . "\n";
+        }
+        $ownerUrl = self::getPublicAppUrl() . '/pages/owner/bookings.php';
+        $bodyText .= "\nOpen Owner Portal:\n{$ownerUrl}\n";
+
+        $bodyHtml = self::renderHtmlTemplate(
+            $headline,
+            'Admin',
+            'A new customer action requires your attention in the Owner Portal.',
+            $rows,
+            'Open Bookings',
+            $ownerUrl,
+            'Log in to the Owner Portal to review and take action.'
+        );
+
+        return self::send($adminEmail, 'Mardi Admin', $subject, $bodyText, $bodyHtml);
     }
 }
