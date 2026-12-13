@@ -61,14 +61,14 @@ require SHARED_PATH . '/components/sidebar.php';
             </button>
         </div>
     </div>
-    <div class="owner-calendar-grid d-none d-md-grid mb-2" aria-hidden="true">
-        <div class="text-center small fw-semibold text-muted-brand py-1">Sun</div>
-        <div class="text-center small fw-semibold text-muted-brand py-1">Mon</div>
-        <div class="text-center small fw-semibold text-muted-brand py-1">Tue</div>
-        <div class="text-center small fw-semibold text-muted-brand py-1">Wed</div>
-        <div class="text-center small fw-semibold text-muted-brand py-1">Thu</div>
-        <div class="text-center small fw-semibold text-muted-brand py-1">Fri</div>
-        <div class="text-center small fw-semibold text-muted-brand py-1">Sat</div>
+    <div class="owner-calendar-grid d-grid mb-2" aria-hidden="true">
+        <div class="text-center small fw-semibold text-muted-brand py-1"><span class="d-md-none">S</span><span class="d-none d-md-inline">Sun</span></div>
+        <div class="text-center small fw-semibold text-muted-brand py-1"><span class="d-md-none">M</span><span class="d-none d-md-inline">Mon</span></div>
+        <div class="text-center small fw-semibold text-muted-brand py-1"><span class="d-md-none">T</span><span class="d-none d-md-inline">Tue</span></div>
+        <div class="text-center small fw-semibold text-muted-brand py-1"><span class="d-md-none">W</span><span class="d-none d-md-inline">Wed</span></div>
+        <div class="text-center small fw-semibold text-muted-brand py-1"><span class="d-md-none">T</span><span class="d-none d-md-inline">Thu</span></div>
+        <div class="text-center small fw-semibold text-muted-brand py-1"><span class="d-md-none">F</span><span class="d-none d-md-inline">Fri</span></div>
+        <div class="text-center small fw-semibold text-muted-brand py-1"><span class="d-md-none">S</span><span class="d-none d-md-inline">Sat</span></div>
     </div>
     <div class="owner-calendar-grid" id="calMonthGrid">
         <div class="owner-calendar-cell" style="grid-column: 1 / -1;">
@@ -123,6 +123,31 @@ require SHARED_PATH . '/components/sidebar.php';
                     <button type="submit" class="btn btn-brand btn-sm-touch">Save Capacity</button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<!-- Calendar Day Details Modal (Mobile & Quick Inspect) -->
+<div class="modal fade brand-modal" id="calDayDetailsModal" tabindex="-1" aria-labelledby="calDayDetailsTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2 class="modal-title h5 mb-0" id="calDayDetailsTitle">Day Schedule</h2>
+                    <div class="small text-muted-brand mt-1" id="calDayDetailsCapacity"></div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="calDayDetailsBody">
+                <p class="small text-muted-brand mb-0">No events or prep tasks scheduled.</p>
+            </div>
+            <div class="modal-footer justify-content-between">
+                <button type="button" class="btn btn-brand-outline btn-sm-touch" id="calDayDetailsOverrideBtn" data-cap-date="" data-cap-max="3" data-cap-note="">
+                    <i class="bi bi-sliders" aria-hidden="true"></i>
+                    <span>Override Capacity</span>
+                </button>
+                <button type="button" class="btn btn-brand btn-sm-touch" data-bs-dismiss="modal">Close</button>
+            </div>
         </div>
     </div>
 </div>

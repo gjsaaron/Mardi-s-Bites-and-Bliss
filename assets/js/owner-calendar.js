@@ -46,13 +46,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.addEventListener('click', (e) => {
     const editBtn = e.target.closest('[data-cap-date]');
-    if (!editBtn) return;
-    const modalEl = document.getElementById('capacityModal');
-    if (!modalEl || typeof bootstrap === 'undefined') return;
-    document.getElementById('capDate').value = editBtn.getAttribute('data-cap-date') || '';
-    document.getElementById('capMaxEvents').value = editBtn.getAttribute('data-cap-max') ?? '3';
-    document.getElementById('capNote').value = editBtn.getAttribute('data-cap-note') || '';
-    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    if (editBtn) {
+      const dayModalEl = document.getElementById('calDayDetailsModal');
+      if (dayModalEl && typeof bootstrap !== 'undefined') {
+        bootstrap.Modal.getInstance(dayModalEl)?.hide();
+      }
+      const modalEl = document.getElementById('capacityModal');
+      if (!modalEl || typeof bootstrap === 'undefined') return;
+      document.getElementById('capDate').value = editBtn.getAttribute('data-cap-date') || '';
+      document.getElementById('capMaxEvents').value = editBtn.getAttribute('data-cap-max') ?? '3';
+      document.getElementById('capNote').value = editBtn.getAttribute('data-cap-note') || '';
+      bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      return;
+    }
+
+    const dayCell = e.target.closest('.owner-calendar-cell[data-cal-date]');
+    if (dayCell && !e.target.closest('a, button')) {
+      const iso = dayCell.getAttribute('data-cal-date');
+      if (iso) openCalendarDayDetails(iso);
+    }
   });
 
   document.getElementById('capacityForm')?.addEventListener('submit', async (e) => {
@@ -161,9 +173,10 @@ async function loadLiveCalendar(year, month) {
     }
 
     if (monthGrid) {
+      window.__ownerCalendarDayCache = { dayMap, prepByDate };
       const firstDayIndex = new Date(year, month - 1, 1).getDay();
       const leadingSpacers = Array.from({ length: firstDayIndex }, () =>
-        '<div class="owner-calendar-cell d-none d-md-flex bg-transparent border-0 opacity-25" aria-hidden="true"></div>'
+        '<div class="owner-calendar-cell d-flex bg-transparent border-0 opacity-25" aria-hidden="true"></div>'
       ).join('');
       monthGrid.innerHTML = leadingSpacers + days.map((d) => {
         const dayNum = parseInt(String(d.date || '').split('-')[2] || '0', 10);
@@ -199,13 +212,22 @@ async function loadLiveCalendar(year, month) {
         }).join('');
 
         const slotLabel = maxEv === 0 ? 'Blocked' : `${confCount}/${maxEv} booked`;
+        const mobileDots = [
+          ...events.slice(0, 3).map(() => '<span class="cal-mobile-dot cal-mobile-dot--event" title="Event"></span>'),
+          ...preps.slice(0, 2).map(() => '<span class="cal-mobile-dot cal-mobile-dot--prep" title="Prep"></span>'),
+          ...(isFullOrBlocked ? ['<span class="cal-mobile-dot cal-mobile-dot--conflict" title="Full or Blocked"></span>'] : []),
+        ].join('');
 
         return `
-          <div class="owner-calendar-cell ${isToday ? 'is-today' : ''} ${isFullOrBlocked ? 'has-conflict' : ''}">
-            <div class="d-flex justify-content-between align-items-center small fw-bold">
-              <span>${dayNum}</span>
+          <div class="owner-calendar-cell ${isToday ? 'is-today' : ''} ${isFullOrBlocked ? 'has-conflict' : ''}"
+               data-cal-date="${esc(d.date)}"
+               role="button"
+               tabindex="0"
+               aria-label="${esc(d.date)}: ${events.length} events, ${preps.length} prep tasks">
+            <div class="d-flex justify-content-between align-items-center w-100 small fw-bold">
+              <span class="mx-auto mx-md-0">${dayNum}</span>
               <button type="button"
-                      class="btn btn-link btn-sm p-0 text-decoration-none text-muted-brand fw-normal"
+                      class="btn btn-link btn-sm p-0 text-decoration-none text-muted-brand fw-normal cal-slot-btn"
                       style="font-size:0.7rem;"
                       data-cap-date="${esc(d.date)}"
                       data-cap-max="${maxEv}"
@@ -214,6 +236,7 @@ async function loadLiveCalendar(year, month) {
                 ${isToday ? '<span class="badge rounded-pill text-bg-success">Today</span>' : esc(slotLabel)}
               </button>
             </div>
+            <div class="cal-mobile-dots">${mobileDots}</div>
             ${eventPills}
             ${prepPills}
           </div>
@@ -288,4 +311,66 @@ async function loadLiveCalendar(year, month) {
   } catch (err) {
     window.MardiUI?.showToast(err.message || 'Unable to load calendar.', 'error');
   }
+}
+
+function openCalendarDayDetails(iso) {
+  const modalEl = document.getElementById('calDayDetailsModal');
+  if (!modalEl || typeof bootstrap === 'undefined') return;
+  const cache = window.__ownerCalendarDayCache || { dayMap: {}, prepByDate: {} };
+  const dObj = cache.dayMap[iso] || {};
+  const events = Array.isArray(dObj.events) ? dObj.events : [];
+  const preps = cache.prepByDate[iso] || [];
+  const maxEv = Number(dObj.max_events ?? 3);
+  const confCount = Number(dObj.confirmed_count || 0);
+  const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
+  const baseUrl = window.BASE_URL || '/Mardi-s-Bites-and-Bliss';
+
+  const [y, m, d] = iso.split('-').map(Number);
+  const formatted = new Date(y, m - 1, d).toLocaleDateString('en-US', {
+    weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
+  });
+
+  const titleEl = document.getElementById('calDayDetailsTitle');
+  const capEl = document.getElementById('calDayDetailsCapacity');
+  const bodyEl = document.getElementById('calDayDetailsBody');
+  const overrideBtn = document.getElementById('calDayDetailsOverrideBtn');
+
+  if (titleEl) titleEl.textContent = formatted;
+  if (capEl) {
+    capEl.textContent = maxEv === 0
+      ? `Blocked${dObj.capacity_note ? ` — ${dObj.capacity_note}` : ''}`
+      : `${confCount} / ${maxEv} confirmed events${dObj.capacity_note ? ` — ${dObj.capacity_note}` : ''}`;
+  }
+  if (overrideBtn) {
+    overrideBtn.setAttribute('data-cap-date', iso);
+    overrideBtn.setAttribute('data-cap-max', String(maxEv));
+    overrideBtn.setAttribute('data-cap-note', dObj.capacity_note || '');
+  }
+
+  if (bodyEl) {
+    if (events.length === 0 && preps.length === 0) {
+      bodyEl.innerHTML = '<p class="small text-muted-brand mb-0">No events or prep milestones scheduled for this date.</p>';
+    } else {
+      const evHtml = events.map((ev) => `
+        <a href="${baseUrl}/pages/owner/booking-details.php?booking_id=${encodeURIComponent(ev.booking_id || ev.id)}"
+           class="d-flex justify-content-between align-items-center p-2 rounded border text-decoration-none text-dark bg-white">
+          <div>
+            <div class="fw-semibold">${esc((ev.client_name || ev.customer_name) || ev.reference_code || 'Booking')}</div>
+            <div class="small text-muted-brand">${esc(ev.event_time || 'TBD')} &middot; ${esc(ev.event_type || '')}</div>
+          </div>
+          <span class="badge rounded-pill text-bg-success">${esc(ev.status || '')}</span>
+        </a>
+      `).join('');
+      const prepHtml = preps.map((pr) => `
+        <a href="${baseUrl}/pages/owner/booking-details.php?booking_id=${encodeURIComponent(pr.booking_id || pr.id)}"
+           class="d-block p-2 rounded border text-decoration-none text-dark" style="background-color: var(--color-warm-beige);">
+          <div class="fw-semibold small">Prep Starts (-3d): ${esc((pr.client_name || pr.customer_name) || pr.reference_code || 'Event')}</div>
+          <div class="small text-muted-brand">Event on ${esc(pr.event_date)}</div>
+        </a>
+      `).join('');
+      bodyEl.innerHTML = `<div class="d-flex flex-column gap-2">${evHtml}${prepHtml}</div>`;
+    }
+  }
+
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
 }
