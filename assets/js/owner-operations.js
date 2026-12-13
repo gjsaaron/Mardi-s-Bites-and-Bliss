@@ -100,19 +100,11 @@ function initInventoryFilterAndRestock() {
               <td>${reorder} ${esc(item.unit_of_measure)}</td>
               <td><span class="badge rounded-pill ${badgeClass}">${statusLabel}</span></td>
               <td>
-                <div class="d-flex flex-wrap gap-1">
-                  <button type="button"
-                          class="btn btn-brand-outline btn-sm-touch"
-                          data-edit-inventory-id="${item.id}">
-                    Edit / Adjust
-                  </button>
-                  <button type="button"
-                          class="btn btn-outline-danger btn-sm-touch"
-                          data-delete-inventory-id="${item.id}"
-                          data-delete-inventory-name="${esc(item.item_name)}">
-                    Delete
-                  </button>
-                </div>
+                <button type="button"
+                        class="btn btn-brand-outline btn-sm-touch"
+                        data-edit-inventory-id="${item.id}">
+                  Edit
+                </button>
               </td>
             </tr>
           `;
@@ -145,6 +137,7 @@ function initInventoryFilterAndRestock() {
       if (stockEl) { stockEl.required = true; stockEl.value = '10'; }
       if (activeEl) activeEl.checked = true;
       document.getElementById('editStockAdjustWrap')?.classList.add('d-none');
+      document.getElementById('deleteInventoryItemBtn')?.classList.add('d-none');
     });
 
     // Edit / Adjust & Delete button handlers
@@ -156,7 +149,7 @@ function initInventoryFilterAndRestock() {
         if (!item) return;
 
         document.getElementById('editInventoryId').value = String(item.id);
-        document.getElementById('addInventoryItemModalLabel').textContent = 'Edit / Adjust Inventory Item';
+        document.getElementById('addInventoryItemModalLabel').textContent = 'Edit Inventory Item';
         document.getElementById('newItemName').value = item.item_name || '';
         document.getElementById('newItemCategory').value = item.category || '';
         document.getElementById('newItemUnit').value = item.unit_of_measure || '';
@@ -174,11 +167,17 @@ function initInventoryFilterAndRestock() {
         const adjType = document.getElementById('editAdjustType');
         const adjQty = document.getElementById('editAdjustQty');
         const adjRem = document.getElementById('editAdjustRemarks');
+        const delModalBtn = document.getElementById('deleteInventoryItemBtn');
         if (adjWrap) adjWrap.classList.remove('d-none');
         if (adjCur) adjCur.textContent = `Current: ${Number(item.current_stock ?? 0)} ${item.unit_of_measure || ''}`;
         if (adjType) adjType.value = '';
         if (adjQty) adjQty.value = '';
         if (adjRem) adjRem.value = '';
+        if (delModalBtn) {
+          delModalBtn.classList.remove('d-none');
+          delModalBtn.setAttribute('data-delete-id', String(item.id));
+          delModalBtn.setAttribute('data-delete-name', item.item_name || 'this item');
+        }
 
         const modalEl = document.getElementById('addInventoryItemModal');
         if (modalEl && typeof bootstrap !== 'undefined') {
@@ -186,25 +185,29 @@ function initInventoryFilterAndRestock() {
         }
         return;
       }
+    });
 
-      const delBtn = e.target.closest('[data-delete-inventory-id]');
-      if (delBtn) {
-        const id = Number(delBtn.getAttribute('data-delete-inventory-id') || '0');
-        const name = delBtn.getAttribute('data-delete-inventory-name') || 'this item';
-        if (!id || !window.confirm(`Delete "${name}"? Items mapped to packages cannot be deleted.`)) {
-          return;
+    document.getElementById('deleteInventoryItemBtn')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const id = Number(btn.getAttribute('data-delete-id') || '0');
+      const name = btn.getAttribute('data-delete-name') || 'this item';
+      if (!id || !window.confirm(`Delete "${name}"? Items mapped to packages cannot be deleted.`)) {
+        return;
+      }
+      try {
+        await window.apiFetch('/api/inventory/delete.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ inventory_item_id: id }),
+        });
+        const modalEl = document.getElementById('addInventoryItemModal');
+        if (modalEl && typeof bootstrap !== 'undefined') {
+          bootstrap.Modal.getOrCreateInstance(modalEl).hide();
         }
-        try {
-          await window.apiFetch('/api/inventory/delete.php', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ inventory_item_id: id }),
-          });
-          window.MardiUI?.showToast('Inventory item deleted.', 'success');
-          await loadInventory();
-        } catch (err) {
-          window.MardiUI?.showToast(err.message || 'Unable to delete item.', 'error');
-        }
+        window.MardiUI?.showToast('Inventory item deleted.', 'success');
+        await loadInventory();
+      } catch (err) {
+        window.MardiUI?.showToast(err.message || 'Unable to delete item.', 'error');
       }
     });
   }

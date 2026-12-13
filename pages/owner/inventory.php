@@ -194,6 +194,7 @@ require SHARED_PATH . '/components/sidebar.php';
                     </div>
                 </div>
                 <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-danger btn-sm-touch me-auto d-none" id="deleteInventoryItemBtn">Delete Item</button>
                     <button type="button" class="btn btn-brand-outline btn-sm-touch" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-brand btn-sm-touch">Save Item</button>
                 </div>
