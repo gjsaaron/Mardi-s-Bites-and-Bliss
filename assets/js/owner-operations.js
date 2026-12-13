@@ -657,9 +657,24 @@ async function initPaymentsAndExpensesApi() {
   const formatPeso = window.MardiHelpers ? window.MardiHelpers.formatPeso : (v) => `₱${Number(v || 0).toFixed(2)}`;
   const year = new Date().getFullYear();
 
+  const cfFromEl = document.getElementById('cfFilterFrom');
+  const cfToEl = document.getElementById('cfFilterTo');
+  const cfMobileLabel = document.getElementById('cfMobilePeriodLabel');
+
   async function refreshCashflowCards() {
     try {
-      const cf = await window.apiFetch(`/api/finance/cashflow_summary.php?date_from=${year}-01-01&date_to=${year}-12-31`);
+      const qs = new URLSearchParams();
+      const fromVal = cfFromEl ? cfFromEl.value : `${year}-01-01`;
+      const toVal = cfToEl ? cfToEl.value : `${year}-12-31`;
+      if (fromVal) qs.set('date_from', fromVal);
+      if (toVal) qs.set('date_to', toVal);
+      if (cfMobileLabel) {
+        cfMobileLabel.textContent = (!fromVal && !toVal)
+          ? 'Summary: All Time'
+          : `Summary: ${fromVal || '...'} to ${toVal || '...'}`;
+      }
+      const queryStr = qs.toString();
+      const cf = await window.apiFetch(`/api/finance/cashflow_summary.php${queryStr ? `?${queryStr}` : ''}`);
       const elIn = document.getElementById('payCollected');
       const elBal = document.getElementById('payBalances');
       const elOut = document.getElementById('payExpenses');
@@ -672,6 +687,43 @@ async function initPaymentsAndExpensesApi() {
       // Keep 0.00 defaults
     }
   }
+
+  document.querySelectorAll('[data-cf-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-cf-preset]').forEach((b) => {
+        b.classList.remove('btn-brand');
+        b.classList.add('btn-brand-outline');
+      });
+      btn.classList.remove('btn-brand-outline');
+      btn.classList.add('btn-brand');
+
+      const preset = btn.getAttribute('data-cf-preset');
+      const now = new Date();
+      if (preset === 'all') {
+        if (cfFromEl) cfFromEl.value = '';
+        if (cfToEl) cfToEl.value = '';
+      } else if (preset === 'month') {
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        if (cfFromEl) cfFromEl.value = `${y}-${m}-01`;
+        if (cfToEl) cfToEl.value = getLocalIsoDate(0);
+      } else {
+        if (cfFromEl) cfFromEl.value = `${year}-01-01`;
+        if (cfToEl) cfToEl.value = `${year}-12-31`;
+      }
+      refreshCashflowCards();
+    });
+  });
+
+  [cfFromEl, cfToEl].forEach((el) => {
+    el?.addEventListener('change', () => {
+      document.querySelectorAll('[data-cf-preset]').forEach((b) => {
+        b.classList.remove('btn-brand');
+        b.classList.add('btn-brand-outline');
+      });
+      refreshCashflowCards();
+    });
+  });
 
   await refreshCashflowCards();
 

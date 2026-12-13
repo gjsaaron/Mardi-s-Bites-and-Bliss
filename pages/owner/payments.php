@@ -18,6 +18,46 @@ require SHARED_PATH . '/components/head.php';
 require SHARED_PATH . '/components/sidebar.php';
 ?>
 
+<!-- Summary Period Filter -->
+<div class="d-flex d-md-none justify-content-between align-items-center gap-2 mb-3">
+    <span class="fw-semibold small text-muted-brand" id="cfMobilePeriodLabel">Summary: <?= e(date('Y')) ?></span>
+    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-filter-popup-open="cashflowFilterPanel">
+        <i class="bi bi-funnel" aria-hidden="true"></i>
+        <span>Summary Period</span>
+        <span class="badge rounded-pill bg-success ms-1 d-none" data-filter-count>0</span>
+    </button>
+</div>
+
+<section class="owner-filter-panel mb-md-3" id="cashflowFilterPanel" aria-label="Financial summary period filter">
+    <div class="owner-filter-dialog owner-section-card p-3 w-100">
+        <div class="d-flex d-md-none justify-content-between align-items-center mb-3 pb-2 border-bottom">
+            <h2 class="h5 mb-0">Summary Period</h2>
+            <button type="button" class="btn-close" data-filter-popup-close aria-label="Close filters"></button>
+        </div>
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-6">
+                <span class="form-label small d-block mb-1">Summary Period</span>
+                <div class="d-flex flex-wrap gap-2" role="group" aria-label="Summary period presets">
+                    <button type="button" class="btn btn-brand btn-sm-touch" data-cf-preset="year">This Year (<?= e(date('Y')) ?>)</button>
+                    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-cf-preset="month">This Month</button>
+                    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-cf-preset="all">All Time</button>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <label for="cfFilterFrom" class="form-label small mb-1">From</label>
+                <input type="date" id="cfFilterFrom" class="form-control form-control-sm" value="<?= e(date('Y-01-01')) ?>">
+            </div>
+            <div class="col-6 col-md-3">
+                <label for="cfFilterTo" class="form-label small mb-1">To</label>
+                <input type="date" id="cfFilterTo" class="form-control form-control-sm" value="<?= e(date('Y-12-31')) ?>">
+            </div>
+        </div>
+        <div class="d-flex d-md-none justify-content-end gap-2 mt-3 pt-2 border-top">
+            <button type="button" class="btn btn-brand btn-sm-touch w-100" data-filter-popup-close>Apply</button>
+        </div>
+    </div>
+</section>
+
 <!-- Summary Cards -->
 <section class="row g-3 mb-4" aria-label="Financial summary">
     <div class="col-6 col-lg-3">
