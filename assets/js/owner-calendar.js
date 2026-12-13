@@ -185,13 +185,16 @@ async function loadLiveCalendar(year, month) {
         const preps = prepByDate[d.date] || [];
         const maxEv = Number(d.max_events ?? 3);
         const confCount = Number(d.confirmed_count || 0);
+        const pendCount = Number(d.pending_count || 0);
         const isFullOrBlocked = maxEv === 0 || confCount >= maxEv;
 
         const eventPills = events.map((ev) => {
           const bid = ev.booking_id || ev.id || '';
           const label = (ev.client_name || ev.customer_name) || ev.event_type || ev.reference_code || 'Booking';
+          const isConfirmed = ['Confirmed', 'Completed'].includes(String(ev.status || ''));
+          const pillCls = isConfirmed ? 'cal-pill--event' : 'cal-pill--pending';
           return `
-            <a class="cal-pill cal-pill--event"
+            <a class="cal-pill ${pillCls}"
                href="${baseUrl}/pages/owner/booking-details.php?booking_id=${encodeURIComponent(bid)}"
                title="${esc(ev.reference_code || label)} (${esc(ev.status || '')})">
               ${esc(label)}
@@ -211,7 +214,9 @@ async function loadLiveCalendar(year, month) {
           `;
         }).join('');
 
-        const slotLabel = maxEv === 0 ? 'Blocked' : `${confCount}/${maxEv} booked`;
+        const slotLabel = maxEv === 0
+          ? 'Blocked'
+          : (pendCount > 0 ? `${confCount}/${maxEv} conf · ${pendCount} pend` : `${confCount}/${maxEv} booked`);
         const mobileDots = [
           ...events.slice(0, 3).map(() => '<span class="cal-mobile-dot cal-mobile-dot--event" title="Event"></span>'),
           ...preps.slice(0, 2).map(() => '<span class="cal-mobile-dot cal-mobile-dot--prep" title="Prep"></span>'),
@@ -322,6 +327,7 @@ function openCalendarDayDetails(iso) {
   const preps = cache.prepByDate[iso] || [];
   const maxEv = Number(dObj.max_events ?? 3);
   const confCount = Number(dObj.confirmed_count || 0);
+  const pendCount = Number(dObj.pending_count || 0);
   const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
   const baseUrl = window.BASE_URL || '/Mardi-s-Bites-and-Bliss';
 
@@ -337,9 +343,10 @@ function openCalendarDayDetails(iso) {
 
   if (titleEl) titleEl.textContent = formatted;
   if (capEl) {
+    const pendText = pendCount > 0 ? ` · ${pendCount} pending` : '';
     capEl.textContent = maxEv === 0
       ? `Blocked${dObj.capacity_note ? ` — ${dObj.capacity_note}` : ''}`
-      : `${confCount} / ${maxEv} confirmed events${dObj.capacity_note ? ` — ${dObj.capacity_note}` : ''}`;
+      : `${confCount} / ${maxEv} confirmed events${pendText}${dObj.capacity_note ? ` — ${dObj.capacity_note}` : ''}`;
   }
   if (overrideBtn) {
     overrideBtn.setAttribute('data-cap-date', iso);
