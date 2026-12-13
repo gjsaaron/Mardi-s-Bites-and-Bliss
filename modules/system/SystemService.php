@@ -5,6 +5,7 @@
  */
 
 require_once dirname(__DIR__, 2) . '/shared/config/database.php';
+require_once dirname(__DIR__, 2) . '/shared/helpers/validator.php';
 
 class SystemService
 {
@@ -68,5 +69,75 @@ class SystemService
             'standbys' => $standbys,
             'count'    => count($standbys),
         ];
+    }
+
+    /**
+     * Load persisted site & booking settings.
+     *
+     * @return array<string, mixed>
+     */
+    public static function getSiteSettings(): array
+    {
+        $row = dbFetchOne('SELECT * FROM fn_get_site_settings()', [], 'admin');
+        if ($row === false) {
+            throw new RuntimeException(getDbError() ?: 'Failed to load site settings.');
+        }
+
+        if ($row === null) {
+            return [
+                'business_name'          => "Mardi's Bites & Bliss",
+                'contact_phone'          => '+63 917 555 0148',
+                'contact_email'          => 'hello@mardisbites.ph',
+                'gcash_number'           => '0917 555 0148',
+                'down_payment_percent'   => 50,
+                'prep_lead_days'         => 3,
+                'reminder_lead_days'     => 2,
+                'default_daily_capacity' => 3,
+                'updated_at'             => null,
+            ];
+        }
+
+        return [
+            'business_name'          => (string) $row['business_name'],
+            'contact_phone'          => (string) $row['contact_phone'],
+            'contact_email'          => (string) $row['contact_email'],
+            'gcash_number'           => (string) $row['gcash_number'],
+            'down_payment_percent'   => (int) $row['down_payment_percent'],
+            'prep_lead_days'         => (int) $row['prep_lead_days'],
+            'reminder_lead_days'     => (int) $row['reminder_lead_days'],
+            'default_daily_capacity' => (int) $row['default_daily_capacity'],
+            'updated_at'             => (string) $row['updated_at'],
+        ];
+    }
+
+    /**
+     * Validate and persist site & booking settings.
+     *
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    public static function saveSiteSettings(array $input): array
+    {
+        $businessName = validateRequiredString($input, 'business_name', 'Business name', 160);
+        $contactPhone = validateRequiredString($input, 'contact_phone', 'Contact phone', 40);
+        $contactEmail = validateEmail($input['contact_email'] ?? '', true) ?? '';
+        $gcashNumber = validateRequiredString($input, 'gcash_number', 'GCash / Maya number', 80);
+
+        $dpPercent = validatePositiveInt($input['down_payment_percent'] ?? 0, 'Down payment percentage');
+        $prepDays = validatePositiveInt($input['prep_lead_days'] ?? 0, 'Prep lead days');
+        $reminderDays = validatePositiveInt($input['reminder_lead_days'] ?? 0, 'Reminder lead days');
+        $dailyCap = validatePositiveInt($input['default_daily_capacity'] ?? 0, 'Default daily capacity');
+
+        $ok = dbCallProcedure(
+            'CALL sp_save_site_settings($1, $2, $3, $4, $5, $6, $7, $8)',
+            [$businessName, $contactPhone, $contactEmail, $gcashNumber, $dpPercent, $prepDays, $reminderDays, $dailyCap],
+            'admin'
+        );
+
+        if ($ok === false) {
+            throw new RuntimeException(getDbError() ?: 'Failed to save site settings.');
+        }
+
+        return self::getSiteSettings();
     }
 }
