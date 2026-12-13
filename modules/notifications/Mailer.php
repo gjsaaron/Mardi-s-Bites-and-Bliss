@@ -76,6 +76,9 @@ class Mailer
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#FFFDF9;border:1px solid #E8D8C3;border-radius:16px;overflow:hidden;box-shadow:0 6px 20px rgba(56,39,25,0.08);">
           <tr>
             <td style="background:linear-gradient(135deg,#737744 0%,#5A5E34 100%);padding:24px 28px;text-align:center;">
+              <div style="display:inline-block;background-color:#FFFDF9;border-radius:999px;padding:8px 14px;margin-bottom:10px;">
+                <img src="cid:mbb-logo" alt="Mardi\'s Bites &amp; Bliss" style="height:52px;width:auto;display:block;border:0;">
+              </div>
               <div style="font-family:Georgia,serif;font-size:22px;font-weight:700;color:#FFFDF9;letter-spacing:0.3px;">Mardi\'s Bites &amp; Bliss</div>
               <div style="font-size:12px;color:#EFE7DA;margin-top:4px;">Artisanal Grazing Tables &amp; Curated Spreads</div>
             </td>
@@ -160,6 +163,42 @@ class Mailer
         }
         unset($line);
         return implode("\r\n", $lines);
+    }
+
+    /**
+     * Load a lightweight PNG logo for inline CID embedding.
+     */
+    private static function getInlineLogoPng(): ?string
+    {
+        $logoPath = dirname(__DIR__, 2) . '/assets/images/logo.png';
+        if (!is_file($logoPath)) {
+            return null;
+        }
+
+        if (function_exists('imagecreatefrompng') && function_exists('imagescale')) {
+            $src = @imagecreatefrompng($logoPath);
+            if ($src !== false) {
+                $width = imagesx($src);
+                if ($width > 180) {
+                    $scaled = @imagescale($src, 180, -1, IMG_BICUBIC);
+                    imagedestroy($src);
+                    $src = $scaled;
+                }
+                if ($src !== false) {
+                    imagesavealpha($src, true);
+                    ob_start();
+                    imagepng($src, null, 6);
+                    $png = ob_get_clean();
+                    imagedestroy($src);
+                    if (is_string($png) && $png !== '') {
+                        return $png;
+                    }
+                }
+            }
+        }
+
+        $raw = @file_get_contents($logoPath);
+        return is_string($raw) && $raw !== '' ? $raw : null;
     }
 
     /**
@@ -265,18 +304,35 @@ class Mailer
             ];
 
             if ($bodyHtml !== null && $bodyHtml !== '') {
-                $boundary = 'MBB_' . bin2hex(random_bytes(12));
-                $headers[] = 'Content-Type: multipart/alternative; boundary="' . $boundary . '"';
-
-                $bodyPayload = "--{$boundary}\r\n"
+                $altBoundary = 'MBB_ALT_' . bin2hex(random_bytes(10));
+                $altPayload = "--{$altBoundary}\r\n"
                     . "Content-Type: text/plain; charset=UTF-8\r\n"
                     . "Content-Transfer-Encoding: 8bit\r\n\r\n"
                     . self::dotStuff($bodyText) . "\r\n\r\n"
-                    . "--{$boundary}\r\n"
+                    . "--{$altBoundary}\r\n"
                     . "Content-Type: text/html; charset=UTF-8\r\n"
                     . "Content-Transfer-Encoding: 8bit\r\n\r\n"
                     . self::dotStuff($bodyHtml) . "\r\n\r\n"
-                    . "--{$boundary}--";
+                    . "--{$altBoundary}--";
+
+                $logoPng = str_contains($bodyHtml, 'cid:mbb-logo') ? self::getInlineLogoPng() : null;
+                if ($logoPng !== null) {
+                    $relBoundary = 'MBB_REL_' . bin2hex(random_bytes(10));
+                    $headers[] = 'Content-Type: multipart/related; boundary="' . $relBoundary . '"';
+                    $bodyPayload = "--{$relBoundary}\r\n"
+                        . 'Content-Type: multipart/alternative; boundary="' . $altBoundary . "\"\r\n\r\n"
+                        . $altPayload . "\r\n\r\n"
+                        . "--{$relBoundary}\r\n"
+                        . "Content-Type: image/png; name=\"logo.png\"\r\n"
+                        . "Content-Transfer-Encoding: base64\r\n"
+                        . "Content-ID: <mbb-logo>\r\n"
+                        . "Content-Disposition: inline; filename=\"logo.png\"\r\n\r\n"
+                        . rtrim(chunk_split(base64_encode($logoPng), 76, "\r\n")) . "\r\n"
+                        . "--{$relBoundary}--";
+                } else {
+                    $headers[] = 'Content-Type: multipart/alternative; boundary="' . $altBoundary . '"';
+                    $bodyPayload = $altPayload;
+                }
             } else {
                 $headers[] = 'Content-Type: text/plain; charset=UTF-8';
                 $headers[] = 'Content-Transfer-Encoding: 8bit';
