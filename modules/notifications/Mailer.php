@@ -595,6 +595,49 @@ class Mailer
     }
 
     /**
+     * Send an urgent 4-day down-payment reminder warning of cancellation if unpaid within the day.
+     */
+    public static function sendDownPaymentReminder(
+        ?string $toEmail,
+        string $fullName,
+        string $referenceCode,
+        string $eventDate,
+        float $totalPrice,
+        float $requiredDownPayment
+    ): bool {
+        if ($toEmail === null || trim($toEmail) === '') {
+            return false;
+        }
+
+        $trackUrl = self::buildTrackingUrl($referenceCode, $toEmail);
+        $subject = "Action Required: Settle Down Payment Today ({$referenceCode}) - Mardi's Bites and Bliss";
+        $bodyText = "Hi {$fullName},\n\n"
+            . "Your event ({$referenceCode}) is 4 days away ({$eventDate}), and we have not yet received your 50% down payment.\n"
+            . "Please settle PHP " . number_format($requiredDownPayment, 2) . " within the day and upload your payment receipt, or your booking will be cancelled.\n\n"
+            . "Total Price: PHP " . number_format($totalPrice, 2) . "\n"
+            . "Required 50% Down Payment: PHP " . number_format($requiredDownPayment, 2) . "\n\n"
+            . "Upload your receipt here:\n{$trackUrl}\n";
+
+        $bodyHtml = self::renderHtmlTemplate(
+            'Down Payment Reminder (4 Days Left)',
+            $fullName,
+            'Your event is only 4 days away and we have not yet received your 50% down payment. Please settle within the day and upload your receipt, otherwise your booking will be cancelled.',
+            [
+                ['label' => 'Reference Code', 'value' => $referenceCode],
+                ['label' => 'Event Date', 'value' => $eventDate],
+                ['label' => 'Total Price', 'value' => '₱' . number_format($totalPrice, 2)],
+                ['label' => 'Required 50% DP', 'value' => '₱' . number_format($requiredDownPayment, 2)],
+                ['label' => 'Deadline', 'value' => 'Within today'],
+            ],
+            'Upload Receipt Now',
+            $trackUrl,
+            'If you have already sent your payment, please upload your receipt immediately using the button above.'
+        );
+
+        return self::send($toEmail, $fullName, $subject, $bodyText, $bodyHtml);
+    }
+
+    /**
      * Send an internal alert email to the configured admin/SMTP inbox.
      */
     public static function sendAdminAlert(string $subject, string $headline, array $rows): bool
