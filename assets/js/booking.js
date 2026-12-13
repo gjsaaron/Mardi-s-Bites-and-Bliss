@@ -166,8 +166,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const days = await window.apiFetch(`/api/catalog/availability.php?year=${year}&month=${monthOneBased}`);
       if (Array.isArray(days)) {
         days.forEach((d) => {
-          if (!d.is_available && d.date) {
+          if (!d.date) return;
+          if (!d.is_available) {
             unavailableMap[d.date] = d.max_events === 0 ? 'Blocked date' : 'Fully booked';
+          } else {
+            delete unavailableMap[d.date];
           }
         });
         renderCalendar();
