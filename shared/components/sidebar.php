@@ -61,10 +61,10 @@ $ownerMenuItems = [
     <div class="owner-main">
         <header class="owner-topbar">
             <div class="d-flex align-items-center gap-2">
-                <button class="btn btn-brand-outline btn-sm-touch d-lg-none" type="button"
+                <button class="btn owner-floating-hamburger d-lg-none" type="button"
                         data-bs-toggle="offcanvas" data-bs-target="#ownerSidebar" aria-controls="ownerSidebar"
                         aria-label="Open owner menu">
-                    <i class="bi bi-list fs-5" aria-hidden="true"></i>
+                    <i class="bi bi-list fs-4" aria-hidden="true"></i>
                 </button>
                 <h1 class="h4 mb-0"><?= e($topHeading) ?></h1>
             </div>
