@@ -515,10 +515,12 @@ document.addEventListener('DOMContentLoaded', () => {
       .map((el) => el.value);
     const notesText = document.getElementById('specialRequests')?.value.trim() || '';
     const guestCountVal = document.getElementById('guestCount')?.value.trim() || '';
-    const channelVal = document.getElementById('preferredChannel')?.value || '';
+    const channels = Array.from(wizard.querySelectorAll('input[name="preferred_channels[]"]:checked'))
+      .map((el) => el.value);
+    const channelVal = channels.length > 0 ? channels.join(', ') : '';
     const combinedRequests = [
       guestCountVal ? `Guests: ${guestCountVal}` : '',
-      channelVal ? `Preferred channel: ${channelVal}` : '',
+      channelVal ? `Preferred channel(s): ${channelVal}` : '',
       allergies.length ? `Dietary: ${allergies.join(', ')}` : '',
       notesText,
     ].filter(Boolean).join(' | ');

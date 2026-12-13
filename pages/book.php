@@ -276,12 +276,21 @@ require SHARED_PATH . '/components/navbar.php';
                                 <div class="invalid-feedback">Please enter a valid email address.</div>
                             </div>
                             <div class="col-md-6">
-                                <label for="preferredChannel" class="form-label">Preferred Update Channel</label>
-                                <select id="preferredChannel" name="preferred_channel" class="form-select">
-                                    <option value="SMS / Viber">SMS / Viber</option>
-                                    <option value="Email">Email</option>
-                                    <option value="Messenger">Facebook Messenger</option>
-                                </select>
+                                <span class="form-label d-block">Preferred Update Channel(s)</span>
+                                <div class="d-flex flex-wrap gap-3 pt-1" id="preferredChannelsGroup">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="prefChannelSms" name="preferred_channels[]" value="SMS / Viber" checked>
+                                        <label class="form-check-label" for="prefChannelSms">SMS / Viber</label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="prefChannelEmail" name="preferred_channels[]" value="Email">
+                                        <label class="form-check-label" for="prefChannelEmail">Email</label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="prefChannelMessenger" name="preferred_channels[]" value="Messenger">
+                                        <label class="form-check-label" for="prefChannelMessenger">Facebook Messenger</label>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
@@ -420,9 +429,19 @@ require SHARED_PATH . '/components/navbar.php';
                         </p>
                         <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
                             <?php foreach ($paymentChannels as $channel): ?>
-                                <li class="p-2 rounded bg-white border">
-                                    <div class="fw-semibold"><?= e($channel['method']) ?></div>
-                                    <div class="text-muted-brand"><?= e($channel['account_name']) ?> &middot; <?= e($channel['account_number']) ?></div>
+                                <?php $qrSlug = strtolower(preg_replace('/[^a-z0-9]+/i', '-', trim($channel['method']))); ?>
+                                <li class="p-2 rounded bg-white border d-flex justify-content-between align-items-center gap-2">
+                                    <div>
+                                        <div class="fw-semibold"><?= e($channel['method']) ?></div>
+                                        <div class="text-muted-brand"><?= e($channel['account_name']) ?> &middot; <?= e($channel['account_number']) ?></div>
+                                    </div>
+                                    <button type="button"
+                                            class="btn btn-brand-outline btn-sm py-1 px-2 text-nowrap show-qr-btn"
+                                            data-qr-method="<?= e($channel['method']) ?>"
+                                            data-qr-account="<?= e($channel['account_name'] . ' · ' . $channel['account_number']) ?>"
+                                            data-qr-src="<?= ASSETS_URL ?>/images/qr-<?= e($qrSlug) ?>.png">
+                                        <i class="bi bi-qr-code me-1" aria-hidden="true"></i>Show QR
+                                    </button>
                                 </li>
                             <?php endforeach; ?>
                         </ul>
