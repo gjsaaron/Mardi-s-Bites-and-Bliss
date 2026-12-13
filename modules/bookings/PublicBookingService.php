@@ -326,20 +326,28 @@ class PublicBookingService
         $referenceNumber = validateOptionalString($input, 'reference_number', 120);
         $savedFileName = self::storeReceiptFile($receiptFile);
 
-        $result = dbCallProcedure(
-            'CALL sp_upload_payment_proof($1, $2, $3, $4, $5, $6, NULL, NULL)',
-            [
-                $referenceCode,
-                $contact,
-                $paymentStage,
-                $amountClaimed,
-                $referenceNumber,
-                $savedFileName,
-            ],
-            'public'
-        );
+        try {
+            $result = dbCallProcedure(
+                'CALL sp_upload_payment_proof($1, $2, $3, $4, $5, $6, NULL, NULL)',
+                [
+                    $referenceCode,
+                    $contact,
+                    $paymentStage,
+                    $amountClaimed,
+                    $referenceNumber,
+                    $savedFileName,
+                ],
+                'public'
+            );
+        } catch (Throwable $e) {
+            self::cleanupReceiptFile($savedFileName);
+            throw $e;
+        }
 
-        if ($result === false) {
+        $proofId = is_array($result) ? (int) ($result['o_proof_id'] ?? 0) : 0;
+        $verificationStatus = is_array($result) ? trim((string) ($result['o_verification_status'] ?? '')) : '';
+
+        if ($result === false || !is_array($result) || $proofId <= 0 || $verificationStatus === '') {
             self::cleanupReceiptFile($savedFileName);
             throw new RuntimeException(getDbError() ?: 'Unable to upload payment proof.');
         }
@@ -368,8 +376,8 @@ class PublicBookingService
         }
 
         return [
-            'proof_id'            => (int) ($result['o_proof_id'] ?? 0),
-            'verification_status' => (string) ($result['o_verification_status'] ?? 'Pending'),
+            'proof_id'            => $proofId,
+            'verification_status' => $verificationStatus,
         ];
     }
 }
