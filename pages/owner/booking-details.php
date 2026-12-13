@@ -63,6 +63,10 @@ require SHARED_PATH . '/components/sidebar.php';
                     <i class="bi bi-calendar2-week" aria-hidden="true"></i>
                     <span>Reschedule</span>
                 </button>
+                <button type="button" class="btn btn-brand-outline btn-sm-touch" id="btnMarkDpPaid" data-booking-action="mark_dp_paid">
+                    <i class="bi bi-wallet2" aria-hidden="true"></i>
+                    <span>Mark DP Paid (50%)</span>
+                </button>
                 <button type="button" class="btn btn-brand-outline btn-sm-touch" data-booking-action="mark_fully_paid">
                     <i class="bi bi-cash-coin" aria-hidden="true"></i>
                     <span>Mark Fully Paid</span>

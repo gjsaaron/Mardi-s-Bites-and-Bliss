@@ -265,7 +265,7 @@ class AdminBookingService
         $bookingId = validatePositiveInt($input['booking_id'] ?? 0, 'booking_id');
         $action = validateEnum(
             $input['action'] ?? '',
-            ['approve', 'reject', 'set_quote', 'verify_payment', 'reject_payment', 'mark_fully_paid', 'complete', 'reschedule', 'cancel'],
+            ['approve', 'reject', 'set_quote', 'verify_payment', 'reject_payment', 'mark_dp_paid', 'mark_fully_paid', 'complete', 'reschedule', 'cancel'],
             'action'
         );
 

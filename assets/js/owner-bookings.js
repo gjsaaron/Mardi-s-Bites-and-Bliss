@@ -128,6 +128,19 @@ function initBookingDetailApi() {
       document.getElementById('bdSpecialRequests').textContent = b.special_requests || 'None';
       document.getElementById('bdPromoNotes').textContent = b.promo_notes || 'None';
 
+      const dpBtn = document.getElementById('btnMarkDpPaid');
+      if (dpBtn) {
+        const total = Number(b.total_price || 0);
+        const paid = Number(b.amount_paid_total || 0);
+        const dpTarget = Math.round(total * 50) / 100;
+        const dpNeeded = Math.max(0, dpTarget - paid);
+        const closed = ['Completed', 'Cancelled', 'Rejected'].includes(String(b.status || ''));
+        const hideDp = total <= 0 || dpNeeded <= 0 || closed;
+        dpBtn.classList.toggle('d-none', hideDp);
+        dpBtn.disabled = hideDp;
+        dpBtn.setAttribute('data-dp-needed', dpNeeded.toFixed(2));
+      }
+
       const itemsList = document.getElementById('bdItemsList');
       const items = Array.isArray(detail.items) ? detail.items : [];
       if (itemsList) {
@@ -263,6 +276,14 @@ function initBookingDetailApi() {
     const actionBtn = e.target.closest('[data-booking-action]');
     if (actionBtn) {
       const action = actionBtn.getAttribute('data-booking-action');
+      if (action === 'mark_dp_paid') {
+        const dpNeeded = parseFloat(actionBtn.getAttribute('data-dp-needed') || '0');
+        if (dpNeeded <= 0 || !window.confirm(`Record 50% down payment of ${formatPeso(dpNeeded)} as paid and confirm this booking?`)) {
+          return;
+        }
+        runUpdate({ action }, `50% down payment (${formatPeso(dpNeeded)}) recorded.`);
+        return;
+      }
       runUpdate({ action }, `Booking updated (${action}).`);
       return;
     }

@@ -865,6 +865,8 @@ DECLARE
     v_new_paid      NUMERIC(12,2);
     v_new_dp        NUMERIC(12,2);
     v_new_fully     BOOLEAN;
+    v_dp_target     NUMERIC(12,2);
+    v_dp_needed     NUMERIC(12,2);
 BEGIN
     SELECT * INTO v_booking
       FROM bookings
@@ -1004,6 +1006,43 @@ BEGIN
                    verified_by_admin_id = p_admin_id,
                    verified_at          = CURRENT_TIMESTAMP
              WHERE id = p_proof_id;
+
+        WHEN 'mark_dp_paid' THEN
+            IF v_booking.status IN ('Cancelled', 'Rejected', 'Completed') THEN
+                RAISE EXCEPTION 'Cannot record down payment for a % booking.', v_booking.status;
+            END IF;
+            IF v_booking.total_price IS NULL OR v_booking.total_price <= 0 THEN
+                RAISE EXCEPTION 'Cannot record down payment before a quote price greater than zero is set.';
+            END IF;
+
+            v_dp_target := ROUND(v_booking.total_price * 0.50, 2);
+            v_dp_needed := GREATEST(v_dp_target - v_booking.amount_paid_total, 0);
+            IF v_dp_needed <= 0 THEN
+                RAISE EXCEPTION 'Down payment (50%%) is already satisfied for booking %.', v_booking.reference_code;
+            END IF;
+
+            UPDATE bookings
+               SET down_payment_verified = GREATEST(down_payment_verified, v_dp_target),
+                   amount_paid_total     = amount_paid_total + v_dp_needed,
+                   is_fully_paid         = ((amount_paid_total + v_dp_needed) >= total_price),
+                   status                = CASE
+                       WHEN status IN ('Pending Review', 'Quote Sent', 'Awaiting Down Payment') THEN 'Confirmed'
+                       ELSE status
+                   END
+             WHERE id = p_booking_id;
+
+            INSERT INTO transactions_ledger (
+                booking_id, transaction_type, category, description, amount, transaction_date, recorded_by_admin_id
+            )
+            VALUES (
+                p_booking_id,
+                'Money_In',
+                'Down Payment',
+                '50% down payment recorded for ' || v_booking.reference_code,
+                v_dp_needed,
+                CURRENT_DATE,
+                p_admin_id
+            );
 
         WHEN 'mark_fully_paid' THEN
             IF v_booking.status IN ('Cancelled', 'Rejected') THEN
