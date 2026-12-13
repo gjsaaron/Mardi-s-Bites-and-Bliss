@@ -55,7 +55,7 @@ function initBookingsListApi() {
             <td class="fw-semibold text-nowrap">${esc(b.reference_code || `#${b.id}`)}</td>
             <td>
               <div class="fw-semibold">${esc(b.event_type || 'Event')}</div>
-              <div class="small text-muted-brand">${esc(b.customer_name || '')} &middot; ${esc(b.event_location || '')}</div>
+              <div class="small text-muted-brand">${esc(b.client_name || b.customer_name || '')} &middot; ${esc(b.event_location || '')}</div>
             </td>
             <td>
               <div class="fw-semibold">${esc(b.event_date || '')} ${b.event_time ? `(${esc(b.event_time)})` : ''}</div>
@@ -112,11 +112,15 @@ function initBookingDetailApi() {
     try {
       const detail = await window.apiFetch(`/api/bookings/detail.php?booking_id=${bookingId}`);
       const b = detail.booking || detail;
+      const cust = detail.customer || {};
+      const clientName = cust.full_name || b.client_name || b.customer_name || '';
+      const clientPhone = cust.phone_normalized || cust.phone_raw || b.phone_normalized || '';
+      const clientEmail = cust.email || b.email || '';
 
       document.getElementById('bdRefCode').textContent = b.reference_code || `#${bookingId}`;
       document.getElementById('bdStatusBadge').textContent = b.status || '—';
       document.getElementById('bdEventTitle').textContent = b.event_type || 'Booking Details';
-      document.getElementById('bdClient').textContent = `${b.customer_name || ''} (${b.phone_normalized || b.customer_phone || ''})`;
+      document.getElementById('bdClient').textContent = [clientName, clientPhone, clientEmail].filter(Boolean).join(' · ') || '—';
       document.getElementById('bdDateTime').textContent = `${b.event_date || ''} ${b.event_time ? `· ${b.event_time}` : ''}`;
       document.getElementById('bdVenue').textContent = b.event_location || '—';
       document.getElementById('bdFinancials').textContent = `${formatPeso(b.total_price)} / Paid ${formatPeso(b.amount_paid_total)}`;
@@ -133,10 +137,10 @@ function initBookingDetailApi() {
           itemsList.innerHTML = items.map((it) => `
             <div class="p-3 rounded border bg-white d-flex justify-content-between align-items-center">
               <div>
-                <div class="fw-semibold">${esc(it.item_name || it.item_label || it.item_type)}</div>
-                <div class="small text-muted-brand">Qty: ${Number(it.quantity || 1)}</div>
+                <div class="fw-semibold">${esc(it.label || it.item_name || it.item_label || it.item_type)}</div>
+                <div class="small text-muted-brand">Qty: ${Number(it.quantity || 1)} &middot; Unit: ${formatPeso(it.unit_price || 0)}</div>
               </div>
-              <div class="fw-bold text-chocolate">${formatPeso(it.subtotal || it.unit_price || 0)}</div>
+              <div class="fw-bold text-chocolate">${formatPeso(it.line_total ?? it.subtotal ?? it.unit_price ?? 0)}</div>
             </div>
           `).join('');
         }

@@ -130,7 +130,7 @@ async function loadLiveCalendar(year, month) {
 
         const eventPills = events.map((ev) => {
           const bid = ev.booking_id || ev.id || '';
-          const label = ev.customer_name || ev.event_type || ev.reference_code || 'Booking';
+          const label = (ev.client_name || ev.customer_name) || ev.event_type || ev.reference_code || 'Booking';
           return `
             <a class="cal-pill cal-pill--event"
                href="${baseUrl}/pages/owner/booking-details.php?booking_id=${encodeURIComponent(bid)}"
@@ -142,7 +142,7 @@ async function loadLiveCalendar(year, month) {
 
         const prepPills = preps.map((pr) => {
           const bid = pr.booking_id || pr.id || '';
-          const label = pr.customer_name || pr.reference_code || 'Event';
+          const label = (pr.client_name || pr.customer_name) || pr.reference_code || 'Event';
           return `
             <a class="cal-pill cal-pill--prep"
                href="${baseUrl}/pages/owner/booking-details.php?booking_id=${encodeURIComponent(bid)}"
@@ -185,13 +185,13 @@ async function loadLiveCalendar(year, month) {
           const evLinks = evs.map((ev) => `
             <a class="cal-pill cal-pill--event p-2"
                href="${baseUrl}/pages/owner/booking-details.php?booking_id=${encodeURIComponent(ev.booking_id || ev.id)}">
-              Event: ${esc(ev.customer_name || ev.reference_code || 'Booking')} (${esc(ev.event_time || 'TBD')})
+              Event: ${esc((ev.client_name || ev.customer_name) || ev.reference_code || 'Booking')} (${esc(ev.event_time || 'TBD')})
             </a>
           `).join('');
           const prepLinks = preps.map((pr) => `
             <a class="cal-pill cal-pill--prep p-2"
                href="${baseUrl}/pages/owner/booking-details.php?booking_id=${encodeURIComponent(pr.booking_id || pr.id)}">
-              Prep Starts: ${esc(pr.customer_name || pr.reference_code || 'Event')}
+              Prep Starts: ${esc((pr.client_name || pr.customer_name) || pr.reference_code || 'Event')}
             </a>
           `).join('');
           bodyHtml = `<div class="d-flex flex-column gap-2">${evLinks}${prepLinks}</div>`;
@@ -219,7 +219,7 @@ async function loadLiveCalendar(year, month) {
         const evHtml = todayEvents.map((ev) => `
           <div class="p-3 rounded border bg-white d-flex justify-content-between align-items-center">
             <div>
-              <div class="fw-semibold">${esc(ev.customer_name || ev.reference_code || 'Booking')}</div>
+              <div class="fw-semibold">${esc((ev.client_name || ev.customer_name) || ev.reference_code || 'Booking')}</div>
               <div class="small text-muted-brand">${esc(ev.event_time || 'TBD')} &middot; ${esc(ev.event_type || '')}</div>
             </div>
             <span class="badge rounded-pill text-bg-secondary">${esc(ev.status || '')}</span>
@@ -227,7 +227,7 @@ async function loadLiveCalendar(year, month) {
         `).join('');
         const prepHtml = todayPreps.map((pr) => `
           <div class="p-3 rounded border bg-white">
-            <strong>Prep Starts Today:</strong> ${esc(pr.customer_name || pr.reference_code || 'Event')} (Event on ${esc(pr.event_date)})
+            <strong>Prep Starts Today:</strong> ${esc((pr.client_name || pr.customer_name) || pr.reference_code || 'Event')} (Event on ${esc(pr.event_date)})
           </div>
         `).join('');
         dayBody.innerHTML = `<div class="d-flex flex-column gap-2">${evHtml}${prepHtml}</div>`;

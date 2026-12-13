@@ -68,7 +68,7 @@ async function loadLiveDashboard() {
               <div class="fw-semibold">${esc(ev.event_type || 'Event')} (${esc(ev.reference_code || '')})</div>
               <div class="small text-muted-brand">${esc(ev.event_location || '')}</div>
             </td>
-            <td>${esc(ev.customer_name || 'Guest')}</td>
+            <td>${esc((ev.client_name || ev.customer_name) || 'Guest')}</td>
             <td class="small">3 days prior</td>
             <td class="small">2 days prior</td>
             <td><span class="badge rounded-pill text-bg-secondary">${esc(ev.status || '')}</span></td>
@@ -110,7 +110,7 @@ async function loadLiveDashboard() {
         tasks.push({
           key: `prep-${ref}-${ev.event_date}`,
           title: `Ingredient prep & packing for ${ev.event_type || 'Event'}`,
-          sub: `${ev.customer_name || 'Client'} (${ref}) · ${ev.event_date || ''}`,
+          sub: `${(ev.client_name || ev.customer_name) || 'Client'} (${ref}) · ${ev.event_date || ''}`,
           due: `Event ${ev.event_date || ''}`,
           urgent: false,
         });
@@ -202,7 +202,7 @@ async function loadLiveDashboard() {
             <div>
               <div class="fw-semibold">${esc(req.event_type || 'Event')} (${esc(req.reference_code || '')})</div>
               <div class="small text-muted-brand">
-                ${esc(req.customer_name || '')} &middot; ${esc(req.event_date || '')} &middot; ${formatPeso(req.total_price)}
+                ${esc((req.client_name || req.customer_name) || '')} &middot; ${esc(req.event_date || '')} &middot; ${formatPeso(req.total_price)}
               </div>
             </div>
             <div class="d-flex align-items-center gap-2">

@@ -150,7 +150,7 @@ function initReportFiltersAndExport() {
           : rows.map((b) => `
               <tr>
                 <td class="fw-semibold">${esc(b.reference_code || `#${b.id}`)}</td>
-                <td>${esc(b.event_type || 'Event')} (${esc(b.customer_name || '')})</td>
+                <td>${esc(b.event_type || 'Event')} (${esc((b.client_name || b.customer_name) || '')})</td>
                 <td>${esc(b.event_date || '')}</td>
                 <td>${formatPeso(b.total_price)}</td>
                 <td>${formatPeso(b.amount_paid_total)}</td>

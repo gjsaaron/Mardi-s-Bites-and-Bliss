@@ -228,7 +228,7 @@ async function initPaymentsAndExpensesApi() {
               <td class="fw-semibold">${esc(b.reference_code || `#${b.id}`)}</td>
               <td>
                 <div class="fw-semibold">${esc(b.event_type || 'Event')}</div>
-                <div class="small text-muted-brand">${esc(b.customer_name || '')}</div>
+                <div class="small text-muted-brand">${esc((b.client_name || b.customer_name) || '')}</div>
               </td>
               <td>${formatPeso(b.total_price)}</td>
               <td>${formatPeso(b.amount_paid_total)}</td>
