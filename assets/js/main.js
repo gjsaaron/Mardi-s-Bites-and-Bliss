@@ -9,24 +9,63 @@
  * @param {RequestInit} [options]
  * @returns {Promise<any>}
  */
+let mbbActiveRequests = 0;
+
+function setBackgroundLoading(isLoading) {
+  if (!document.body) return;
+  let bar = document.getElementById('mbbGlobalLoaderBar');
+  let pill = document.getElementById('mbbGlobalLoaderPill');
+
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'mbbGlobalLoaderBar';
+    bar.className = 'mbb-loader-bar';
+    bar.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(bar);
+  }
+
+  if (!pill) {
+    pill = document.createElement('div');
+    pill.id = 'mbbGlobalLoaderPill';
+    pill.className = 'mbb-loader-pill';
+    pill.setAttribute('role', 'status');
+    pill.setAttribute('aria-live', 'polite');
+    pill.innerHTML = '<span class="spinner-border" aria-hidden="true"></span><span>Loading...</span>';
+    document.body.appendChild(pill);
+  }
+
+  bar.classList.toggle('is-active', isLoading);
+  pill.classList.toggle('is-active', isLoading);
+}
+
 async function apiFetch(path, options = {}) {
   const baseUrl = window.BASE_URL || '/Mardi-s-Bites-and-Bliss';
-  const res = await fetch(`${baseUrl}${path}`, {
-    credentials: 'same-origin',
-    ...options,
-  });
+  mbbActiveRequests += 1;
+  setBackgroundLoading(true);
 
-  let payload = null;
   try {
-    payload = await res.json();
-  } catch (err) {
-    throw new Error(`Request failed (${res.status})`);
-  }
+    const res = await fetch(`${baseUrl}${path}`, {
+      credentials: 'same-origin',
+      ...options,
+    });
 
-  if (!res.ok || !payload || !payload.success) {
-    throw new Error((payload && payload.error) || `Request failed (${res.status})`);
+    let payload = null;
+    try {
+      payload = await res.json();
+    } catch (err) {
+      throw new Error(`Request failed (${res.status})`);
+    }
+
+    if (!res.ok || !payload || !payload.success) {
+      throw new Error((payload && payload.error) || `Request failed (${res.status})`);
+    }
+    return payload.data;
+  } finally {
+    mbbActiveRequests = Math.max(0, mbbActiveRequests - 1);
+    if (mbbActiveRequests === 0) {
+      setBackgroundLoading(false);
+    }
   }
-  return payload.data;
 }
 
 window.apiFetch = apiFetch;
