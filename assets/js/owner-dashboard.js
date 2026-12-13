@@ -186,16 +186,16 @@ async function loadLiveDashboard() {
           const isDone = localStorage.getItem(`mbb_prep_${t.key}`) === '1';
           return `
             <label class="prep-task-row d-flex flex-wrap justify-content-between align-items-center gap-2 ${isDone ? 'is-done' : ''}">
-              <div class="form-check mb-0">
-                <input class="form-check-input prep-task-checkbox"
+              <div class="d-flex align-items-center gap-3 mb-0 flex-grow-1" style="min-width: 0;">
+                <input class="form-check-input prep-task-checkbox m-0 flex-shrink-0"
                        type="checkbox"
                        data-task-key="${esc(t.key)}"
                        data-task-title="${esc(t.title)}"
                        ${isDone ? 'checked' : ''}>
-                <span class="form-check-label">
+                <div class="form-check-label">
                   <span class="fw-semibold prep-task-title d-block">${esc(t.title)}</span>
-                  <span class="small text-muted-brand">${esc(t.sub)}</span>
-                </span>
+                  <span class="small text-muted-brand d-block">${esc(t.sub)}</span>
+                </div>
               </div>
               <span class="badge rounded-pill ${t.urgent ? 'text-bg-warning text-dark' : 'text-bg-light border text-dark'}">
                 ${esc(t.due)}
