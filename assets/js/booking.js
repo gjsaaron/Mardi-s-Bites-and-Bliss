@@ -78,15 +78,20 @@ document.addEventListener('DOMContentLoaded', () => {
       const escapeHtml = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
 
       if (packagesContainer && Array.isArray(catalog.packages) && catalog.packages.length > 0) {
+        const preselectPkgId = new URLSearchParams(window.location.search).get('package') || '';
+        const hasMatchingPkg = preselectPkgId !== '' && catalog.packages.some((p) => String(p.id) === preselectPkgId);
         const cards = [];
         let firstChecked = false;
         catalog.packages.forEach((pkg) => {
           const tiers = Array.isArray(pkg.tiers) ? pkg.tiers : [];
-          tiers.forEach((tier) => {
+          tiers.forEach((tier, tierIdx) => {
             const label = `${pkg.name} (${tier.pax_count} pax)`;
-            const checkedAttr = !firstChecked ? 'checked' : '';
-            const selectedClass = !firstChecked ? 'is-selected' : '';
-            firstChecked = true;
+            const shouldCheck = hasMatchingPkg
+              ? (String(pkg.id) === preselectPkgId && tierIdx === 0)
+              : !firstChecked;
+            const checkedAttr = shouldCheck ? 'checked' : '';
+            const selectedClass = shouldCheck ? 'is-selected' : '';
+            if (shouldCheck) firstChecked = true;
             cards.push(`
               <div class="col-md-6">
                 <label class="package-select-card d-block h-100 ${selectedClass}">
