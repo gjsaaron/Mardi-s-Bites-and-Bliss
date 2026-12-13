@@ -296,16 +296,43 @@ class AdminBookingService
         try {
             $detail = self::getBookingDetail($bookingId);
             if ($detail !== null && !empty($detail['customer']['email'])) {
-                Mailer::sendBookingStatusUpdate(
-                    (string) $detail['customer']['email'],
-                    (string) ($detail['customer']['full_name'] ?? 'Guest'),
-                    (string) ($detail['reference_code'] ?? ''),
-                    $action,
-                    $updated['status'],
-                    (string) ($detail['event_date'] ?? ''),
-                    $updated['total_price'],
-                    $updated['balance_due']
-                );
+                $customerEmail = (string) $detail['customer']['email'];
+                $customerName = (string) ($detail['customer']['full_name'] ?? 'Guest');
+                $refCode = (string) ($detail['reference_code'] ?? '');
+                $eventDate = (string) ($detail['event_date'] ?? '');
+
+                if ($updated['is_fully_paid'] && in_array($action, ['verify_payment', 'mark_fully_paid'], true)) {
+                    Mailer::sendPaymentReceiptEmail(
+                        $customerEmail,
+                        $customerName,
+                        $refCode,
+                        (string) ($detail['event_type'] ?? 'Event'),
+                        $eventDate,
+                        (string) ($detail['event_location'] ?? ''),
+                        $updated['total_price'],
+                        $updated['amount_paid_total'],
+                        $updated['balance_due']
+                    );
+                } else {
+                    $extraNote = null;
+                    if ($action === 'reject_payment' && $rejectionReason !== null) {
+                        $extraNote = $rejectionReason;
+                    } elseif ($action === 'reschedule' && $newEventDate !== null) {
+                        $extraNote = 'New schedule: ' . $newEventDate . ($newEventTime ? ' at ' . $newEventTime : '');
+                    }
+
+                    Mailer::sendBookingStatusUpdate(
+                        $customerEmail,
+                        $customerName,
+                        $refCode,
+                        $action,
+                        $updated['status'],
+                        $eventDate,
+                        $updated['total_price'],
+                        $updated['balance_due'],
+                        $extraNote
+                    );
+                }
             }
         } catch (Throwable $e) {
             error_log('[AdminBookingService][Auto-email skipped] ' . $e->getMessage());
