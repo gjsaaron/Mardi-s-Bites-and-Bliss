@@ -3,6 +3,7 @@ require_once dirname(__DIR__) . '/shared/config/config.php';
 require_once SHARED_PATH . '/components/badges.php';
 require_once SHARED_PATH . '/components/cards.php';
 require_once MODULES_PATH . '/packages/data.php';
+require_once MODULES_PATH . '/bookings/availability.php';
 
 $pageTitle = 'Book a Grazing Table';
 $currentPage = 'book';
