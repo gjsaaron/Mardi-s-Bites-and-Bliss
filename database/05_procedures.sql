@@ -902,13 +902,6 @@ BEGIN
                 RAISE EXCEPTION 'Payment proof % is already %.', p_proof_id, v_proof.verification_status;
             END IF;
 
-            UPDATE payment_proofs
-               SET verification_status  = 'Verified',
-                   verified_amount      = p_verified_amount,
-                   verified_by_admin_id = p_admin_id,
-                   verified_at          = CURRENT_TIMESTAMP
-             WHERE id = p_proof_id;
-
             v_new_paid  := v_booking.amount_paid_total + p_verified_amount;
             v_new_dp    := CASE
                 WHEN v_proof.payment_stage = 'Down_Payment' THEN v_booking.down_payment_verified + p_verified_amount
@@ -916,11 +909,26 @@ BEGIN
             END;
             v_new_fully := (v_booking.total_price > 0 AND v_new_paid >= v_booking.total_price);
 
+            IF v_proof.payment_stage = 'Full_Balance' AND v_booking.total_price > 0 AND v_new_paid < v_booking.total_price THEN
+                RAISE EXCEPTION 'Full balance payment must settle the remaining balance of %.', (v_booking.total_price - v_booking.amount_paid_total);
+            END IF;
+
+            UPDATE payment_proofs
+               SET verification_status  = 'Verified',
+                   verified_amount      = p_verified_amount,
+                   verified_by_admin_id = p_admin_id,
+                   verified_at          = CURRENT_TIMESTAMP
+             WHERE id = p_proof_id;
+
             UPDATE bookings
                SET amount_paid_total     = v_new_paid,
                    down_payment_verified = v_new_dp,
                    is_fully_paid         = v_new_fully,
-                   status                = CASE WHEN status = 'Completed' THEN 'Completed' ELSE 'Confirmed' END
+                   status                = CASE
+                       WHEN status = 'Completed' THEN 'Completed'
+                       WHEN v_booking.total_price <= 0 OR v_new_paid >= ROUND(v_booking.total_price * 0.50, 2) THEN 'Confirmed'
+                       ELSE status
+                   END
              WHERE id = p_booking_id;
 
             v_stage_cat := CASE
