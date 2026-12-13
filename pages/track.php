@@ -48,9 +48,19 @@ require SHARED_PATH . '/components/navbar.php';
                         <div class="fw-semibold small mb-2">Payment Channels</div>
                         <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
                             <?php foreach ($paymentChannels as $channel): ?>
-                                <li class="p-2 rounded bg-white border">
-                                    <div class="fw-semibold"><?= e($channel['method']) ?></div>
-                                    <div class="text-muted-brand"><?= e($channel['account_name']) ?> &middot; <?= e($channel['account_number']) ?></div>
+                                <?php $qrSlug = strtolower(preg_replace('/[^a-z0-9]+/i', '-', trim($channel['method']))); ?>
+                                <li class="p-2 rounded bg-white border d-flex justify-content-between align-items-center gap-2">
+                                    <div>
+                                        <div class="fw-semibold"><?= e($channel['method']) ?></div>
+                                        <div class="text-muted-brand"><?= e($channel['account_name']) ?> &middot; <?= e($channel['account_number']) ?></div>
+                                    </div>
+                                    <button type="button"
+                                            class="btn btn-brand-outline btn-sm py-1 px-2 text-nowrap show-qr-btn"
+                                            data-qr-method="<?= e($channel['method']) ?>"
+                                            data-qr-account="<?= e($channel['account_name'] . ' · ' . $channel['account_number']) ?>"
+                                            data-qr-src="<?= ASSETS_URL ?>/images/qr-<?= e($qrSlug) ?>.png">
+                                        <i class="bi bi-qr-code me-1" aria-hidden="true"></i>Show QR
+                                    </button>
                                 </li>
                             <?php endforeach; ?>
                         </ul>
