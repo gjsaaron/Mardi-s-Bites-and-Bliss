@@ -44,6 +44,41 @@ document.addEventListener('DOMContentLoaded', () => {
     loadLiveCalendar(viewYear, viewMonth);
   });
 
+  document.addEventListener('click', (e) => {
+    const editBtn = e.target.closest('[data-cap-date]');
+    if (!editBtn) return;
+    const modalEl = document.getElementById('capacityModal');
+    if (!modalEl || typeof bootstrap === 'undefined') return;
+    document.getElementById('capDate').value = editBtn.getAttribute('data-cap-date') || '';
+    document.getElementById('capMaxEvents').value = editBtn.getAttribute('data-cap-max') ?? '3';
+    document.getElementById('capNote').value = editBtn.getAttribute('data-cap-note') || '';
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+  });
+
+  document.getElementById('capacityForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const calendarDate = document.getElementById('capDate').value;
+    const maxEvents = parseInt(document.getElementById('capMaxEvents').value, 10);
+    const note = document.getElementById('capNote').value.trim();
+    if (!calendarDate || Number.isNaN(maxEvents) || maxEvents < 0) {
+      window.MardiUI?.showToast('Please enter a valid date and max events (>= 0).', 'error');
+      return;
+    }
+    try {
+      await window.apiFetch('/api/catalog/set_capacity.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ calendar_date: calendarDate, max_events: maxEvents, note }),
+      });
+      const modalEl = document.getElementById('capacityModal');
+      if (modalEl && typeof bootstrap !== 'undefined') bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+      window.MardiUI?.showToast(maxEvents === 0 ? `${calendarDate} blocked.` : `Capacity updated for ${calendarDate}.`, 'success');
+      await loadLiveCalendar(viewYear, viewMonth);
+    } catch (err) {
+      window.MardiUI?.showToast(err.message || 'Failed to update capacity.', 'error');
+    }
+  });
+
   loadLiveCalendar(viewYear, viewMonth);
 });
 
@@ -158,9 +193,15 @@ async function loadLiveCalendar(year, month) {
           <div class="owner-calendar-cell ${isToday ? 'is-today' : ''} ${isFullOrBlocked ? 'has-conflict' : ''}">
             <div class="d-flex justify-content-between align-items-center small fw-bold">
               <span>${dayNum}</span>
-              ${isToday
-                ? '<span class="badge rounded-pill text-bg-success">Today</span>'
-                : `<span class="text-muted-brand fw-normal" style="font-size:0.7rem;">${esc(slotLabel)}</span>`}
+              <button type="button"
+                      class="btn btn-link btn-sm p-0 text-decoration-none text-muted-brand fw-normal"
+                      style="font-size:0.7rem;"
+                      data-cap-date="${esc(d.date)}"
+                      data-cap-max="${maxEv}"
+                      data-cap-note="${esc(d.capacity_note || '')}"
+                      title="Override capacity or block date">
+                ${isToday ? '<span class="badge rounded-pill text-bg-success">Today</span>' : esc(slotLabel)}
+              </button>
             </div>
             ${eventPills}
             ${prepPills}
