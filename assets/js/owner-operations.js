@@ -109,6 +109,8 @@ function initInventoryFilterAndRestock() {
             </tr>
           `;
         }).join('');
+        tableBody.dataset.mobilePage = '0';
+        window.MardiMobilePager?.apply(tableBody, 'tr.inventory-row', 'inventoryMobilePager', 5);
       } catch (err) {
         tableBody.innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">${esc(err.message || 'Unable to load inventory.')}</td></tr>`;
       }
@@ -122,7 +124,7 @@ function initInventoryFilterAndRestock() {
     loadInventory();
 
     // Open Add Modal (reset to create mode)
-    document.getElementById('openAddInventoryBtn')?.addEventListener('click', () => {
+    const resetAddInventoryModal = () => {
       const form = document.getElementById('addInventoryItemForm');
       form?.reset();
       form?.classList.remove('was-validated');
@@ -138,7 +140,9 @@ function initInventoryFilterAndRestock() {
       if (activeEl) activeEl.checked = true;
       document.getElementById('editStockAdjustWrap')?.classList.add('d-none');
       document.getElementById('deleteInventoryItemBtn')?.classList.add('d-none');
-    });
+    };
+    document.getElementById('openAddInventoryBtn')?.addEventListener('click', resetAddInventoryModal);
+    document.getElementById('openAddInventoryBtnMobile')?.addEventListener('click', resetAddInventoryModal);
 
     // Edit / Adjust & Delete button handlers
     tableBody.addEventListener('click', async (e) => {
@@ -554,43 +558,90 @@ async function initCustomersApi() {
   const grid = document.getElementById('customersGrid');
   if (!grid || !window.apiFetch) return;
   const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
+  const searchInput = document.getElementById('customersSearchInput');
+  const repeatSelect = document.getElementById('customersRepeatFilter');
+  const prevBtn = document.getElementById('customersPrevPage');
+  const nextBtn = document.getElementById('customersNextPage');
+  const pageInfo = document.getElementById('customersPaginationInfo');
 
-  try {
-    const data = await window.apiFetch('/api/customers/list.php?repeat_only=0&limit=50&offset=0');
-    const rows = Array.isArray(data.rows) ? data.rows : [];
-    if (rows.length === 0) {
-      grid.innerHTML = '<div class="col-12"><p class="small text-muted-brand mb-0">No customer records yet.</p></div>';
-      return;
-    }
+  const getLimit = () => (window.MardiMobilePager?.isMobile() ? 5 : 20);
+  let currentOffset = 0;
+  let totalRows = 0;
 
-    grid.innerHTML = rows.map((c) => `
-      <div class="col-md-6">
-        <article class="owner-section-card p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
-          <div>
-            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
-              <div>
-                <h2 class="h5 mb-0">${esc(c.full_name)}</h2>
-                <div class="small text-muted-brand">Customer #${esc(c.id)}</div>
-              </div>
-              ${c.is_repeat_customer ? '<span class="status-badge status-badge--confirmed"><i class="bi bi-star-fill" aria-hidden="true"></i><span>Repeat Customer</span></span>' : ''}
-            </div>
-            <ul class="list-unstyled small d-flex flex-column gap-1 mb-3">
-              <li><i class="bi bi-telephone me-2 text-golden" aria-hidden="true"></i>${esc(c.phone_normalized || '')}</li>
-              <li><i class="bi bi-envelope me-2 text-golden" aria-hidden="true"></i>${esc(c.email || 'No email')}</li>
-            </ul>
-          </div>
-          <div class="card brand-card-warm rounded-4 p-3 d-flex flex-row justify-content-between align-items-center">
+  async function loadCustomers() {
+    const limit = getLimit();
+    const params = new URLSearchParams({
+      repeat_only: repeatSelect?.value === '1' ? '1' : '0',
+      limit: String(limit),
+      offset: String(currentOffset),
+    });
+    const search = searchInput ? searchInput.value.trim() : '';
+    if (search) params.set('search', search);
+
+    try {
+      const data = await window.apiFetch(`/api/customers/list.php?${params.toString()}`);
+      const rows = Array.isArray(data.rows) ? data.rows : [];
+      totalRows = Number(data.total || 0);
+
+      if (pageInfo) {
+        pageInfo.textContent = totalRows === 0
+          ? 'Showing 0 of 0'
+          : `Showing ${currentOffset + 1}–${Math.min(currentOffset + rows.length, totalRows)} of ${totalRows}`;
+      }
+      if (prevBtn) prevBtn.disabled = currentOffset <= 0;
+      if (nextBtn) nextBtn.disabled = (currentOffset + limit) >= totalRows;
+
+      if (rows.length === 0) {
+        grid.innerHTML = '<div class="col-12"><p class="small text-muted-brand mb-0">No matching customer records found.</p></div>';
+        return;
+      }
+
+      grid.innerHTML = rows.map((c) => `
+        <div class="col-md-6">
+          <article class="owner-section-card p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
             <div>
-              <div class="small text-muted-brand">Total Bookings</div>
-              <div class="fw-bold">${Number(c.total_bookings_count || 0)} events</div>
+              <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                  <h2 class="h5 mb-0">${esc(c.full_name)}</h2>
+                  <div class="small text-muted-brand">Customer #${esc(c.id)}</div>
+                </div>
+                ${c.is_repeat_customer ? '<span class="status-badge status-badge--confirmed"><i class="bi bi-star-fill" aria-hidden="true"></i><span>Repeat Customer</span></span>' : ''}
+              </div>
+              <ul class="list-unstyled small d-flex flex-column gap-1 mb-3">
+                <li><i class="bi bi-telephone me-2 text-golden" aria-hidden="true"></i>${esc(c.phone_normalized || '')}</li>
+                <li><i class="bi bi-envelope me-2 text-golden" aria-hidden="true"></i>${esc(c.email || 'No email')}</li>
+              </ul>
             </div>
-          </div>
-        </article>
-      </div>
-    `).join('');
-  } catch (err) {
-    grid.innerHTML = `<div class="col-12"><p class="small text-danger mb-0">${esc(err.message || 'Unable to load customers.')}</p></div>`;
+            <div class="card brand-card-warm rounded-4 p-3 d-flex flex-row justify-content-between align-items-center">
+              <div>
+                <div class="small text-muted-brand">Total Bookings</div>
+                <div class="fw-bold">${Number(c.total_bookings_count || 0)} events</div>
+              </div>
+            </div>
+          </article>
+        </div>
+      `).join('');
+    } catch (err) {
+      grid.innerHTML = `<div class="col-12"><p class="small text-danger mb-0">${esc(err.message || 'Unable to load customers.')}</p></div>`;
+    }
   }
+
+  searchInput?.addEventListener('input', debounce(() => { currentOffset = 0; loadCustomers(); }, 250));
+  repeatSelect?.addEventListener('change', () => { currentOffset = 0; loadCustomers(); });
+  prevBtn?.addEventListener('click', () => {
+    const lim = getLimit();
+    currentOffset = Math.max(0, currentOffset - lim);
+    loadCustomers();
+  });
+  nextBtn?.addEventListener('click', () => {
+    const lim = getLimit();
+    if (currentOffset + lim < totalRows) {
+      currentOffset += lim;
+      loadCustomers();
+    }
+  });
+
+  await loadCustomers();
 }
 
 async function initPaymentsAndExpensesApi() {
@@ -630,7 +681,7 @@ async function initPaymentsAndExpensesApi() {
         balancesBody.innerHTML = rows.map((b) => {
           const bal = Number(b.balance_due || 0);
           return `
-            <tr>
+            <tr class="pay-balance-row">
               <td><a href="booking-details.php?id=${encodeURIComponent(b.id)}" class="fw-semibold text-decoration-none">${esc(b.reference_code)}</a></td>
               <td>
                 <div class="fw-semibold">${esc(b.event_type || '')}</div>
@@ -643,6 +694,8 @@ async function initPaymentsAndExpensesApi() {
             </tr>
           `;
         }).join('');
+        balancesBody.dataset.mobilePage = '0';
+        window.MardiMobilePager?.apply(balancesBody, 'tr.pay-balance-row', 'payBalancesMobilePager', 5);
       }
     } catch (err) {
       balancesBody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4">${esc(err.message || 'Unable to load balances.')}</td></tr>`;
@@ -650,7 +703,7 @@ async function initPaymentsAndExpensesApi() {
   }
 
   if (expensesBody) {
-    const expLimit = 20;
+    const getExpLimit = () => (window.MardiMobilePager?.isMobile() ? 5 : 20);
     let expOffset = 0;
     let expensesById = {};
 
@@ -663,6 +716,7 @@ async function initPaymentsAndExpensesApi() {
     const infoEl = document.getElementById('expPaginationInfo');
 
     async function loadExpenses() {
+      const expLimit = getExpLimit();
       const params = new URLSearchParams({
         type: 'Money_Out',
         limit: String(expLimit),
@@ -707,7 +761,7 @@ async function initPaymentsAndExpensesApi() {
         const end = Math.min(expOffset + rows.length, total);
         if (infoEl) infoEl.textContent = `Showing ${start}–${end} of ${total} expenses`;
         if (prevBtn) prevBtn.disabled = expOffset <= 0;
-        if (nextBtn) nextBtn.disabled = (expOffset + expLimit) >= total;
+        if (nextBtn) nextBtn.disabled = (expOffset + getExpLimit()) >= total;
       } catch (err) {
         expensesBody.innerHTML = `<tr><td colspan="5" class="text-center text-danger py-4">${esc(err.message || 'Unable to load expenses.')}</td></tr>`;
       }
@@ -757,9 +811,10 @@ async function initPaymentsAndExpensesApi() {
     });
     searchEl?.addEventListener('input', debounce(() => { expOffset = 0; loadExpenses(); }, 300));
     prevBtn?.addEventListener('click', () => {
-      if (expOffset >= expLimit) { expOffset -= expLimit; loadExpenses(); }
+      const lim = getExpLimit();
+      if (expOffset >= lim) { expOffset -= lim; loadExpenses(); }
     });
-    nextBtn?.addEventListener('click', () => { expOffset += expLimit; loadExpenses(); });
+    nextBtn?.addEventListener('click', () => { expOffset += getExpLimit(); loadExpenses(); });
 
     document.getElementById('openAddExpenseBtn')?.addEventListener('click', () => {
       const form = document.getElementById('addExpenseForm');
