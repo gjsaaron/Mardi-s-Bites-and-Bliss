@@ -15,15 +15,6 @@ BEGIN
             NOCREATEROLE
             NOINHERIT
             PASSWORD 'MardisReplicator2026!';
-    ELSE
-        ALTER ROLE replicator
-            WITH REPLICATION
-            LOGIN
-            NOSUPERUSER
-            NOCREATEDB
-            NOCREATEROLE
-            NOINHERIT
-            PASSWORD 'MardisReplicator2026!';
     END IF;
 END
 $$;
