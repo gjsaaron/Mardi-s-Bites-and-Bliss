@@ -268,7 +268,6 @@ require SHARED_PATH . '/components/navbar.php';
                             <div class="col-md-6">
                                 <label for="contactPhone" class="form-label">Mobile Number</label>
                                 <input type="tel" id="contactPhone" name="contact_phone" class="form-control" maxlength="16" placeholder="09171234567 or +639171234567" required>
-                                <div class="form-text">Format: 11-digit PH mobile (09XXXXXXXXX or +639XXXXXXXXX).</div>
                                 <div class="invalid-feedback">Please enter a valid 11-digit Philippine mobile number.</div>
                             </div>
                             <div class="col-md-6">
