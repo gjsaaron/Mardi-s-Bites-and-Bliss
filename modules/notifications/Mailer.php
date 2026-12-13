@@ -1,6 +1,7 @@
 <?php
 /**
  * Authenticated SMTP Mailer (Gmail STARTTLS / SSL) using native PHP sockets.
+ * Sends multipart/alternative (text/plain + branded text/html) emails.
  * Gracefully skips and logs if SMTP credentials in .env are blank.
  */
 
@@ -8,6 +9,108 @@ require_once dirname(__DIR__, 2) . '/shared/config/env.php';
 
 class Mailer
 {
+    /**
+     * Build the absolute base URL for links inside emails.
+     */
+    private static function getPublicAppUrl(): string
+    {
+        $appUrl = trim((string) env('APP_URL', ''));
+        if ($appUrl !== '') {
+            return rtrim($appUrl, '/');
+        }
+
+        $basePath = trim((string) env('BASE_URL', '/Mardi-s-Bites-and-Bliss'));
+        $basePath = $basePath !== '' ? '/' . ltrim(rtrim($basePath, '/'), '/') : '';
+
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443);
+        $scheme = $isHttps ? 'https' : 'http';
+        $host = trim((string) ($_SERVER['HTTP_HOST'] ?? 'localhost'));
+
+        return "{$scheme}://{$host}{$basePath}";
+    }
+
+    /**
+     * Build a direct Track Your Booking URL with pre-filled reference & email.
+     */
+    public static function buildTrackingUrl(string $referenceCode, string $contactEmail): string
+    {
+        $qs = http_build_query([
+            'ref'     => $referenceCode,
+            'contact' => $contactEmail,
+        ]);
+        return self::getPublicAppUrl() . '/pages/track.php?' . $qs;
+    }
+
+    /**
+     * Render a branded HTML email card matching Mardi's Bites and Bliss styling.
+     *
+     * @param array<int, array{label:string, value:string}> $rows
+     */
+    private static function renderHtmlTemplate(
+        string $title,
+        string $greetingName,
+        string $introText,
+        array $rows,
+        string $ctaLabel,
+        string $ctaUrl,
+        string $footerNote
+    ): string {
+        $esc = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+        $rowsHtml = '';
+        foreach ($rows as $row) {
+            $rowsHtml .= '<tr>'
+                . '<td style="padding:10px 0;border-bottom:1px solid #EFE7DA;color:#6E5A49;font-size:14px;">' . $esc($row['label']) . '</td>'
+                . '<td style="padding:10px 0;border-bottom:1px solid #EFE7DA;color:#382719;font-size:14px;font-weight:600;text-align:right;">' . $esc($row['value']) . '</td>'
+                . '</tr>';
+        }
+
+        return '<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background-color:#F8F3EA;font-family:\'Segoe UI\',Arial,sans-serif;color:#382719;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F8F3EA;padding:28px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#FFFDF9;border:1px solid #E8D8C3;border-radius:16px;overflow:hidden;box-shadow:0 6px 20px rgba(56,39,25,0.08);">
+          <tr>
+            <td style="background:linear-gradient(135deg,#737744 0%,#5A5E34 100%);padding:24px 28px;text-align:center;">
+              <div style="font-family:Georgia,serif;font-size:22px;font-weight:700;color:#FFFDF9;letter-spacing:0.3px;">Mardi\'s Bites &amp; Bliss</div>
+              <div style="font-size:12px;color:#EFE7DA;margin-top:4px;">Artisanal Grazing Tables &amp; Curated Spreads</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;">
+              <h1 style="margin:0 0 12px;font-family:Georgia,serif;font-size:22px;color:#382719;">' . $esc($title) . '</h1>
+              <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#4B3829;">Hi ' . $esc($greetingName) . ',</p>
+              <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#4B3829;">' . $esc($introText) . '</p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#FAF5ED;border:1px solid #E8D8C3;border-radius:12px;padding:6px 16px;margin-bottom:24px;">
+                ' . $rowsHtml . '
+              </table>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td align="center" style="padding:4px 0 8px;">
+                    <a href="' . $esc($ctaUrl) . '" target="_blank" style="display:inline-block;background-color:#70401F;color:#FFFFFF;text-decoration:none;font-size:15px;font-weight:600;padding:13px 28px;border-radius:999px;">' . $esc($ctaLabel) . '</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#6E5A49;text-align:center;">' . $esc($footerNote) . '</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#FAF5ED;border-top:1px solid #E8D8C3;padding:14px 28px;text-align:center;font-size:12px;color:#7D6A5B;">
+              Mardi\'s Bites and Bliss &middot; Quezon City, Metro Manila
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>';
+    }
+
     /**
      * Read a multi-line SMTP response and verify the expected status code prefix.
      *
@@ -44,10 +147,31 @@ class Mailer
     }
 
     /**
+     * Dot-stuff lines for SMTP DATA transmission.
+     */
+    private static function dotStuff(string $content): string
+    {
+        $normalized = str_replace(["\r\n", "\r"], "\n", $content);
+        $lines = explode("\n", $normalized);
+        foreach ($lines as &$line) {
+            if (str_starts_with($line, '.')) {
+                $line = '.' . $line;
+            }
+        }
+        unset($line);
+        return implode("\r\n", $lines);
+    }
+
+    /**
      * Send an email via authenticated SMTP (supports STARTTLS on 587 and SSL on 465).
      */
-    public static function send(string $toEmail, string $toName, string $subject, string $bodyText): bool
-    {
+    public static function send(
+        string $toEmail,
+        string $toName,
+        string $subject,
+        string $bodyText,
+        ?string $bodyHtml = null
+    ): bool {
         $toEmail = trim($toEmail);
         if ($toEmail === '' || !filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
             return false;
@@ -138,20 +262,28 @@ class Mailer
                 'To: ' . ($safeToName !== '' ? "\"{$safeToName}\" <{$toEmail}>" : $toEmail),
                 'Subject: ' . $safeSubject,
                 'MIME-Version: 1.0',
-                'Content-Type: text/plain; charset=UTF-8',
-                'Content-Transfer-Encoding: 8bit',
             ];
 
-            $normalizedBody = str_replace(["\r\n", "\r"], "\n", $bodyText);
-            $lines = explode("\n", $normalizedBody);
-            foreach ($lines as &$line) {
-                if (str_starts_with($line, '.')) {
-                    $line = '.' . $line;
-                }
-            }
-            unset($line);
+            if ($bodyHtml !== null && $bodyHtml !== '') {
+                $boundary = 'MBB_' . bin2hex(random_bytes(12));
+                $headers[] = 'Content-Type: multipart/alternative; boundary="' . $boundary . '"';
 
-            $message = implode("\r\n", $headers) . "\r\n\r\n" . implode("\r\n", $lines) . "\r\n.";
+                $bodyPayload = "--{$boundary}\r\n"
+                    . "Content-Type: text/plain; charset=UTF-8\r\n"
+                    . "Content-Transfer-Encoding: 8bit\r\n\r\n"
+                    . self::dotStuff($bodyText) . "\r\n\r\n"
+                    . "--{$boundary}\r\n"
+                    . "Content-Type: text/html; charset=UTF-8\r\n"
+                    . "Content-Transfer-Encoding: 8bit\r\n\r\n"
+                    . self::dotStuff($bodyHtml) . "\r\n\r\n"
+                    . "--{$boundary}--";
+            } else {
+                $headers[] = 'Content-Type: text/plain; charset=UTF-8';
+                $headers[] = 'Content-Transfer-Encoding: 8bit';
+                $bodyPayload = self::dotStuff($bodyText);
+            }
+
+            $message = implode("\r\n", $headers) . "\r\n\r\n" . $bodyPayload . "\r\n.";
             if (!self::sendCommand($socket, $message, '250')) {
                 return false;
             }
@@ -177,16 +309,32 @@ class Mailer
             return false;
         }
 
+        $trackUrl = self::buildTrackingUrl($referenceCode, $toEmail);
         $subject = "Booking Inquiry Received ({$referenceCode}) - Mardi's Bites and Bliss";
-        $body = "Hi {$fullName},\n\n"
+        $bodyText = "Hi {$fullName},\n\n"
             . "Thank you for booking with Mardi's Bites and Bliss!\n"
             . "Reference Code: {$referenceCode}\n"
             . "Event Date: {$eventDate}\n"
             . "Estimated Total: PHP " . number_format($totalPrice, 2) . "\n"
             . "Status: Pending Review\n\n"
-            . "You can track your booking anytime using your reference code and phone/email.\n";
+            . "Track your booking & upload payment receipts here:\n{$trackUrl}\n";
 
-        return self::send($toEmail, $fullName, $subject, $body);
+        $bodyHtml = self::renderHtmlTemplate(
+            'Booking Inquiry Received',
+            $fullName,
+            "Thank you for booking with Mardi's Bites and Bliss! Here is a summary of your event request.",
+            [
+                ['label' => 'Reference Code', 'value' => $referenceCode],
+                ['label' => 'Event Date', 'value' => $eventDate],
+                ['label' => 'Estimated Total', 'value' => '₱' . number_format($totalPrice, 2)],
+                ['label' => 'Status', 'value' => 'Pending Review'],
+            ],
+            'Track Your Booking',
+            $trackUrl,
+            'You can check your booking status or upload your 50% down-payment receipt anytime using the button above.'
+        );
+
+        return self::send($toEmail, $fullName, $subject, $bodyText, $bodyHtml);
     }
 
     /**
@@ -202,15 +350,30 @@ class Mailer
             return false;
         }
 
+        $trackUrl = self::buildTrackingUrl($referenceCode, $toEmail);
         $subject = "Custom Quote Request Received ({$referenceCode}) - Mardi's Bites and Bliss";
-        $body = "Hi {$fullName},\n\n"
+        $bodyText = "Hi {$fullName},\n\n"
             . "We have received your custom grazing quote request.\n"
             . "Reference Code: {$referenceCode}\n"
             . "Event Date: {$eventDate}\n"
             . "Status: Pending Review\n\n"
-            . "Our team will review your request and update your quote soon.\n";
+            . "Track your request here:\n{$trackUrl}\n";
 
-        return self::send($toEmail, $fullName, $subject, $body);
+        $bodyHtml = self::renderHtmlTemplate(
+            'Custom Quote Request Received',
+            $fullName,
+            'We have received your custom grazing quote request. Our team will review your event details and send your quote soon.',
+            [
+                ['label' => 'Reference Code', 'value' => $referenceCode],
+                ['label' => 'Event Date', 'value' => $eventDate],
+                ['label' => 'Status', 'value' => 'Pending Review'],
+            ],
+            'Track Your Booking',
+            $trackUrl,
+            'Click the button above anytime to check for quote updates.'
+        );
+
+        return self::send($toEmail, $fullName, $subject, $bodyText, $bodyHtml);
     }
 
     /**
@@ -242,17 +405,34 @@ class Mailer
             'reject'          => 'Update regarding your booking request',
         ];
         $headline = $actionLabels[$action] ?? 'Booking status updated';
+        $trackUrl = self::buildTrackingUrl($referenceCode, $toEmail);
 
         $subject = "{$headline} ({$referenceCode}) - Mardi's Bites and Bliss";
-        $body = "Hi {$fullName},\n\n"
+        $bodyText = "Hi {$fullName},\n\n"
             . "{$headline}.\n\n"
             . "Reference Code: {$referenceCode}\n"
             . "Current Status: {$newStatus}\n"
             . "Event Date: {$eventDate}\n"
             . "Total Price: PHP " . number_format($totalPrice, 2) . "\n"
             . "Balance Due: PHP " . number_format($balanceDue, 2) . "\n\n"
-            . "You can check full details or upload receipts anytime on our Track Your Booking page.\n";
+            . "Track your booking here:\n{$trackUrl}\n";
 
-        return self::send($toEmail, $fullName, $subject, $body);
+        $bodyHtml = self::renderHtmlTemplate(
+            $headline,
+            $fullName,
+            "{$headline}. Here are your latest booking details.",
+            [
+                ['label' => 'Reference Code', 'value' => $referenceCode],
+                ['label' => 'Current Status', 'value' => $newStatus],
+                ['label' => 'Event Date', 'value' => $eventDate],
+                ['label' => 'Total Price', 'value' => '₱' . number_format($totalPrice, 2)],
+                ['label' => 'Balance Due', 'value' => '₱' . number_format($balanceDue, 2)],
+            ],
+            'Track Your Booking',
+            $trackUrl,
+            'Use the button above to view your booking status or upload payment receipts.'
+        );
+
+        return self::send($toEmail, $fullName, $subject, $bodyText, $bodyHtml);
     }
 }
