@@ -37,7 +37,7 @@
 
 ## 3. Database File Order (`database/`)
 0. `00_roles.sql` — Create `mardis_public_role` & `mardis_admin_role` (idempotent `DO $$ ... END $$;`).
-1. `01_schema.sql` — All 15 tables, constraints, and generated `balance_due` column (`GREATEST(total_price - amount_paid_total, 0)`).
+1. `01_schema.sql` — All 16 tables, constraints, and generated `balance_due` column (`GREATEST(total_price - amount_paid_total, 0)`).
 2. `02_indexes.sql` — B-Tree, composite, partial, and expression indexes.
 3. `03_triggers.sql` — Trigger functions & trigger attachments.
 4. `04_functions.sql` — All `fn_*` read/search/report functions.
