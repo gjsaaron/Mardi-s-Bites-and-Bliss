@@ -816,24 +816,78 @@ async function initPaymentsAndExpensesApi() {
 
 async function initSettingsHealthApi() {
   const statusEl = document.getElementById('settingsDbHealth');
-  if (!statusEl || !window.apiFetch) return;
+  const settingsForm = document.getElementById('ownerSettingsForm');
   const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
 
-  try {
-    const [health, rep] = await Promise.all([
-      window.apiFetch('/api/system/health.php'),
-      window.apiFetch('/api/system/replication.php').catch(() => ({ count: 0, standbys: [] })),
-    ]);
-    statusEl.innerHTML = `
-      <div class="d-flex flex-wrap gap-3 small">
-        <span><strong>Node Role:</strong> ${esc(health.node_role || 'PRIMARY')}</span>
-        <span><strong>Host:</strong> ${esc(health.server_addr || 'local')}:${esc(health.server_port || 5432)}</span>
-        <span><strong>Ledger Rows:</strong> ${Number(health.ledger_row_count || 0).toLocaleString()}</span>
-        <span><strong>Standbys Streaming:</strong> ${Number(rep.count || 0)}</span>
-      </div>
-    `;
-  } catch (err) {
-    statusEl.innerHTML = `<span class="small text-danger">${esc(err.message || 'Unable to load DB health.')}</span>`;
+  if (statusEl && window.apiFetch) {
+    try {
+      const [health, rep] = await Promise.all([
+        window.apiFetch('/api/system/health.php'),
+        window.apiFetch('/api/system/replication.php').catch(() => ({ count: 0, standbys: [] })),
+      ]);
+      statusEl.innerHTML = `
+        <div class="d-flex flex-wrap gap-3 small">
+          <span><strong>Node Role:</strong> ${esc(health.node_role || 'PRIMARY')}</span>
+          <span><strong>Host:</strong> ${esc(health.server_addr || 'local')}:${esc(health.server_port || 5432)}</span>
+          <span><strong>Ledger Rows:</strong> ${Number(health.ledger_row_count || 0).toLocaleString()}</span>
+          <span><strong>Standbys Streaming:</strong> ${Number(rep.count || 0)}</span>
+        </div>
+      `;
+    } catch (err) {
+      statusEl.innerHTML = `<span class="small text-danger">${esc(err.message || 'Unable to load DB health.')}</span>`;
+    }
+  }
+
+  if (settingsForm && window.apiFetch) {
+    try {
+      const s = await window.apiFetch('/api/system/settings.php');
+      if (s) {
+        document.getElementById('setBizName').value = s.business_name || '';
+        document.getElementById('setBizPhone').value = s.contact_phone || '';
+        document.getElementById('setBizEmail').value = s.contact_email || '';
+        document.getElementById('setGcash').value = s.gcash_number || '';
+        document.getElementById('setDownPayment').value = String(s.down_payment_percent ?? 50);
+        document.getElementById('setPrepDays').value = String(s.prep_lead_days ?? 3);
+        document.getElementById('setReminderDays').value = String(s.reminder_lead_days ?? 2);
+        document.getElementById('setDefaultCapacity').value = String(s.default_daily_capacity ?? 3);
+      }
+    } catch (_) {
+      // Keep default values if load fails
+    }
+
+    settingsForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!settingsForm.checkValidity()) {
+        settingsForm.classList.add('was-validated');
+        window.MardiUI?.showToast('Please fill in all required fields.', 'error');
+        return;
+      }
+
+      const saveBtn = document.getElementById('saveSettingsBtn');
+      if (saveBtn) saveBtn.disabled = true;
+      try {
+        await window.apiFetch('/api/system/settings.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            business_name: document.getElementById('setBizName').value.trim(),
+            contact_phone: document.getElementById('setBizPhone').value.trim(),
+            contact_email: document.getElementById('setBizEmail').value.trim(),
+            gcash_number: document.getElementById('setGcash').value.trim(),
+            down_payment_percent: parseInt(document.getElementById('setDownPayment').value || '50', 10),
+            prep_lead_days: parseInt(document.getElementById('setPrepDays').value || '3', 10),
+            reminder_lead_days: parseInt(document.getElementById('setReminderDays').value || '2', 10),
+            default_daily_capacity: parseInt(document.getElementById('setDefaultCapacity').value || '3', 10),
+          }),
+        });
+        settingsForm.classList.remove('was-validated');
+        window.MardiUI?.showToast('Settings saved to PostgreSQL.', 'success');
+      } catch (err) {
+        window.MardiUI?.showToast(err.message || 'Failed to save settings.', 'error');
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    });
   }
 }
 
