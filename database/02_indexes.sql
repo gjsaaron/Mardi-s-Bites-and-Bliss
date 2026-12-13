@@ -103,7 +103,8 @@ CREATE INDEX IF NOT EXISTS idx_ledger_booking_id
 CREATE INDEX IF NOT EXISTS idx_notifications_unread_created
     ON notifications (is_read, created_at DESC);
 
-CREATE INDEX IF NOT EXISTS idx_notifications_unread_low_stock
+DROP INDEX IF EXISTS idx_notifications_unread_low_stock;
+CREATE UNIQUE INDEX idx_notifications_unread_low_stock
     ON notifications (related_inventory_item_id)
     WHERE notification_type = 'Low_Stock_Restock' AND is_read = FALSE;
 

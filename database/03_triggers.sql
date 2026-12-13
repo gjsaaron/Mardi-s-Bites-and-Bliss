@@ -140,27 +140,22 @@ SET search_path = public, pg_temp
 AS $$
 BEGIN
     IF NEW.is_active = TRUE AND NEW.current_stock <= NEW.reorder_threshold THEN
-        IF NOT EXISTS (
-            SELECT 1
-              FROM notifications n
-             WHERE n.notification_type = 'Low_Stock_Restock'
-               AND n.related_inventory_item_id = NEW.id
-               AND n.is_read = FALSE
-        ) THEN
-            INSERT INTO notifications (
-                notification_type,
-                title,
-                message,
-                related_inventory_item_id
-            )
-            VALUES (
-                'Low_Stock_Restock',
-                'Low Stock Alert: ' || NEW.item_name,
-                NEW.item_name || ' is at ' || NEW.current_stock || ' ' || NEW.unit_of_measure
-                    || ' (reorder threshold: ' || NEW.reorder_threshold || ' ' || NEW.unit_of_measure || ').',
-                NEW.id
-            );
-        END IF;
+        INSERT INTO notifications (
+            notification_type,
+            title,
+            message,
+            related_inventory_item_id
+        )
+        VALUES (
+            'Low_Stock_Restock',
+            'Low Stock Alert: ' || NEW.item_name,
+            NEW.item_name || ' is at ' || NEW.current_stock || ' ' || NEW.unit_of_measure
+                || ' (reorder threshold: ' || NEW.reorder_threshold || ' ' || NEW.unit_of_measure || ').',
+            NEW.id
+        )
+        ON CONFLICT (related_inventory_item_id)
+            WHERE notification_type = 'Low_Stock_Restock' AND is_read = FALSE
+        DO NOTHING;
     END IF;
 
     RETURN NULL;
