@@ -248,6 +248,57 @@ async function loadLiveDashboard() {
         }).join('');
       }
     }
+    // 3b. Recent Payment Receipts (fetch proofs for recent bookings)
+    const receiptsGrid = document.getElementById('dashReceiptsGrid');
+    if (receiptsGrid && allRows.length > 0) {
+      const cleanBaseUrl = baseUrl.replace(/\/+$/, '');
+      const detailResults = await Promise.all(
+        allRows.slice(0, 15).map((b) =>
+          window.apiFetch(`/api/bookings/detail.php?booking_id=${encodeURIComponent(b.id)}`)
+            .then((d) => ({ booking: b, proofs: Array.isArray(d.proofs) ? d.proofs : [] }))
+            .catch(() => ({ booking: b, proofs: [] }))
+        )
+      );
+
+      const collected = [];
+      detailResults.forEach(({ booking, proofs }) => {
+        proofs.forEach((p) => collected.push({ booking, proof: p }));
+      });
+      collected.sort((a, b) => Number(b.proof.id || 0) - Number(a.proof.id || 0));
+
+      if (collected.length === 0) {
+        receiptsGrid.innerHTML = '<div class="col-12"><p class="small text-muted-brand mb-0">No payment receipts uploaded yet.</p></div>';
+      } else {
+        receiptsGrid.innerHTML = collected.slice(0, 6).map(({ booking, proof }) => {
+          const st = String(proof.verification_status || 'Pending');
+          const badgeCls = st === 'Verified' ? 'text-bg-success' : (st === 'Rejected' ? 'text-bg-danger' : 'text-bg-warning text-dark');
+          const imgUrl = `${cleanBaseUrl}/api/bookings/receipt_image.php?proof_id=${encodeURIComponent(proof.id)}`;
+          return `
+            <div class="col-md-6 col-lg-4">
+              <div class="card brand-card-warm rounded-4 p-3 h-100 d-flex flex-column gap-2">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                  <div>
+                    <div class="fw-semibold">${esc(booking.reference_code || `#${booking.id}`)}</div>
+                    <div class="small text-muted-brand">${esc(booking.client_name || booking.customer_name || 'Client')}</div>
+                  </div>
+                  <span class="badge rounded-pill ${badgeCls}">${esc(st)}</span>
+                </div>
+                <a href="${imgUrl}" target="_blank" rel="noopener" class="d-block bg-white rounded border p-1 text-center">
+                  <img src="${imgUrl}" alt="Receipt #${esc(proof.id)}" class="img-fluid rounded" style="max-height: 150px; object-fit: contain;">
+                </a>
+                <div class="small text-muted-brand">
+                  ${esc(proof.payment_stage === 'Full_Balance' ? 'Full Balance' : 'Down Payment')} &middot; <strong>${formatPeso(proof.verified_amount ?? proof.amount_claimed)}</strong>
+                </div>
+                <a class="btn btn-brand-outline btn-sm-touch mt-auto"
+                   href="${cleanBaseUrl}/pages/owner/booking-details.php?booking_id=${encodeURIComponent(booking.id)}">
+                  View Booking
+                </a>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
   } catch (_) {
     // Keep clean empty states
   }

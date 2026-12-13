@@ -168,6 +168,24 @@ require SHARED_PATH . '/components/sidebar.php';
     </div>
 </section>
 
+<!-- 4b. Recent Payment Receipts -->
+<section class="mb-4" aria-labelledby="dash-receipts-heading">
+    <div class="owner-section-card p-3 p-md-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 id="dash-receipts-heading" class="h4 mb-0">Recent Payment Receipts</h2>
+            <a class="btn btn-brand-outline btn-sm-touch" href="<?= BASE_URL ?>/pages/owner/bookings.php">
+                <i class="bi bi-journal-check" aria-hidden="true"></i>
+                <span>All Bookings</span>
+            </a>
+        </div>
+        <div class="row g-3" id="dashReceiptsGrid">
+            <div class="col-12">
+                <p class="small text-muted-brand mb-0">No payment receipts uploaded yet.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
 <!-- 5. Sales Chart -->
 <section aria-labelledby="dash-sales-heading">
     <div class="owner-section-card p-3 p-md-4">
