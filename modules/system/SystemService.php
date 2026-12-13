@@ -93,8 +93,14 @@ class SystemService
                 'prep_lead_days'         => 3,
                 'reminder_lead_days'     => 2,
                 'default_daily_capacity' => 3,
+                'payment_channels'       => [],
                 'updated_at'             => null,
             ];
+        }
+
+        $channels = json_decode((string) ($row['payment_channels'] ?? '[]'), true);
+        if (!is_array($channels)) {
+            $channels = [];
         }
 
         return [
@@ -106,6 +112,7 @@ class SystemService
             'prep_lead_days'         => (int) $row['prep_lead_days'],
             'reminder_lead_days'     => (int) $row['reminder_lead_days'],
             'default_daily_capacity' => (int) $row['default_daily_capacity'],
+            'payment_channels'       => $channels,
             'updated_at'             => (string) $row['updated_at'],
         ];
     }
@@ -128,9 +135,42 @@ class SystemService
         $reminderDays = validatePositiveInt($input['reminder_lead_days'] ?? 0, 'Reminder lead days');
         $dailyCap = validatePositiveInt($input['default_daily_capacity'] ?? 0, 'Default daily capacity');
 
+        $rawChannels = $input['payment_channels'] ?? [];
+        $cleanChannels = [];
+        if (is_array($rawChannels)) {
+            foreach ($rawChannels as $ch) {
+                if (!is_array($ch)) {
+                    continue;
+                }
+                $method = trim((string) ($ch['method'] ?? ''));
+                $accName = trim((string) ($ch['account_name'] ?? ''));
+                $accNum = trim((string) ($ch['account_number'] ?? ''));
+                $qrImg = trim((string) ($ch['qr_image'] ?? ''));
+                if ($method === '' || $accName === '' || $accNum === '') {
+                    continue;
+                }
+                $cleanChannels[] = [
+                    'method'         => mb_substr($method, 0, 80),
+                    'account_name'   => mb_substr($accName, 0, 120),
+                    'account_number' => mb_substr($accNum, 0, 80),
+                    'qr_image'       => mb_substr($qrImg, 0, 255),
+                ];
+            }
+        }
+
         $ok = dbCallProcedure(
-            'CALL sp_save_site_settings($1, $2, $3, $4, $5, $6, $7, $8)',
-            [$businessName, $contactPhone, $contactEmail, $gcashNumber, $dpPercent, $prepDays, $reminderDays, $dailyCap],
+            'CALL sp_save_site_settings($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)',
+            [
+                $businessName,
+                $contactPhone,
+                $contactEmail,
+                $gcashNumber,
+                $dpPercent,
+                $prepDays,
+                $reminderDays,
+                $dailyCap,
+                json_encode($cleanChannels, JSON_UNESCAPED_SLASHES),
+            ],
             'admin'
         );
 
@@ -139,5 +179,32 @@ class SystemService
         }
 
         return self::getSiteSettings();
+    }
+
+    /**
+     * Save an uploaded payment QR image under assets/images/qr/.
+     *
+     * @param array<string, mixed> $file
+     */
+    public static function uploadQrImage(array $file): string
+    {
+        $validated = validateReceiptUpload($file);
+        $qrDir = dirname(__DIR__, 2) . '/assets/images/qr';
+        if (!is_dir($qrDir) && !mkdir($qrDir, 0755, true) && !is_dir($qrDir)) {
+            throw new RuntimeException('Unable to prepare QR upload directory.');
+        }
+
+        $fileName = 'qr-' . bin2hex(random_bytes(8)) . '.' . $validated['extension'];
+        $destPath = $qrDir . DIRECTORY_SEPARATOR . $fileName;
+
+        $moved = is_uploaded_file($validated['tmp_name'])
+            ? move_uploaded_file($validated['tmp_name'], $destPath)
+            : copy($validated['tmp_name'], $destPath);
+
+        if (!$moved) {
+            throw new RuntimeException('Failed to save uploaded QR image.');
+        }
+
+        return 'assets/images/qr/' . $fileName;
     }
 }

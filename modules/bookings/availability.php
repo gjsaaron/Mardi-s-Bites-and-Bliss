@@ -39,21 +39,39 @@ function get_unavailable_booking_dates(): array
 
 function get_payment_channels(): array
 {
-    return [
+    $defaults = [
         [
             'method' => 'GCash',
             'account_name' => "Mardi's Bites & Bliss",
             'account_number' => '0917 555 0148',
+            'qr_image' => '',
         ],
         [
             'method' => 'Maya',
             'account_name' => "Mardi's Bites & Bliss",
             'account_number' => '0917 555 0148',
+            'qr_image' => '',
         ],
         [
             'method' => 'Bank Transfer (BPI)',
             'account_name' => "Mardi's Bites & Bliss Catering",
             'account_number' => '1234-5678-90',
+            'qr_image' => '',
         ],
     ];
+
+    try {
+        require_once dirname(__DIR__, 2) . '/shared/config/database.php';
+        $row = dbFetchOne('SELECT payment_channels FROM fn_get_site_settings()', [], 'public');
+        if (is_array($row) && isset($row['payment_channels'])) {
+            $decoded = json_decode((string) $row['payment_channels'], true);
+            if (is_array($decoded) && count($decoded) > 0) {
+                return $decoded;
+            }
+        }
+    } catch (Throwable $e) {
+        // Fall back to defaults if DB is unavailable
+    }
+
+    return $defaults;
 }
