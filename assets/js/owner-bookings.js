@@ -59,7 +59,7 @@ function initBookingsListApi() {
             </td>
             <td>
               <div class="fw-semibold">${esc(b.event_date || '')} ${b.event_time ? `(${esc(b.event_time)})` : ''}</div>
-              <div class="small text-muted-brand">${esc(b.package_summary || '')}</div>
+              <div class="small text-muted-brand">${esc(b.booking_source || 'Website')} &middot; ${esc(b.phone_normalized || '')}</div>
             </td>
             <td>
               <div class="fw-semibold">${formatPeso(b.total_price)}</div>
