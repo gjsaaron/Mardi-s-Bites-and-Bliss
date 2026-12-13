@@ -262,3 +262,135 @@ document.addEventListener('click', (e) => {
 
   bootstrap.Modal.getOrCreateInstance(modalEl).show();
 });
+
+/* Owner Mobile Filter Popups & 5-Item Mobile Pagination Helper */
+document.addEventListener('DOMContentLoaded', () => {
+  initOwnerFilterPopups();
+});
+
+function initOwnerFilterPopups() {
+  const openBtns = document.querySelectorAll('[data-filter-popup-open]');
+  if (openBtns.length === 0) return;
+
+  function updateBadge(panel) {
+    if (!panel || !panel.id) return;
+    const trigger = document.querySelector(`[data-filter-popup-open="${panel.id}"]`);
+    const badge = trigger?.querySelector('[data-filter-count]');
+    if (!badge) return;
+    let activeCount = 0;
+    panel.querySelectorAll('input, select').forEach((el) => {
+      if (el.type === 'checkbox' || el.type === 'radio') {
+        if (el.checked) activeCount += 1;
+      } else if (el.tagName === 'SELECT') {
+        if (el.value && el.value !== 'all' && el.value !== '0') activeCount += 1;
+      } else if (el.value && el.value.trim() !== '') {
+        activeCount += 1;
+      }
+    });
+    if (activeCount > 0) {
+      badge.textContent = String(activeCount);
+      badge.classList.remove('d-none');
+    } else {
+      badge.classList.add('d-none');
+    }
+  }
+
+  openBtns.forEach((btn) => {
+    const targetId = btn.getAttribute('data-filter-popup-open');
+    const panel = targetId ? document.getElementById(targetId) : null;
+    if (!panel) return;
+
+    btn.addEventListener('click', () => {
+      panel.classList.add('is-open');
+      document.body.style.overflow = 'hidden';
+    });
+
+    panel.querySelectorAll('[data-filter-popup-close]').forEach((closeBtn) => {
+      closeBtn.addEventListener('click', () => {
+        panel.classList.remove('is-open');
+        document.body.style.overflow = '';
+        updateBadge(panel);
+      });
+    });
+
+    panel.addEventListener('click', (e) => {
+      if (e.target === panel) {
+        panel.classList.remove('is-open');
+        document.body.style.overflow = '';
+        updateBadge(panel);
+      }
+    });
+
+    panel.querySelectorAll('input, select').forEach((el) => {
+      el.addEventListener('change', () => updateBadge(panel));
+      el.addEventListener('input', () => updateBadge(panel));
+    });
+    updateBadge(panel);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    document.querySelectorAll('.owner-filter-panel.is-open').forEach((panel) => {
+      panel.classList.remove('is-open');
+      document.body.style.overflow = '';
+      updateBadge(panel);
+    });
+  });
+}
+
+window.MardiMobilePager = {
+  isMobile() {
+    return window.matchMedia('(max-width: 767.98px)').matches;
+  },
+  apply(container, itemSelector, pagerId, perPage = 5) {
+    if (!container) return;
+    const items = Array.from(container.querySelectorAll(itemSelector));
+    let pagerEl = document.getElementById(pagerId);
+
+    if (!this.isMobile() || items.length <= perPage) {
+      items.forEach((el) => el.classList.remove('d-none'));
+      if (pagerEl) pagerEl.classList.add('d-none');
+      return;
+    }
+
+    if (!pagerEl) {
+      pagerEl = document.createElement('div');
+      pagerEl.id = pagerId;
+      pagerEl.className = 'd-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 owner-mobile-pager';
+      const anchor = container.closest('.brand-table-wrap') || container;
+      anchor.insertAdjacentElement('afterend', pagerEl);
+    }
+
+    const total = items.length;
+    const totalPages = Math.max(1, Math.ceil(total / perPage));
+    let page = Number(container.dataset.mobilePage || '0');
+    if (page >= totalPages) page = totalPages - 1;
+    if (page < 0) page = 0;
+    container.dataset.mobilePage = String(page);
+
+    const start = page * perPage;
+    const end = Math.min(start + perPage, total);
+
+    items.forEach((el, idx) => {
+      el.classList.toggle('d-none', idx < start || idx >= end);
+    });
+
+    pagerEl.classList.remove('d-none');
+    pagerEl.innerHTML = `
+      <span class="small text-muted-brand">Showing ${start + 1}–${end} of ${total}</span>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-brand-outline btn-sm" data-mp-prev ${page <= 0 ? 'disabled' : ''}>Previous</button>
+        <button type="button" class="btn btn-brand-outline btn-sm" data-mp-next ${page >= totalPages - 1 ? 'disabled' : ''}>Next</button>
+      </div>
+    `;
+
+    pagerEl.querySelector('[data-mp-prev]')?.addEventListener('click', () => {
+      container.dataset.mobilePage = String(Math.max(0, page - 1));
+      this.apply(container, itemSelector, pagerId, perPage);
+    });
+    pagerEl.querySelector('[data-mp-next]')?.addEventListener('click', () => {
+      container.dataset.mobilePage = String(Math.min(totalPages - 1, page + 1));
+      this.apply(container, itemSelector, pagerId, perPage);
+    });
+  },
+};

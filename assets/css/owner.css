@@ -103,18 +103,96 @@
 
 @media (max-width: 991.98px) {
   .owner-calendar-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
   }
 }
 
-@media (max-width: 575.98px) {
+@media (max-width: 767.98px) {
   .owner-calendar-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .owner-calendar-cell {
+    min-height: 54px !important;
+    padding: 5px 4px !important;
+    cursor: pointer;
+    justify-content: space-between;
+    align-items: center;
+    text-align: center;
+  }
+
+  .owner-calendar-cell .cal-pill,
+  .owner-calendar-cell .cal-slot-btn {
+    display: none !important;
+  }
+
+  .cal-mobile-dots {
+    display: flex !important;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 3px;
+    margin-top: 2px;
+  }
+
+  .cal-mobile-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .cal-mobile-dot--event {
+    background-color: var(--color-olive);
+  }
+
+  .cal-mobile-dot--prep {
+    background-color: var(--color-golden, #C58F43);
+  }
+
+  .cal-mobile-dot--conflict {
+    background-color: #9E2A2B;
+  }
+
+  /* Mobile Filter Popup Overlay */
+  .owner-filter-panel {
+    display: none;
+  }
+
+  .owner-filter-panel.is-open {
+    display: flex;
+    position: fixed;
+    inset: 0;
+    z-index: 1060;
+    background: rgba(45, 31, 20, 0.52);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .owner-filter-panel.is-open .owner-filter-dialog {
+    width: 100%;
+    max-width: 440px;
+    max-height: 88vh;
+    overflow-y: auto;
+    background-color: var(--bg-surface, #fff);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lg, 0 18px 40px rgba(0, 0, 0, 0.22));
+    padding: 18px;
   }
 
   .sales-chart-wrap {
     height: 220px;
   }
+}
+
+.cal-mobile-dots {
+  display: none;
 }
 
 .brand-table-wrap {
