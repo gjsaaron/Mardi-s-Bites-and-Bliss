@@ -839,6 +839,84 @@ async function initSettingsHealthApi() {
   }
 
   if (settingsForm && window.apiFetch) {
+    const channelsListEl = document.getElementById('settingsPaymentChannelsList');
+    const baseUrl = (window.BASE_URL || '/Mardi-s-Bites-and-Bliss').replace(/\/+$/, '');
+
+    function appendChannelRow(ch = {}) {
+      if (!channelsListEl) return;
+      const row = document.createElement('div');
+      row.className = 'p-3 rounded border bg-white payment-channel-row';
+      const qrPath = ch.qr_image || '';
+      const qrPreviewSrc = qrPath ? `${baseUrl}/${qrPath.replace(/^\/+/, '')}` : '';
+      row.innerHTML = `
+        <div class="row g-2 align-items-end">
+          <div class="col-md-3">
+            <label class="form-label small mb-1">Method</label>
+            <input type="text" class="form-control form-control-sm ch-method" maxlength="80" placeholder="e.g. GCash, Maya, BPI" value="${esc(ch.method || '')}" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small mb-1">Account Name</label>
+            <input type="text" class="form-control form-control-sm ch-account-name" maxlength="120" value="${esc(ch.account_name || '')}" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small mb-1">Account Number</label>
+            <input type="text" class="form-control form-control-sm ch-account-number" maxlength="80" value="${esc(ch.account_number || '')}" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small mb-1">QR Code Image</label>
+            <div class="d-flex align-items-center gap-2">
+              <input type="hidden" class="ch-qr-image" value="${esc(qrPath)}">
+              <input type="file" class="form-control form-control-sm ch-qr-file" accept="image/jpeg,image/png,image/webp">
+              <button type="button" class="btn btn-outline-danger btn-sm remove-channel-row" title="Remove channel" aria-label="Remove channel">
+                <i class="bi bi-trash"></i>
+              </button>
+            </div>
+            <div class="small mt-1 ch-qr-status ${qrPath ? 'text-success' : 'text-muted-brand'}">
+              ${qrPath ? `<a href="${esc(qrPreviewSrc)}" target="_blank" rel="noopener">QR uploaded</a>` : 'No QR uploaded yet'}
+            </div>
+          </div>
+        </div>
+      `;
+      channelsListEl.appendChild(row);
+    }
+
+    document.getElementById('addPaymentChannelBtn')?.addEventListener('click', () => {
+      if (channelsListEl && channelsListEl.querySelector('p')) {
+        channelsListEl.innerHTML = '';
+      }
+      appendChannelRow();
+    });
+
+    channelsListEl?.addEventListener('click', (e) => {
+      const rmBtn = e.target.closest('.remove-channel-row');
+      if (rmBtn) {
+        rmBtn.closest('.payment-channel-row')?.remove();
+      }
+    });
+
+    channelsListEl?.addEventListener('change', async (e) => {
+      const fileInput = e.target.closest('.ch-qr-file');
+      if (!fileInput || !fileInput.files || !fileInput.files[0]) return;
+      const row = fileInput.closest('.payment-channel-row');
+      const hiddenEl = row?.querySelector('.ch-qr-image');
+      const statusEl2 = row?.querySelector('.ch-qr-status');
+
+      const fd = new FormData();
+      fd.append('qr_file', fileInput.files[0]);
+      try {
+        const res = await window.apiFetch('/api/system/upload_qr.php', { method: 'POST', body: fd });
+        if (hiddenEl) hiddenEl.value = res.qr_image || '';
+        if (statusEl2) {
+          const url = `${baseUrl}/${String(res.qr_image || '').replace(/^\/+/, '')}`;
+          statusEl2.className = 'small mt-1 ch-qr-status text-success';
+          statusEl2.innerHTML = `<a href="${esc(url)}" target="_blank" rel="noopener">QR uploaded (click Save Settings)</a>`;
+        }
+        window.MardiUI?.showToast('QR uploaded. Click Save Settings to apply.', 'success');
+      } catch (err) {
+        window.MardiUI?.showToast(err.message || 'QR upload failed.', 'error');
+      }
+    });
+
     try {
       const s = await window.apiFetch('/api/system/settings.php');
       if (s) {
@@ -850,6 +928,16 @@ async function initSettingsHealthApi() {
         document.getElementById('setPrepDays').value = String(s.prep_lead_days ?? 3);
         document.getElementById('setReminderDays').value = String(s.reminder_lead_days ?? 2);
         document.getElementById('setDefaultCapacity').value = String(s.default_daily_capacity ?? 3);
+
+        if (channelsListEl) {
+          const chs = Array.isArray(s.payment_channels) ? s.payment_channels : [];
+          channelsListEl.innerHTML = '';
+          if (chs.length === 0) {
+            appendChannelRow();
+          } else {
+            chs.forEach((ch) => appendChannelRow(ch));
+          }
+        }
       }
     } catch (_) {
       // Keep default values if load fails
@@ -862,6 +950,22 @@ async function initSettingsHealthApi() {
         window.MardiUI?.showToast('Please fill in all required fields.', 'error');
         return;
       }
+
+      const paymentChannels = [];
+      channelsListEl?.querySelectorAll('.payment-channel-row').forEach((row) => {
+        const method = row.querySelector('.ch-method')?.value.trim() || '';
+        const accName = row.querySelector('.ch-account-name')?.value.trim() || '';
+        const accNum = row.querySelector('.ch-account-number')?.value.trim() || '';
+        const qrImg = row.querySelector('.ch-qr-image')?.value.trim() || '';
+        if (method && accName && accNum) {
+          paymentChannels.push({
+            method,
+            account_name: accName,
+            account_number: accNum,
+            qr_image: qrImg,
+          });
+        }
+      });
 
       const saveBtn = document.getElementById('saveSettingsBtn');
       if (saveBtn) saveBtn.disabled = true;
@@ -878,6 +982,7 @@ async function initSettingsHealthApi() {
             prep_lead_days: parseInt(document.getElementById('setPrepDays').value || '3', 10),
             reminder_lead_days: parseInt(document.getElementById('setReminderDays').value || '2', 10),
             default_daily_capacity: parseInt(document.getElementById('setDefaultCapacity').value || '3', 10),
+            payment_channels: paymentChannels,
           }),
         });
         settingsForm.classList.remove('was-validated');

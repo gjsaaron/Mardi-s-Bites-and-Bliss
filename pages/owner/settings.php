@@ -70,6 +70,24 @@ require SHARED_PATH . '/components/sidebar.php';
 
     <div class="col-12">
         <section class="owner-section-card p-3 p-md-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h2 class="h4 mb-1">Payment Channels &amp; QR Codes</h2>
+                    <p class="small text-muted-brand mb-0">Manage bank/e-wallet accounts and upload QR code images shown to customers on Booking and Track pages.</p>
+                </div>
+                <button type="button" class="btn btn-brand-outline btn-sm-touch" id="addPaymentChannelBtn">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    <span>Add Channel</span>
+                </button>
+            </div>
+            <div id="settingsPaymentChannelsList" class="d-flex flex-column gap-3">
+                <p class="small text-muted-brand mb-0">Loading payment channels...</p>
+            </div>
+        </section>
+    </div>
+
+    <div class="col-12">
+        <section class="owner-section-card p-3 p-md-4">
             <h2 class="h4 mb-2">System &amp; Database Node Health</h2>
             <div id="settingsDbHealth" class="small text-muted-brand">Checking PostgreSQL node status...</div>
         </section>
