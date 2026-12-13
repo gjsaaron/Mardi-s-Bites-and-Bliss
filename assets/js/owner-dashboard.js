@@ -99,6 +99,8 @@ async function loadLiveDashboard() {
             </td>
           </tr>
         `).join('');
+        weeklyBody.dataset.mobilePage = '0';
+        window.MardiMobilePager?.apply(weeklyBody, 'tr', 'dashWeeklyMobilePager', 5);
       }
     }
 
@@ -139,6 +141,8 @@ async function loadLiveDashboard() {
             </div>
           `;
         }).join('');
+        receiptsGrid.dataset.mobilePage = '0';
+        window.MardiMobilePager?.apply(receiptsGrid, ':scope > div', 'dashReceiptsMobilePager', 5);
       }
     }
   } catch (err) {
@@ -199,6 +203,8 @@ async function loadLiveDashboard() {
             </label>
           `;
         }).join('');
+        prepListEl.dataset.mobilePage = '0';
+        window.MardiMobilePager?.apply(prepListEl, '.prep-task-row', 'dashPrepMobilePager', 5);
       }
     }
   } catch (_) {
@@ -237,6 +243,8 @@ async function loadLiveDashboard() {
             </div>
           `;
         }).join('');
+        grid.dataset.mobilePage = '0';
+        window.MardiMobilePager?.apply(grid, ':scope > div', 'dashLowStockMobilePager', 5);
       }
     }
   } catch (_) {

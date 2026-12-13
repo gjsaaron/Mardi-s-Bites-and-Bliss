@@ -73,13 +73,16 @@ function initReportFiltersAndExport() {
   const formatPeso = window.MardiHelpers ? window.MardiHelpers.formatPeso : (v) => `₱${Number(v || 0).toFixed(2)}`;
 
   function syncExportHref() {
-    if (!exportLink || !startInput || !endInput) return;
+    if (!startInput || !endInput) return;
     const qs = new URLSearchParams({
       report_type: 'cashflow',
       date_from: startInput.value,
       date_to: endInput.value,
     });
-    exportLink.href = `${baseUrl}/api/finance/export_csv.php?${qs.toString()}`;
+    const url = `${baseUrl}/api/finance/export_csv.php?${qs.toString()}`;
+    if (exportLink) exportLink.href = url;
+    const mobileExport = document.getElementById('exportCsvLinkMobile');
+    if (mobileExport) mobileExport.href = url;
   }
 
   async function refreshReports() {
@@ -110,12 +113,14 @@ function initReportFiltersAndExport() {
         monthlyBody.innerHTML = byMonth.length === 0
           ? '<tr><td colspan="3" class="text-center text-muted-brand py-4">No monthly sales recorded for this range.</td></tr>'
           : byMonth.map((m) => `
-              <tr>
+              <tr class="report-row">
                 <td class="fw-semibold">${esc(m.month_label || m.month || '')}</td>
                 <td>${Number(m.booking_count || m.bookings || 0)}</td>
                 <td class="fw-bold text-olive">${formatPeso(m.total_sales || m.revenue || 0)}</td>
               </tr>
             `).join('');
+        monthlyBody.dataset.mobilePage = '0';
+        window.MardiMobilePager?.apply(monthlyBody, 'tr.report-row', 'reportMonthlyMobilePager', 5);
       }
 
       const pkgBody = document.getElementById('reportPackageBody');
@@ -123,12 +128,14 @@ function initReportFiltersAndExport() {
         pkgBody.innerHTML = byPkg.length === 0
           ? '<tr><td colspan="3" class="text-center text-muted-brand py-4">No package sales recorded for this range.</td></tr>'
           : byPkg.map((p) => `
-              <tr>
+              <tr class="report-row">
                 <td class="fw-semibold">${esc(p.package_name || p.name || '')}</td>
                 <td>${Number(p.booking_count || p.bookings || 0)}</td>
                 <td class="fw-bold text-olive">${formatPeso(p.total_sales || p.revenue || 0)}</td>
               </tr>
             `).join('');
+        pkgBody.dataset.mobilePage = '0';
+        window.MardiMobilePager?.apply(pkgBody, 'tr.report-row', 'reportPkgMobilePager', 5);
       }
     } catch (_) {
       // Keep clean state
@@ -148,7 +155,7 @@ function initReportFiltersAndExport() {
         eventsBody.innerHTML = rows.length === 0
           ? '<tr><td colspan="6" class="text-center text-muted-brand py-4">No bookings in this date range.</td></tr>'
           : rows.map((b) => `
-              <tr>
+              <tr class="report-row">
                 <td class="fw-semibold">${esc(b.reference_code || `#${b.id}`)}</td>
                 <td>${esc(b.event_type || 'Event')} (${esc((b.client_name || b.customer_name) || '')})</td>
                 <td>${esc(b.event_date || '')}</td>
@@ -157,6 +164,8 @@ function initReportFiltersAndExport() {
                 <td><span class="badge rounded-pill text-bg-secondary">${esc(b.status || '')}</span></td>
               </tr>
             `).join('');
+        eventsBody.dataset.mobilePage = '0';
+        window.MardiMobilePager?.apply(eventsBody, 'tr.report-row', 'reportEventsMobilePager', 5);
       } catch (_) {
         // Keep clean state
       }

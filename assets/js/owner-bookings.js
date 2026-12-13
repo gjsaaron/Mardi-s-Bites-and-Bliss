@@ -24,13 +24,14 @@ function initBookingsListApi() {
   const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
   const formatPeso = window.MardiHelpers ? window.MardiHelpers.formatPeso : (v) => `₱${Number(v || 0).toFixed(2)}`;
   const baseUrl = window.BASE_URL || '/Mardi-s-Bites-and-Bliss';
-  const pageLimit = 20;
+  const getPageLimit = () => (window.MardiMobilePager?.isMobile() ? 5 : 20);
   let currentOffset = 0;
   let totalRows = 0;
   let debounceTimer = null;
 
   async function loadBookings() {
     if (!window.apiFetch) return;
+    const pageLimit = getPageLimit();
     const query = searchInput.value.trim();
     const rawStatus = statusSelect.value;
     const apiStatus = rawStatus === 'all' ? '' : rawStatus;
@@ -57,7 +58,7 @@ function initBookingsListApi() {
         }
       }
       if (prevBtn) prevBtn.disabled = currentOffset <= 0;
-      if (nextBtn) nextBtn.disabled = currentOffset + pageLimit >= totalRows;
+      if (nextBtn) nextBtn.disabled = currentOffset + getPageLimit() >= totalRows;
 
       if (rows.length === 0) {
         tableBody.innerHTML = '';
@@ -111,8 +112,8 @@ function initBookingsListApi() {
   statusSelect.addEventListener('change', () => { currentOffset = 0; loadBookings(); });
   dateFromInput?.addEventListener('change', () => { currentOffset = 0; loadBookings(); });
   dateToInput?.addEventListener('change', () => { currentOffset = 0; loadBookings(); });
-  prevBtn?.addEventListener('click', () => { currentOffset = Math.max(0, currentOffset - pageLimit); loadBookings(); });
-  nextBtn?.addEventListener('click', () => { if (currentOffset + pageLimit < totalRows) { currentOffset += pageLimit; loadBookings(); } });
+  prevBtn?.addEventListener('click', () => { const lim = getPageLimit(); currentOffset = Math.max(0, currentOffset - lim); loadBookings(); });
+  nextBtn?.addEventListener('click', () => { const lim = getPageLimit(); if (currentOffset + lim < totalRows) { currentOffset += lim; loadBookings(); } });
 
   // Populate manual booking package tiers
   const mbTierSelect = document.getElementById('mbPackageTier');

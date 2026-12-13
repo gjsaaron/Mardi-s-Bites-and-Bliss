@@ -19,42 +19,64 @@ require SHARED_PATH . '/components/head.php';
 require SHARED_PATH . '/components/sidebar.php';
 ?>
 
+<!-- Mobile Filter + Add Booking Bar -->
+<div class="d-flex d-md-none justify-content-between align-items-center gap-2 mb-3">
+    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-filter-popup-open="bookingsFilterPanel">
+        <i class="bi bi-funnel" aria-hidden="true"></i>
+        <span>Filters</span>
+        <span class="badge rounded-pill bg-success ms-1 d-none" data-filter-count>0</span>
+    </button>
+    <button type="button" class="btn btn-brand btn-sm-touch" data-bs-toggle="modal" data-bs-target="#manualBookingModal">
+        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+        <span>Add Booking</span>
+    </button>
+</div>
+
 <!-- Search, Filter & Manual Booking Bar -->
-<section class="owner-section-card p-3 p-md-4 mb-4" aria-label="Search and filter bookings">
-    <div class="row g-3 align-items-end">
-        <div class="col-md-4">
-            <label for="bookingsSearchInput" class="form-label">Search Bookings</label>
-            <input type="search"
-                   id="bookingsSearchInput"
-                   class="form-control"
-                   placeholder="Ref #, event, client, venue...">
+<section class="owner-filter-panel mb-md-4" id="bookingsFilterPanel" aria-label="Search and filter bookings">
+    <div class="owner-filter-dialog owner-section-card p-3 p-md-4 w-100">
+        <div class="d-flex d-md-none justify-content-between align-items-center mb-3 pb-2 border-bottom">
+            <h2 class="h5 mb-0">Filter Bookings</h2>
+            <button type="button" class="btn-close" data-filter-popup-close aria-label="Close filters"></button>
         </div>
-        <div class="col-6 col-md-2">
-            <label for="bookingsStatusFilter" class="form-label">Status</label>
-            <select id="bookingsStatusFilter" class="form-select">
-                <option value="all">All Statuses</option>
-                <option value="Pending Review">Pending Review</option>
-                <option value="Quote Sent">Quote Sent</option>
-                <option value="Awaiting Down Payment">Awaiting Down Payment</option>
-                <option value="Confirmed">Confirmed</option>
-                <option value="Completed">Completed</option>
-                <option value="Cancelled">Cancelled</option>
-                <option value="Rejected">Rejected</option>
-            </select>
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-4">
+                <label for="bookingsSearchInput" class="form-label">Search Bookings</label>
+                <input type="search"
+                       id="bookingsSearchInput"
+                       class="form-control"
+                       placeholder="Ref #, event, client, venue...">
+            </div>
+            <div class="col-6 col-md-2">
+                <label for="bookingsStatusFilter" class="form-label">Status</label>
+                <select id="bookingsStatusFilter" class="form-select">
+                    <option value="all">All Statuses</option>
+                    <option value="Pending Review">Pending Review</option>
+                    <option value="Quote Sent">Quote Sent</option>
+                    <option value="Awaiting Down Payment">Awaiting Down Payment</option>
+                    <option value="Confirmed">Confirmed</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Cancelled">Cancelled</option>
+                    <option value="Rejected">Rejected</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label for="bookingsDateFrom" class="form-label">From</label>
+                <input type="date" id="bookingsDateFrom" class="form-control">
+            </div>
+            <div class="col-6 col-md-2">
+                <label for="bookingsDateTo" class="form-label">To</label>
+                <input type="date" id="bookingsDateTo" class="form-control">
+            </div>
+            <div class="col-6 col-md-2 text-md-end d-none d-md-block">
+                <button type="button" class="btn btn-brand w-100" data-bs-toggle="modal" data-bs-target="#manualBookingModal" id="openManualBookingBtn">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    <span>Add Booking</span>
+                </button>
+            </div>
         </div>
-        <div class="col-6 col-md-2">
-            <label for="bookingsDateFrom" class="form-label">From</label>
-            <input type="date" id="bookingsDateFrom" class="form-control">
-        </div>
-        <div class="col-6 col-md-2">
-            <label for="bookingsDateTo" class="form-label">To</label>
-            <input type="date" id="bookingsDateTo" class="form-control">
-        </div>
-        <div class="col-6 col-md-2 text-md-end">
-            <button type="button" class="btn btn-brand w-100" data-bs-toggle="modal" data-bs-target="#manualBookingModal" id="openManualBookingBtn">
-                <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                <span>Add Booking</span>
-            </button>
+        <div class="d-flex d-md-none justify-content-end gap-2 mt-3 pt-2 border-top">
+            <button type="button" class="btn btn-brand btn-sm-touch w-100" data-filter-popup-close>Apply Filters</button>
         </div>
     </div>
 </section>

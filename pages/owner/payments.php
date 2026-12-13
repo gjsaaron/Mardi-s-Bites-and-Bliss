@@ -74,48 +74,64 @@ require SHARED_PATH . '/components/sidebar.php';
 <section aria-labelledby="pay-expenses-heading">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 id="pay-expenses-heading" class="h4 mb-0">Recent Expenses</h2>
-        <button type="button" class="btn btn-brand btn-sm-touch" id="openAddExpenseBtn" data-bs-toggle="modal" data-bs-target="#addExpenseModal">
-            <i class="bi bi-plus-lg" aria-hidden="true"></i>
-            <span>Add Expense</span>
-        </button>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-brand-outline btn-sm-touch d-md-none" data-filter-popup-open="expensesFilterPanel">
+                <i class="bi bi-funnel" aria-hidden="true"></i>
+                <span>Filters</span>
+                <span class="badge rounded-pill bg-success ms-1 d-none" data-filter-count>0</span>
+            </button>
+            <button type="button" class="btn btn-brand btn-sm-touch" id="openAddExpenseBtn" data-bs-toggle="modal" data-bs-target="#addExpenseModal">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                <span>Add Expense</span>
+            </button>
+        </div>
     </div>
 
     <!-- Expense Filters -->
-    <div class="owner-section-card p-3 mb-3">
-        <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Expense date presets">
-            <button type="button" class="btn btn-brand btn-sm-touch" data-exp-preset="all">All</button>
-            <button type="button" class="btn btn-brand-outline btn-sm-touch" data-exp-preset="week">This Week</button>
-            <button type="button" class="btn btn-brand-outline btn-sm-touch" data-exp-preset="7d">Last 7 Days</button>
-            <button type="button" class="btn btn-brand-outline btn-sm-touch" data-exp-preset="month">This Month</button>
-        </div>
-        <div class="row g-2 align-items-end">
-            <div class="col-6 col-md-3">
-                <label for="expFilterFrom" class="form-label small mb-1">From</label>
-                <input type="date" id="expFilterFrom" class="form-control form-control-sm">
+    <div class="owner-filter-panel mb-md-3" id="expensesFilterPanel">
+        <div class="owner-filter-dialog owner-section-card p-3 w-100">
+            <div class="d-flex d-md-none justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                <h3 class="h5 mb-0">Filter Expenses</h3>
+                <button type="button" class="btn-close" data-filter-popup-close aria-label="Close filters"></button>
             </div>
-            <div class="col-6 col-md-3">
-                <label for="expFilterTo" class="form-label small mb-1">To</label>
-                <input type="date" id="expFilterTo" class="form-control form-control-sm">
+            <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Expense date presets">
+                <button type="button" class="btn btn-brand btn-sm-touch" data-exp-preset="all">All</button>
+                <button type="button" class="btn btn-brand-outline btn-sm-touch" data-exp-preset="week">This Week</button>
+                <button type="button" class="btn btn-brand-outline btn-sm-touch" data-exp-preset="7d">Last 7 Days</button>
+                <button type="button" class="btn btn-brand-outline btn-sm-touch" data-exp-preset="month">This Month</button>
             </div>
-            <div class="col-6 col-md-3">
-                <label for="expFilterCategory" class="form-label small mb-1">Category</label>
-                <select id="expFilterCategory" class="form-select form-select-sm">
-                    <option value="">All Categories</option>
-                    <option value="Ingredients">Ingredients</option>
-                    <option value="Packaging">Packaging</option>
-                    <option value="Florals">Florals</option>
-                    <option value="Transport">Transport</option>
-                    <option value="Equipment">Equipment</option>
-                    <option value="Consumables">Consumables</option>
-                    <option value="Labor">Labor</option>
-                    <option value="Utilities">Utilities</option>
-                    <option value="Equipment Maintenance">Equipment Maintenance</option>
-                    <option value="Customer Refund">Customer Refund</option>
-                </select>
+            <div class="row g-2 align-items-end">
+                <div class="col-6 col-md-3">
+                    <label for="expFilterFrom" class="form-label small mb-1">From</label>
+                    <input type="date" id="expFilterFrom" class="form-control form-control-sm">
+                </div>
+                <div class="col-6 col-md-3">
+                    <label for="expFilterTo" class="form-label small mb-1">To</label>
+                    <input type="date" id="expFilterTo" class="form-control form-control-sm">
+                </div>
+                <div class="col-6 col-md-3">
+                    <label for="expFilterCategory" class="form-label small mb-1">Category</label>
+                    <select id="expFilterCategory" class="form-select form-select-sm">
+                        <option value="">All Categories</option>
+                        <option value="Ingredients">Ingredients</option>
+                        <option value="Packaging">Packaging</option>
+                        <option value="Florals">Florals</option>
+                        <option value="Transport">Transport</option>
+                        <option value="Equipment">Equipment</option>
+                        <option value="Consumables">Consumables</option>
+                        <option value="Labor">Labor</option>
+                        <option value="Utilities">Utilities</option>
+                        <option value="Equipment Maintenance">Equipment Maintenance</option>
+                        <option value="Customer Refund">Customer Refund</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-3">
+                    <label for="expFilterSearch" class="form-label small mb-1">Search</label>
+                    <input type="search" id="expFilterSearch" class="form-control form-control-sm" placeholder="Description or category...">
+                </div>
             </div>
-            <div class="col-6 col-md-3">
-                <label for="expFilterSearch" class="form-label small mb-1">Search</label>
-                <input type="search" id="expFilterSearch" class="form-control form-control-sm" placeholder="Description or category...">
+            <div class="d-flex d-md-none justify-content-end gap-2 mt-3 pt-2 border-top">
+                <button type="button" class="btn btn-brand btn-sm-touch w-100" data-filter-popup-close>Apply Filters</button>
             </div>
         </div>
     </div>
