@@ -19,6 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const totalSteps = 3;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+  const minBookableDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 4);
 
   let calendarViewDate = new Date(today.getFullYear(), today.getMonth(), 1);
   let selectedDateIso = '';
@@ -216,8 +217,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const cellDate = new Date(year, month, day);
       const iso = toIsoDate(cellDate);
       const isPast = cellDate < today;
+      const isPrepBlocked = !isPast && cellDate < minBookableDate;
       const unavailableReason = unavailableMap[iso] || '';
-      const isDisabled = isPast || unavailableReason !== '';
+      const isDisabled = isPast || isPrepBlocked || unavailableReason !== '';
 
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -228,7 +230,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (isDisabled) {
         btn.disabled = true;
         btn.classList.add('is-unavailable');
-        btn.title = isPast ? 'Past date' : unavailableReason;
+        btn.title = isPast
+          ? 'Past date'
+          : (isPrepBlocked ? 'Prep lead time (3 days required)' : unavailableReason);
         btn.setAttribute('aria-label', `${formatDisplayDate(iso)} — Unavailable`);
       } else {
         btn.setAttribute('aria-label', `Select ${formatDisplayDate(iso)}`);

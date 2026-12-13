@@ -3,6 +3,26 @@
  */
 
 let reloadInventoryFn = null;
+let reloadPackagesFn = null;
+let reloadExpensesFn = null;
+
+function getLocalIsoDate(offsetDays = 0) {
+  const dt = new Date();
+  dt.setHours(0, 0, 0, 0);
+  dt.setDate(dt.getDate() + offsetDays);
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const d = String(dt.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function debounce(fn, delayMs = 300) {
+  let timer = null;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), delayMs);
+  };
+}
 
 document.addEventListener('DOMContentLoaded', () => {
   initInventoryFilterAndRestock();
@@ -14,19 +34,40 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function initInventoryFilterAndRestock() {
+  const searchInput = document.getElementById('inventorySearchInput');
+  const categorySelect = document.getElementById('inventoryCategoryFilter');
   const filterSelect = document.getElementById('inventoryStatusFilter');
+  const includeInactiveEl = document.getElementById('inventoryIncludeInactive');
   const tableBody = document.getElementById('inventoryTableBody');
   const emptyState = document.getElementById('inventoryEmptyState');
   const tableWrap = document.getElementById('inventoryTableWrap');
 
   if (tableBody && window.apiFetch) {
     const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
+    const formatPeso = window.MardiHelpers ? window.MardiHelpers.formatPeso : (v) => `₱${Number(v || 0).toFixed(2)}`;
+    let inventoryRowsById = {};
 
     async function loadInventory() {
       const lowOnly = filterSelect && filterSelect.value === 'low-only' ? '1' : '0';
+      const category = categorySelect ? categorySelect.value.trim() : '';
+      const search = searchInput ? searchInput.value.trim() : '';
+      const includeInactive = includeInactiveEl && includeInactiveEl.checked ? '1' : '0';
+
+      const params = new URLSearchParams({
+        low_stock_only: lowOnly,
+        include_inactive: includeInactive,
+        limit: '100',
+        offset: '0',
+      });
+      if (category) params.set('category', category);
+      if (search) params.set('search', search);
+
       try {
-        const data = await window.apiFetch(`/api/inventory/list.php?low_stock_only=${lowOnly}&limit=50&offset=0`);
+        const data = await window.apiFetch(`/api/inventory/list.php?${params.toString()}`);
         const rows = Array.isArray(data.rows) ? data.rows : [];
+        inventoryRowsById = {};
+        rows.forEach((r) => { inventoryRowsById[r.id] = r; });
+
         if (rows.length === 0) {
           tableBody.innerHTML = '';
           emptyState?.classList.remove('d-none');
@@ -39,40 +80,129 @@ function initInventoryFilterAndRestock() {
         tableBody.innerHTML = rows.map((item) => {
           const qty = Number(item.current_stock || 0);
           const reorder = Number(item.reorder_threshold || 0);
+          const unitCost = Number(item.unit_cost || 0);
+          const isActive = item.is_active !== false;
           const isOut = qty <= 0;
           const isLow = qty <= reorder;
-          const statusLabel = isOut ? 'Out of Stock' : (isLow ? 'Low Stock' : 'In Stock');
-          const badgeClass = isOut ? 'text-bg-danger' : (isLow ? 'text-bg-warning text-dark' : 'text-bg-success');
+          const statusLabel = !isActive
+            ? 'Inactive'
+            : (isOut ? 'Out of Stock' : (isLow ? 'Low Stock' : 'In Stock'));
+          const badgeClass = !isActive
+            ? 'text-bg-secondary'
+            : (isOut ? 'text-bg-danger' : (isLow ? 'text-bg-warning text-dark' : 'text-bg-success'));
+
           return `
-            <tr class="inventory-row">
+            <tr class="inventory-row ${!isActive ? 'opacity-75' : ''}">
               <td class="fw-semibold">${esc(item.item_name)}</td>
               <td>${esc(item.category)}</td>
               <td><div class="fw-semibold">${qty} ${esc(item.unit_of_measure)}</div></td>
+              <td>${formatPeso(unitCost)}</td>
               <td>${reorder} ${esc(item.unit_of_measure)}</td>
               <td><span class="badge rounded-pill ${badgeClass}">${statusLabel}</span></td>
               <td>
-                <button type="button"
-                        class="btn btn-brand-outline btn-sm-touch"
-                        data-bs-toggle="modal"
-                        data-bs-target="#restockModal"
-                        data-restock-id="${item.id}"
-                        data-restock-item="${esc(item.item_name)}">
-                  Restock
-                </button>
+                <div class="d-flex flex-wrap gap-1">
+                  <button type="button"
+                          class="btn btn-brand-outline btn-sm-touch"
+                          data-bs-toggle="modal"
+                          data-bs-target="#restockModal"
+                          data-restock-id="${item.id}"
+                          data-restock-item="${esc(item.item_name)}">
+                    Adjust
+                  </button>
+                  <button type="button"
+                          class="btn btn-brand-outline btn-sm-touch"
+                          data-edit-inventory-id="${item.id}">
+                    Edit
+                  </button>
+                  <button type="button"
+                          class="btn btn-outline-danger btn-sm-touch"
+                          data-delete-inventory-id="${item.id}"
+                          data-delete-inventory-name="${esc(item.item_name)}">
+                    Delete
+                  </button>
+                </div>
               </td>
             </tr>
           `;
         }).join('');
       } catch (err) {
-        tableBody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4">${esc(err.message || 'Unable to load inventory.')}</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">${esc(err.message || 'Unable to load inventory.')}</td></tr>`;
       }
     }
 
     reloadInventoryFn = loadInventory;
-    if (filterSelect) {
-      filterSelect.addEventListener('change', loadInventory);
-    }
+    filterSelect?.addEventListener('change', loadInventory);
+    categorySelect?.addEventListener('change', loadInventory);
+    includeInactiveEl?.addEventListener('change', loadInventory);
+    searchInput?.addEventListener('input', debounce(loadInventory, 300));
     loadInventory();
+
+    // Open Add Modal (reset to create mode)
+    document.getElementById('openAddInventoryBtn')?.addEventListener('click', () => {
+      const form = document.getElementById('addInventoryItemForm');
+      form?.reset();
+      form?.classList.remove('was-validated');
+      const idEl = document.getElementById('editInventoryId');
+      const titleEl = document.getElementById('addInventoryItemModalLabel');
+      const stockWrap = document.getElementById('newItemStockWrap');
+      const stockEl = document.getElementById('newItemStock');
+      const activeEl = document.getElementById('newItemIsActive');
+      if (idEl) idEl.value = '';
+      if (titleEl) titleEl.textContent = 'Add Inventory Item';
+      if (stockWrap) stockWrap.classList.remove('d-none');
+      if (stockEl) { stockEl.required = true; stockEl.value = '10'; }
+      if (activeEl) activeEl.checked = true;
+    });
+
+    // Edit & Delete button handlers
+    tableBody.addEventListener('click', async (e) => {
+      const editBtn = e.target.closest('[data-edit-inventory-id]');
+      if (editBtn) {
+        const id = Number(editBtn.getAttribute('data-edit-inventory-id') || '0');
+        const item = inventoryRowsById[id];
+        if (!item) return;
+
+        document.getElementById('editInventoryId').value = String(item.id);
+        document.getElementById('addInventoryItemModalLabel').textContent = 'Edit Inventory Item';
+        document.getElementById('newItemName').value = item.item_name || '';
+        document.getElementById('newItemCategory').value = item.category || '';
+        document.getElementById('newItemUnit').value = item.unit_of_measure || '';
+        document.getElementById('newItemReorder').value = String(item.reorder_threshold ?? 0);
+        document.getElementById('newItemUnitCost').value = String(item.unit_cost ?? 0);
+        document.getElementById('newItemIsActive').checked = item.is_active !== false;
+
+        const stockWrap = document.getElementById('newItemStockWrap');
+        const stockEl = document.getElementById('newItemStock');
+        if (stockWrap) stockWrap.classList.add('d-none');
+        if (stockEl) { stockEl.required = false; stockEl.value = String(item.current_stock ?? 0); }
+
+        const modalEl = document.getElementById('addInventoryItemModal');
+        if (modalEl && typeof bootstrap !== 'undefined') {
+          bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        }
+        return;
+      }
+
+      const delBtn = e.target.closest('[data-delete-inventory-id]');
+      if (delBtn) {
+        const id = Number(delBtn.getAttribute('data-delete-inventory-id') || '0');
+        const name = delBtn.getAttribute('data-delete-inventory-name') || 'this item';
+        if (!id || !window.confirm(`Delete "${name}"? Items mapped to packages cannot be deleted.`)) {
+          return;
+        }
+        try {
+          await window.apiFetch('/api/inventory/delete.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ inventory_item_id: id }),
+          });
+          window.MardiUI?.showToast('Inventory item deleted.', 'success');
+          await loadInventory();
+        } catch (err) {
+          window.MardiUI?.showToast(err.message || 'Unable to delete item.', 'error');
+        }
+      }
+    });
   }
 
   const restockModalEl = document.getElementById('restockModal');
@@ -84,6 +214,8 @@ function initInventoryFilterAndRestock() {
       if (!btn) return;
       if (itemNameEl) itemNameEl.value = btn.getAttribute('data-restock-item') || '';
       if (restockForm) restockForm.setAttribute('data-inventory-id', btn.getAttribute('data-restock-id') || '');
+      const changeTypeEl = document.getElementById('adjustChangeType');
+      if (changeTypeEl) changeTypeEl.value = 'Stock_In';
     });
   }
 }
@@ -95,57 +227,214 @@ async function initPackagesCatalogApi() {
 
   const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
   const formatPeso = window.MardiHelpers ? window.MardiHelpers.formatPeso : (v) => `₱${Number(v || 0).toFixed(2)}`;
+  let adminPackagesById = {};
 
-  try {
-    const catalog = await window.apiFetch('/api/catalog/packages.php');
-    const packages = Array.isArray(catalog.packages) ? catalog.packages : [];
-    const addons = Array.isArray(catalog.addons) ? catalog.addons : [];
-
-    if (pkgGrid) {
-      if (packages.length === 0) {
-        pkgGrid.innerHTML = '<div class="col-12"><p class="small text-muted-brand mb-0">No active packages found.</p></div>';
-      } else {
-        pkgGrid.innerHTML = packages.map((pkg) => {
-          const tiersHtml = (pkg.tiers || []).map((t) =>
-            `<span class="badge rounded-pill text-bg-light border text-dark">${t.pax_count} pax &mdash; ${formatPeso(t.price)}</span>`
-          ).join(' ');
-          return `
-            <div class="col-md-6">
-              <article class="owner-section-card owner-package-card p-3 p-md-4 h-100 d-flex flex-column">
-                <h3 class="h5 mb-1">${esc(pkg.name)}</h3>
-                <p class="small text-muted-brand mb-2">${esc(pkg.description || '')}</p>
-                <div class="d-flex flex-wrap gap-1 mb-3">${tiersHtml}</div>
-                <div class="small text-muted-brand mt-auto">${esc(pkg.inclusions_text || '')}</div>
-              </article>
-            </div>
-          `;
-        }).join('');
-      }
-    }
-
-    if (addonGrid) {
-      if (addons.length === 0) {
-        addonGrid.innerHTML = '<div class="col-12"><p class="small text-muted-brand mb-0">No active add-ons found.</p></div>';
-      } else {
-        addonGrid.innerHTML = addons.map((addon) => {
-          const tiersHtml = (addon.tiers || []).map((t) =>
-            `<div class="d-flex justify-content-between small border-top pt-1 mt-1"><span>${esc(t.pax_label)}</span><strong class="text-chocolate">${formatPeso(t.price)}</strong></div>`
-          ).join('');
-          return `
-            <div class="col-md-6">
-              <article class="owner-section-card owner-package-card p-3 h-100 d-flex flex-column">
-                <h3 class="h6 mb-1">${esc(addon.name)}</h3>
-                <p class="small text-muted-brand mb-2">${esc(addon.description || '')}</p>
-                <div class="mt-auto">${tiersHtml}</div>
-              </article>
-            </div>
-          `;
-        }).join('');
-      }
-    }
-  } catch (err) {
-    if (pkgGrid) pkgGrid.innerHTML = `<div class="col-12"><p class="small text-danger mb-0">${esc(err.message || 'Unable to load catalog.')}</p></div>`;
+  function addTierRow(pax = '', price = '') {
+    const container = document.getElementById('pkgTiersContainer');
+    if (!container) return;
+    const row = document.createElement('div');
+    row.className = 'row g-2 align-items-center pkg-tier-row';
+    row.innerHTML = `
+      <div class="col-5">
+        <input type="number" class="form-control form-control-sm pkg-tier-pax" min="1" max="2000" placeholder="Pax (e.g. 50)" value="${esc(pax)}" required>
+      </div>
+      <div class="col-5">
+        <input type="number" class="form-control form-control-sm pkg-tier-price" min="0" step="0.01" placeholder="Price (₱)" value="${esc(price)}" required>
+      </div>
+      <div class="col-2 d-grid">
+        <button type="button" class="btn btn-outline-danger btn-sm pkg-tier-remove" aria-label="Remove tier">&times;</button>
+      </div>
+    `;
+    container.appendChild(row);
   }
+
+  async function loadPackages() {
+    try {
+      const [adminPkgsRes, publicCat] = await Promise.all([
+        window.apiFetch('/api/catalog/admin_packages.php'),
+        window.apiFetch('/api/catalog/packages.php'),
+      ]);
+      const packages = Array.isArray(adminPkgsRes.packages) ? adminPkgsRes.packages : [];
+      const addons = Array.isArray(publicCat.addons) ? publicCat.addons : [];
+      adminPackagesById = {};
+      packages.forEach((p) => { adminPackagesById[p.id] = p; });
+
+      if (pkgGrid) {
+        if (packages.length === 0) {
+          pkgGrid.innerHTML = '<div class="col-12"><p class="small text-muted-brand mb-0">No packages found.</p></div>';
+        } else {
+          pkgGrid.innerHTML = packages.map((pkg) => {
+            const activeTiers = (pkg.tiers || []).filter((t) => t.is_active !== false);
+            const tiersHtml = activeTiers.map((t) =>
+              `<span class="badge rounded-pill text-bg-light border text-dark">${t.pax_count} pax &mdash; ${formatPeso(t.price)}</span>`
+            ).join(' ');
+            const statusBadge = pkg.is_active
+              ? '<span class="badge rounded-pill text-bg-success">Active</span>'
+              : '<span class="badge rounded-pill text-bg-secondary">Inactive</span>';
+            return `
+              <div class="col-md-6">
+                <article class="owner-section-card owner-package-card p-3 p-md-4 h-100 d-flex flex-column ${!pkg.is_active ? 'opacity-75' : ''}">
+                  <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                    <h3 class="h5 mb-0">${esc(pkg.name)}</h3>
+                    ${statusBadge}
+                  </div>
+                  <p class="small text-muted-brand mb-2">${esc(pkg.description || '')}</p>
+                  <div class="d-flex flex-wrap gap-1 mb-3">${tiersHtml}</div>
+                  <div class="small text-muted-brand mb-3">${esc(pkg.inclusions_text || '')}</div>
+                  <div class="mt-auto d-flex flex-wrap gap-2 pt-2 border-top">
+                    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-edit-package-id="${pkg.id}">
+                      Edit Package
+                    </button>
+                    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-toggle-package-id="${pkg.id}" data-next-active="${pkg.is_active ? '0' : '1'}">
+                      ${pkg.is_active ? 'Deactivate' : 'Activate'}
+                    </button>
+                  </div>
+                </article>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      if (addonGrid) {
+        if (addons.length === 0) {
+          addonGrid.innerHTML = '<div class="col-12"><p class="small text-muted-brand mb-0">No active add-ons found.</p></div>';
+        } else {
+          addonGrid.innerHTML = addons.map((addon) => {
+            const tiersHtml = (addon.tiers || []).map((t) =>
+              `<div class="d-flex justify-content-between small border-top pt-1 mt-1"><span>${esc(t.pax_label)}</span><strong class="text-chocolate">${formatPeso(t.price)}</strong></div>`
+            ).join('');
+            return `
+              <div class="col-md-6">
+                <article class="owner-section-card owner-package-card p-3 h-100 d-flex flex-column">
+                  <h3 class="h6 mb-1">${esc(addon.name)}</h3>
+                  <p class="small text-muted-brand mb-2">${esc(addon.description || '')}</p>
+                  <div class="mt-auto">${tiersHtml}</div>
+                </article>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    } catch (err) {
+      if (pkgGrid) pkgGrid.innerHTML = `<div class="col-12"><p class="small text-danger mb-0">${esc(err.message || 'Unable to load catalog.')}</p></div>`;
+    }
+  }
+
+  reloadPackagesFn = loadPackages;
+  await loadPackages();
+
+  document.getElementById('openAddPackageBtn')?.addEventListener('click', () => {
+    const form = document.getElementById('packageSaveForm');
+    form?.reset();
+    form?.classList.remove('was-validated');
+    document.getElementById('pkgEditId').value = '';
+    document.getElementById('packageFormModalLabel').textContent = 'Add Package';
+    document.getElementById('pkgIsActive').checked = true;
+    const container = document.getElementById('pkgTiersContainer');
+    if (container) container.innerHTML = '';
+    addTierRow(50, 9500);
+    addTierRow(100, 17500);
+  });
+
+  document.getElementById('addPkgTierBtn')?.addEventListener('click', () => addTierRow('', ''));
+  document.getElementById('pkgTiersContainer')?.addEventListener('click', (e) => {
+    const rm = e.target.closest('.pkg-tier-remove');
+    if (!rm) return;
+    const rows = document.querySelectorAll('#pkgTiersContainer .pkg-tier-row');
+    if (rows.length <= 1) {
+      window.MardiUI?.showToast('At least one pax tier is required.', 'error');
+      return;
+    }
+    rm.closest('.pkg-tier-row')?.remove();
+  });
+
+  pkgGrid?.addEventListener('click', async (e) => {
+    const editBtn = e.target.closest('[data-edit-package-id]');
+    if (editBtn) {
+      const id = Number(editBtn.getAttribute('data-edit-package-id') || '0');
+      const pkg = adminPackagesById[id];
+      if (!pkg) return;
+
+      document.getElementById('pkgEditId').value = String(pkg.id);
+      document.getElementById('packageFormModalLabel').textContent = `Edit ${pkg.name}`;
+      document.getElementById('pkgName').value = pkg.name || '';
+      document.getElementById('pkgDesc').value = pkg.description || '';
+      document.getElementById('pkgInclusions').value = pkg.inclusions_text || '';
+      document.getElementById('pkgIsActive').checked = pkg.is_active !== false;
+
+      const container = document.getElementById('pkgTiersContainer');
+      if (container) container.innerHTML = '';
+      const activeTiers = (pkg.tiers || []).filter((t) => t.is_active !== false);
+      if (activeTiers.length > 0) {
+        activeTiers.forEach((t) => addTierRow(t.pax_count, t.price));
+      } else {
+        addTierRow(50, 0);
+      }
+
+      const modalEl = document.getElementById('packageFormModal');
+      if (modalEl && typeof bootstrap !== 'undefined') {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      }
+      return;
+    }
+
+    const toggleBtn = e.target.closest('[data-toggle-package-id]');
+    if (toggleBtn) {
+      const id = Number(toggleBtn.getAttribute('data-toggle-package-id') || '0');
+      const nextActive = toggleBtn.getAttribute('data-next-active') === '1';
+      try {
+        await window.apiFetch('/api/catalog/toggle_package.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ package_id: id, is_active: nextActive }),
+        });
+        window.MardiUI?.showToast(`Package ${nextActive ? 'activated' : 'deactivated'}.`, 'success');
+        await loadPackages();
+      } catch (err) {
+        window.MardiUI?.showToast(err.message || 'Unable to update package status.', 'error');
+      }
+    }
+  });
+
+  const pkgForm = document.getElementById('packageSaveForm');
+  pkgForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!pkgForm.checkValidity()) {
+      pkgForm.classList.add('was-validated');
+      window.MardiUI?.showToast('Please complete all required package fields.', 'error');
+      return;
+    }
+
+    const tiers = Array.from(document.querySelectorAll('#pkgTiersContainer .pkg-tier-row')).map((row) => ({
+      pax_count: parseInt(row.querySelector('.pkg-tier-pax')?.value || '0', 10),
+      price: parseFloat(row.querySelector('.pkg-tier-price')?.value || '0'),
+    }));
+
+    const editId = document.getElementById('pkgEditId').value;
+    try {
+      await window.apiFetch('/api/catalog/save_package.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: editId ? parseInt(editId, 10) : null,
+          name: document.getElementById('pkgName').value.trim(),
+          description: document.getElementById('pkgDesc').value.trim(),
+          inclusions_text: document.getElementById('pkgInclusions').value.trim(),
+          is_active: document.getElementById('pkgIsActive').checked,
+          tiers,
+        }),
+      });
+      const modalEl = document.getElementById('packageFormModal');
+      if (modalEl && typeof bootstrap !== 'undefined') {
+        bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+      }
+      window.MardiUI?.showToast('Package saved successfully.', 'success');
+      await loadPackages();
+    } catch (err) {
+      window.MardiUI?.showToast(err.message || 'Failed to save package.', 'error');
+    }
+  });
 }
 
 async function initCustomersApi() {
@@ -200,35 +489,39 @@ async function initPaymentsAndExpensesApi() {
   const formatPeso = window.MardiHelpers ? window.MardiHelpers.formatPeso : (v) => `₱${Number(v || 0).toFixed(2)}`;
   const year = new Date().getFullYear();
 
-  try {
-    const cf = await window.apiFetch(`/api/finance/cashflow_summary.php?date_from=${year}-01-01&date_to=${year}-12-31`);
-    const elIn = document.getElementById('payCollected');
-    const elBal = document.getElementById('payBalances');
-    const elOut = document.getElementById('payExpenses');
-    const elNet = document.getElementById('payNet');
-    if (elIn) elIn.textContent = formatPeso(cf.total_money_in || 0);
-    if (elBal) elBal.textContent = formatPeso(cf.collectibles_due || 0);
-    if (elOut) elOut.textContent = formatPeso(cf.total_money_out || 0);
-    if (elNet) elNet.textContent = formatPeso(cf.net_cash_flow || 0);
-  } catch (_) {
-    // Keep 0.00 defaults
+  async function refreshCashflowCards() {
+    try {
+      const cf = await window.apiFetch(`/api/finance/cashflow_summary.php?date_from=${year}-01-01&date_to=${year}-12-31`);
+      const elIn = document.getElementById('payCollected');
+      const elBal = document.getElementById('payBalances');
+      const elOut = document.getElementById('payExpenses');
+      const elNet = document.getElementById('payNet');
+      if (elIn) elIn.textContent = formatPeso(cf.total_money_in || 0);
+      if (elBal) elBal.textContent = formatPeso(cf.collectibles_due || 0);
+      if (elOut) elOut.textContent = formatPeso(cf.total_money_out || 0);
+      if (elNet) elNet.textContent = formatPeso(cf.net_cash_flow || 0);
+    } catch (_) {
+      // Keep 0.00 defaults
+    }
   }
+
+  await refreshCashflowCards();
 
   if (balancesBody) {
     try {
       const list = await window.apiFetch('/api/bookings/admin_list.php?limit=30&offset=0');
       const rows = Array.isArray(list.rows) ? list.rows : [];
       if (rows.length === 0) {
-        balancesBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted-brand py-4">No bookings recorded yet.</td></tr>';
+        balancesBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted-brand py-4">No bookings found.</td></tr>';
       } else {
         balancesBody.innerHTML = rows.map((b) => {
-          const bal = Number(b.balance_due ?? (Number(b.total_price || 0) - Number(b.amount_paid_total || 0)));
+          const bal = Number(b.balance_due || 0);
           return `
             <tr>
-              <td class="fw-semibold">${esc(b.reference_code || `#${b.id}`)}</td>
+              <td><a href="booking-details.php?id=${encodeURIComponent(b.id)}" class="fw-semibold text-decoration-none">${esc(b.reference_code)}</a></td>
               <td>
-                <div class="fw-semibold">${esc(b.event_type || 'Event')}</div>
-                <div class="small text-muted-brand">${esc((b.client_name || b.customer_name) || '')}</div>
+                <div class="fw-semibold">${esc(b.event_type || '')}</div>
+                <div class="small text-muted-brand">${esc(b.client_name || '')}</div>
               </td>
               <td>${formatPeso(b.total_price)}</td>
               <td>${formatPeso(b.amount_paid_total)}</td>
@@ -244,24 +537,167 @@ async function initPaymentsAndExpensesApi() {
   }
 
   if (expensesBody) {
-    try {
-      const ledger = await window.apiFetch('/api/finance/ledger.php?type=Money_Out&limit=30&offset=0');
-      const rows = Array.isArray(ledger.rows) ? ledger.rows : [];
-      if (rows.length === 0) {
-        expensesBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted-brand py-4">No expenses recorded yet.</td></tr>';
-      } else {
-        expensesBody.innerHTML = rows.map((exp) => `
-          <tr>
-            <td>${esc(exp.transaction_date || '')}</td>
-            <td><span class="badge rounded-pill text-bg-light border text-dark">${esc(exp.category || '')}</span></td>
-            <td>${esc(exp.description || '')}</td>
-            <td class="fw-semibold">${formatPeso(exp.amount)}</td>
-          </tr>
-        `).join('');
+    const expLimit = 20;
+    let expOffset = 0;
+    let expensesById = {};
+
+    const fromEl = document.getElementById('expFilterFrom');
+    const toEl = document.getElementById('expFilterTo');
+    const catEl = document.getElementById('expFilterCategory');
+    const searchEl = document.getElementById('expFilterSearch');
+    const prevBtn = document.getElementById('expPrevBtn');
+    const nextBtn = document.getElementById('expNextBtn');
+    const infoEl = document.getElementById('expPaginationInfo');
+
+    async function loadExpenses() {
+      const params = new URLSearchParams({
+        type: 'Money_Out',
+        limit: String(expLimit),
+        offset: String(expOffset),
+      });
+      if (fromEl?.value) params.set('date_from', fromEl.value);
+      if (toEl?.value) params.set('date_to', toEl.value);
+      if (catEl?.value) params.set('category', catEl.value);
+      if (searchEl?.value.trim()) params.set('search', searchEl.value.trim());
+
+      try {
+        const ledger = await window.apiFetch(`/api/finance/ledger.php?${params.toString()}`);
+        const rows = Array.isArray(ledger.rows) ? ledger.rows : [];
+        const total = Number(ledger.total || 0);
+        expensesById = {};
+        rows.forEach((r) => { expensesById[r.id] = r; });
+
+        if (rows.length === 0) {
+          expensesBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted-brand py-4">No matching expenses found.</td></tr>';
+        } else {
+          expensesBody.innerHTML = rows.map((exp) => {
+            const isManual = exp.booking_id === null || exp.booking_id === undefined;
+            const actionsHtml = isManual
+              ? `<div class="d-flex gap-1">
+                   <button type="button" class="btn btn-brand-outline btn-sm-touch" data-edit-expense-id="${exp.id}">Edit</button>
+                   <button type="button" class="btn btn-outline-danger btn-sm-touch" data-delete-expense-id="${exp.id}">Delete</button>
+                 </div>`
+              : '<span class="small text-muted-brand">Booking-linked</span>';
+            return `
+              <tr>
+                <td>${esc(exp.transaction_date || '')}</td>
+                <td><span class="badge rounded-pill text-bg-light border text-dark">${esc(exp.category || '')}</span></td>
+                <td>${esc(exp.description || '')}</td>
+                <td class="fw-semibold">${formatPeso(exp.amount)}</td>
+                <td>${actionsHtml}</td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        const start = total === 0 ? 0 : expOffset + 1;
+        const end = Math.min(expOffset + rows.length, total);
+        if (infoEl) infoEl.textContent = `Showing ${start}–${end} of ${total} expenses`;
+        if (prevBtn) prevBtn.disabled = expOffset <= 0;
+        if (nextBtn) nextBtn.disabled = (expOffset + expLimit) >= total;
+      } catch (err) {
+        expensesBody.innerHTML = `<tr><td colspan="5" class="text-center text-danger py-4">${esc(err.message || 'Unable to load expenses.')}</td></tr>`;
       }
-    } catch (err) {
-      expensesBody.innerHTML = `<tr><td colspan="4" class="text-center text-danger py-4">${esc(err.message || 'Unable to load expenses.')}</td></tr>`;
     }
+
+    reloadExpensesFn = async () => {
+      await refreshCashflowCards();
+      await loadExpenses();
+    };
+
+    // Preset buttons
+    document.querySelectorAll('[data-exp-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-exp-preset]').forEach((b) => {
+          b.classList.remove('btn-brand');
+          b.classList.add('btn-brand-outline');
+        });
+        btn.classList.remove('btn-brand-outline');
+        btn.classList.add('btn-brand');
+
+        const preset = btn.getAttribute('data-exp-preset');
+        const now = new Date();
+        if (preset === 'all') {
+          if (fromEl) fromEl.value = '';
+          if (toEl) toEl.value = '';
+        } else if (preset === 'week') {
+          const day = now.getDay(); // 0=Sun..6=Sat
+          const diffToMon = day === 0 ? -6 : 1 - day;
+          if (fromEl) fromEl.value = getLocalIsoDate(diffToMon);
+          if (toEl) toEl.value = getLocalIsoDate(0);
+        } else if (preset === '7d') {
+          if (fromEl) fromEl.value = getLocalIsoDate(-6);
+          if (toEl) toEl.value = getLocalIsoDate(0);
+        } else if (preset === 'month') {
+          const y = now.getFullYear();
+          const m = String(now.getMonth() + 1).padStart(2, '0');
+          if (fromEl) fromEl.value = `${y}-${m}-01`;
+          if (toEl) toEl.value = getLocalIsoDate(0);
+        }
+        expOffset = 0;
+        loadExpenses();
+      });
+    });
+
+    [fromEl, toEl, catEl].forEach((el) => {
+      el?.addEventListener('change', () => { expOffset = 0; loadExpenses(); });
+    });
+    searchEl?.addEventListener('input', debounce(() => { expOffset = 0; loadExpenses(); }, 300));
+    prevBtn?.addEventListener('click', () => {
+      if (expOffset >= expLimit) { expOffset -= expLimit; loadExpenses(); }
+    });
+    nextBtn?.addEventListener('click', () => { expOffset += expLimit; loadExpenses(); });
+
+    document.getElementById('openAddExpenseBtn')?.addEventListener('click', () => {
+      const form = document.getElementById('addExpenseForm');
+      form?.reset();
+      form?.classList.remove('was-validated');
+      document.getElementById('expEditId').value = '';
+      document.getElementById('addExpenseModalLabel').textContent = 'Record Expense';
+      const dateEl = document.getElementById('expDate');
+      if (dateEl) dateEl.value = getLocalIsoDate(0);
+    });
+
+    expensesBody.addEventListener('click', async (e) => {
+      const editBtn = e.target.closest('[data-edit-expense-id]');
+      if (editBtn) {
+        const id = Number(editBtn.getAttribute('data-edit-expense-id') || '0');
+        const exp = expensesById[id];
+        if (!exp) return;
+
+        document.getElementById('expEditId').value = String(exp.id);
+        document.getElementById('addExpenseModalLabel').textContent = 'Edit Expense';
+        document.getElementById('expDate').value = exp.transaction_date || getLocalIsoDate(0);
+        document.getElementById('expCategory').value = exp.category || 'Ingredients';
+        document.getElementById('expAmount').value = String(exp.amount ?? '');
+        document.getElementById('expDesc').value = exp.description || '';
+
+        const modalEl = document.getElementById('addExpenseModal');
+        if (modalEl && typeof bootstrap !== 'undefined') {
+          bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        }
+        return;
+      }
+
+      const delBtn = e.target.closest('[data-delete-expense-id]');
+      if (delBtn) {
+        const id = Number(delBtn.getAttribute('data-delete-expense-id') || '0');
+        if (!id || !window.confirm('Delete this expense record?')) return;
+        try {
+          await window.apiFetch('/api/finance/expense_delete.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ transaction_id: id }),
+          });
+          window.MardiUI?.showToast('Expense deleted.', 'success');
+          await reloadExpensesFn();
+        } catch (err) {
+          window.MardiUI?.showToast(err.message || 'Failed to delete expense.', 'error');
+        }
+      }
+    });
+
+    await loadExpenses();
   }
 }
 
@@ -271,22 +707,28 @@ async function initSettingsHealthApi() {
   const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
 
   try {
-    const health = await window.apiFetch('/api/system/health.php');
+    const [health, rep] = await Promise.all([
+      window.apiFetch('/api/system/health.php'),
+      window.apiFetch('/api/system/replication.php').catch(() => ({ count: 0, standbys: [] })),
+    ]);
     statusEl.innerHTML = `
-      <div><strong>Database:</strong> ${esc(health.database_name)} (${esc(health.node_role)})</div>
-      <div><strong>Host / Port:</strong> ${esc(health.server_addr)} : ${esc(health.server_port)}</div>
-      <div><strong>Ledger Rows:</strong> ${Number(health.ledger_row_count || 0).toLocaleString()}</div>
+      <div class="d-flex flex-wrap gap-3 small">
+        <span><strong>Node Role:</strong> ${esc(health.node_role || 'PRIMARY')}</span>
+        <span><strong>Host:</strong> ${esc(health.server_addr || 'local')}:${esc(health.server_port || 5432)}</span>
+        <span><strong>Ledger Rows:</strong> ${Number(health.ledger_row_count || 0).toLocaleString()}</span>
+        <span><strong>Standbys Streaming:</strong> ${Number(rep.count || 0)}</span>
+      </div>
     `;
   } catch (err) {
-    statusEl.innerHTML = `<span class="text-danger">${esc(err.message || 'Database health unavailable.')}</span>`;
+    statusEl.innerHTML = `<span class="small text-danger">${esc(err.message || 'Unable to load DB health.')}</span>`;
   }
 }
 
 function initStandardOwnerForms() {
   const configs = [
-    { id: 'restockForm', modalId: 'restockModal', toast: 'Inventory restock logged.' },
+    { id: 'restockForm', modalId: 'restockModal', toast: 'Inventory stock adjusted.' },
     { id: 'addInventoryItemForm', modalId: 'addInventoryItemModal', toast: 'Inventory item saved.' },
-    { id: 'addExpenseForm', modalId: 'addExpenseModal', toast: 'Expense recorded.' },
+    { id: 'addExpenseForm', modalId: 'addExpenseModal', toast: 'Expense saved.' },
     { id: 'ownerSettingsForm', modalId: null, toast: 'Settings saved successfully.' },
   ];
 
@@ -311,31 +753,34 @@ function initStandardOwnerForms() {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 inventory_item_id: itemId,
-                change_type: 'Stock_In',
+                change_type: document.getElementById('adjustChangeType')?.value || 'Stock_In',
                 quantity_change: parseFloat(document.getElementById('restockQty').value || '0'),
-                remarks: document.getElementById('restockSupplier')?.value.trim() || 'Restock',
+                remarks: document.getElementById('restockSupplier')?.value.trim() || 'Adjustment',
               }),
             });
             if (typeof reloadInventoryFn === 'function') await reloadInventoryFn();
           } catch (err) {
-            window.MardiUI?.showToast(err.message || 'Restock failed.', 'error');
+            window.MardiUI?.showToast(err.message || 'Stock adjustment failed.', 'error');
             return;
           }
         }
       }
 
       if (cfg.id === 'addInventoryItemForm' && window.apiFetch) {
+        const editId = document.getElementById('editInventoryId')?.value || '';
         try {
           await window.apiFetch('/api/inventory/save.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              id: null,
+              id: editId ? parseInt(editId, 10) : null,
               item_name: document.getElementById('newItemName').value.trim(),
               category: document.getElementById('newItemCategory').value.trim(),
               unit_of_measure: document.getElementById('newItemUnit').value.trim(),
-              current_stock: parseFloat(document.getElementById('newItemStock').value || '0'),
+              current_stock: parseFloat(document.getElementById('newItemStock')?.value || '0'),
               reorder_threshold: parseFloat(document.getElementById('newItemReorder').value || '0'),
+              unit_cost: parseFloat(document.getElementById('newItemUnitCost')?.value || '0'),
+              is_active: document.getElementById('newItemIsActive')?.checked ?? true,
             }),
           });
           if (typeof reloadInventoryFn === 'function') await reloadInventoryFn();
@@ -346,20 +791,25 @@ function initStandardOwnerForms() {
       }
 
       if (cfg.id === 'addExpenseForm' && window.apiFetch) {
+        const editId = document.getElementById('expEditId')?.value || '';
+        const endpoint = editId ? '/api/finance/expense_update.php' : '/api/finance/expense_create.php';
+        const payload = {
+          category: document.getElementById('expCategory').value,
+          description: document.getElementById('expDesc').value.trim(),
+          amount: parseFloat(document.getElementById('expAmount').value || '0'),
+          transaction_date: document.getElementById('expDate')?.value || getLocalIsoDate(0),
+        };
+        if (editId) payload.transaction_id = parseInt(editId, 10);
+
         try {
-          await window.apiFetch('/api/finance/expense_create.php', {
+          await window.apiFetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              category: document.getElementById('expCategory').value,
-              description: document.getElementById('expDesc').value.trim(),
-              amount: parseFloat(document.getElementById('expAmount').value || '0'),
-              transaction_date: new Date().toISOString().slice(0, 10),
-            }),
+            body: JSON.stringify(payload),
           });
-          await initPaymentsAndExpensesApi();
+          if (typeof reloadExpensesFn === 'function') await reloadExpensesFn();
         } catch (err) {
-          window.MardiUI?.showToast(err.message || 'Failed to record expense.', 'error');
+          window.MardiUI?.showToast(err.message || 'Failed to save expense.', 'error');
           return;
         }
       }

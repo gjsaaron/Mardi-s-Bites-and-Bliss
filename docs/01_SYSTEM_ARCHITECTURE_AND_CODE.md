@@ -112,12 +112,16 @@
 | `api/bookings/prep_sheet.php` | Endpoint / `admin` | `GET` printable/mobile event prep sheet with required consumables | `AdminBookingService::getPrepSheet()` |
 | `api/bookings/quote.php` | Endpoint / `public` | `POST` guest custom grazing quote request | `PublicBookingService::createCustomQuote()` |
 | `api/bookings/receipt_image.php` | Endpoint / `admin` | `GET` secure receipt image byte stream (`realpath` + `finfo_file`) | `AdminBookingService::getPaymentProofPath()` |
+| `api/bookings/send_receipt_email.php` | Endpoint / `public` | `POST` verifies ownership & emails official digital receipt | `PublicBookingService::trackBooking()`, `Mailer::sendPaymentReceiptEmail()` |
 | `api/bookings/track.php` | Endpoint / `public` | `GET` public reference tracker by code + phone/email | `PublicBookingService::trackBooking()` |
 | `api/bookings/update_status.php` | Endpoint / `admin` | `POST` booking lifecycle & payment verification actions | `AdminBookingService::updateBookingStatus()` |
 | `api/bookings/upload_receipt.php` | Endpoint / `public` | `POST` guest payment receipt upload via reference tracker | `PublicBookingService::uploadPaymentProof()` |
 | `api/catalog/availability.php` | Endpoint / `public` | `GET` monthly slot availability for guest booking calendar | `CatalogService::getMonthAvailability()` |
+| `api/catalog/admin_packages.php` | Endpoint / `admin` | `GET` all packages (active & inactive) with tiers | `CatalogService::getAdminPackages()` |
 | `api/catalog/packages.php` | Endpoint / `public` | `GET` active grazing sets and add-ons with tiers | `CatalogService::getCatalog()` |
+| `api/catalog/save_package.php` | Endpoint / `admin` | `POST` create or update a package and sync pax tiers | `CatalogService::savePackage()` |
 | `api/catalog/set_capacity.php` | Endpoint / `admin` | `POST` daily event capacity override (`0` = blocked) | `CalendarService::setDailyCapacity()` |
+| `api/catalog/toggle_package.php` | Endpoint / `admin` | `POST` toggle package active/inactive status | `CatalogService::togglePackageStatus()` |
 | `api/customers/detail.php` | Endpoint / `admin` | `GET` customer profile and chronological booking history | `CustomerService::getCustomerDetail()` |
 | `api/customers/list.php` | Endpoint / `admin` | `GET` paginated customer directory with repeat-only filter | `CustomerService::listCustomers()` |
 | `api/dashboard/summary.php` | Endpoint / `admin` | `GET` priority admin dashboard summary | `DashboardService::getSummary()` |
@@ -151,14 +155,14 @@
 ## 4. Detailed PHP Module Reference
 
 ### `shared/config/`
-- **`env.php`**: `loadEnv(?string $envFile = null)` (idempotent `.env` parser supporting comments, `export `, and quotes), `env(string $key, ?string $default = null)`.
-- **`config.php`**: Defines `APP_NAME`, `ROOT_PATH`, `SHARED_PATH`, `UPLOADS_PATH`, `RECEIPTS_UPLOAD_PATH`, and `BASE_URL` (from `env('BASE_URL', '/Mardi-s-Bites-and-Bliss')`).
-- **`database.php`**: `resetDbError()`, `getDbError()`, `extractPgExceptionMessage()`, `buildPgConnString(string $role)` (normalizes comma-separated `DB_HOST`/`DB_PORT` with `target_session_attrs=read-write connect_timeout=5`), `getDbConnection(string $role = 'public', bool $abortOnFailure = true)` (returns HTTP `503` JSON on failure, never `die()`), `dbQuery()`, `dbFetchAll()`, `dbFetchOne()`, `dbCallProcedure()`.
+- **`env.php`**: `loadEnv(?string $envFile = null)` (thread-safe per-request `$_ENV`/`$_SERVER` loader without `putenv()`), `env(string $key, ?string $default = null)`.
+- **`config.php`**: Sets `date_default_timezone_set('Asia/Manila')` and defines `APP_NAME`, `ROOT_PATH`, `SHARED_PATH`, `UPLOADS_PATH`, `RECEIPTS_UPLOAD_PATH`, and `BASE_URL`.
+- **`database.php`**: `resetDbError()`, `getDbError()`, `extractPgExceptionMessage()`, `buildPgConnString(string $role)` (normalizes comma-separated `DB_HOST`/`DB_PORT` with `target_session_attrs=read-write connect_timeout=5`), `getDbConnection(string $role = 'public', bool $abortOnFailure = true)` (executes `SET TIME ZONE 'Asia/Manila';` after `pg_connect()`, returns HTTP `503` JSON on failure), `dbQuery()`, `dbFetchAll()`, `dbFetchOne()`, `dbCallProcedure()`.
 
 ### `shared/helpers/`
 - **`response.php`**: `jsonSuccess()`, `jsonError()`, `requireHttpMethod()`, `getJsonBody()`.
 - **`auth_guard.php`**: `startAdminSession()` (`MBB_ADMIN_SESS`, `HttpOnly`, `SameSite=Lax`), `loginAdminSession()` (`session_regenerate_id(true)`), `logoutAdminSession()`, `getAuthenticatedAdmin()`, `requireAdminAuth()`.
-- **`validator.php`**: `normalizePhone()` (`+639...`/`639...` -> `09...`), `validateRequiredString()`, `validateOptionalString()`, `validateEmail()`, `validateDate()`, `validateTime()`, `validatePositiveInt()`, `validateNonNegativeNumber()`, `validateEnum()`, `validatePagination()`, `validateReceiptUpload()` (`finfo_file()` MIME check for JPEG/PNG/WEBP, max 5 MB).
+- **`validator.php`**: `normalizePhone()`, `validatePhone()` (canonical `09XXXXXXXXX`, rejects non-PH/invalid lengths), `validatePositiveIntRange()`, `validateRequiredString()`, `validateOptionalString()`, `validateEmail()`, `validateDate()`, `validateTime()`, `validatePositiveInt()`, `validateNonNegativeNumber()`, `validateEnum()`, `validatePagination()`, `validateReceiptUpload()` (`finfo_file()` MIME check for JPEG/PNG/WEBP, max 5 MB).
 
 ### `modules/` & `jobs/`
 - **`AuthService`** (`admin`): `login()`, `logout()`, `me()` -> `fn_get_admin_by_email`.
@@ -195,3 +199,4 @@
 3. **Notification Email Dispatch & Shortage Alerts (`01_schema.sql`, `02_indexes.sql`):** Added `'Custom_Quote'`, `'Receipt_Uploaded'`, and `'Event_Stock_Shortage'` to `notifications_notification_type_check`, plus `email_sent BOOLEAN NOT NULL DEFAULT FALSE` and partial index `idx_notifications_unsent_email` for `jobs/daily_stock_check.php`.
 4. **Native `.xlsx` Reader (`modules/import/XlsxReader.php`):** Built a zero-dependency `ZipArchive` + `SimpleXMLElement` parser supporting both `Mardis.xlsx` (`GRAZING 2026`) and standard 3-tab workbooks without requiring Composer.
 5. **HA Monitoring Functions (`04_functions.sql`):** Added `fn_get_db_node_status()` (using `pg_class.reltuples` for `< 5 ms` response) and `fn_get_replication_status()` (`pg_stat_replication`) for live failover verification.
+6. **QA Hardening & Owner CRUD:** Added `Asia/Manila` timezone enforcement in PHP & PostgreSQL, 3-day advance prep lead time (`>= today + 4 days`), strict PH `^09[0-9]{9}$` phone normalization, thread-safe `env.php` (no `putenv()`), `unit_cost` on `inventory_items`, and admin package CRUD (`fn_admin_list_packages`, `sp_admin_save_package`, `sp_admin_toggle_package_status`).

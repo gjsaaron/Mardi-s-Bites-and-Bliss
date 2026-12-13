@@ -108,6 +108,10 @@ require SHARED_PATH . '/components/navbar.php';
                                     Event Date
                                     <span class="fw-normal text-muted-brand ms-2">Selected: <strong id="selectedDateDisplay">Not selected</strong></span>
                                 </label>
+                                <div class="small text-muted-brand mb-2">
+                                    <i class="bi bi-info-circle me-1 text-golden" aria-hidden="true"></i>
+                                    Orders require at least <strong>3 days advance prep notice</strong> (earliest bookable date: <strong><?= date('M j, Y', strtotime('+4 days')) ?></strong>).
+                                </div>
                                 <input type="hidden" id="eventDate" name="event_date" required>
                                 <div class="booking-calendar-card">
                                     <div class="d-flex justify-content-between align-items-center mb-2">
@@ -263,8 +267,9 @@ require SHARED_PATH . '/components/navbar.php';
                             </div>
                             <div class="col-md-6">
                                 <label for="contactPhone" class="form-label">Mobile Number</label>
-                                <input type="tel" id="contactPhone" name="contact_phone" class="form-control" placeholder="+63 917 555 0148" required>
-                                <div class="invalid-feedback">Please enter your mobile number.</div>
+                                <input type="tel" id="contactPhone" name="contact_phone" class="form-control" maxlength="16" placeholder="09171234567 or +639171234567" required>
+                                <div class="form-text">Format: 11-digit PH mobile (09XXXXXXXXX or +639XXXXXXXXX).</div>
+                                <div class="invalid-feedback">Please enter a valid 11-digit Philippine mobile number.</div>
                             </div>
                             <div class="col-md-6">
                                 <label for="contactEmail" class="form-label">Email Address</label>

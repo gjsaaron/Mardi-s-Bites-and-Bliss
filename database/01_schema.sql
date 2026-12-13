@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS packages (
 CREATE TABLE IF NOT EXISTS package_tiers (
     id              BIGSERIAL PRIMARY KEY,
     package_id      BIGINT NOT NULL REFERENCES packages(id) ON DELETE CASCADE,
-    pax_count       INTEGER NOT NULL CHECK (pax_count > 0),
+    pax_count       INTEGER NOT NULL CHECK (pax_count > 0 AND pax_count <= 2000),
     price           NUMERIC(12,2) NOT NULL CHECK (price >= 0),
     is_active       BOOLEAN NOT NULL DEFAULT TRUE,
     CONSTRAINT uq_package_tiers_pkg_pax UNIQUE (package_id, pax_count)
@@ -64,10 +64,10 @@ CREATE TABLE IF NOT EXISTS daily_capacities (
 -- 7. Customers
 CREATE TABLE IF NOT EXISTS customers (
     id                   BIGSERIAL PRIMARY KEY,
-    full_name            VARCHAR(160) NOT NULL,
-    phone_raw            VARCHAR(40) NOT NULL,
-    phone_normalized     VARCHAR(32) NOT NULL UNIQUE,
-    email                VARCHAR(160),
+    full_name            VARCHAR(160) NOT NULL CHECK (LENGTH(TRIM(full_name)) > 0),
+    phone_raw            VARCHAR(40) NOT NULL CHECK (LENGTH(TRIM(phone_raw)) > 0),
+    phone_normalized     VARCHAR(32) NOT NULL UNIQUE CHECK (phone_normalized ~ '^09[0-9]{9}$' OR phone_normalized ~ '^(HIST|IMP)-[A-Za-z0-9-]+$'),
+    email                VARCHAR(160) CHECK (email IS NULL OR (LENGTH(TRIM(email)) > 0 AND email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$')),
     total_bookings_count INTEGER NOT NULL DEFAULT 0 CHECK (total_bookings_count >= 0),
     is_repeat_customer   BOOLEAN NOT NULL DEFAULT FALSE,
     created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -78,16 +78,16 @@ CREATE TABLE IF NOT EXISTS bookings (
     id                    BIGSERIAL PRIMARY KEY,
     reference_code        VARCHAR(32) NOT NULL UNIQUE,
     customer_id           BIGINT NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
-    event_type            VARCHAR(100) NOT NULL,
+    event_type            VARCHAR(100) NOT NULL CHECK (LENGTH(TRIM(event_type)) > 0),
     event_date            DATE NOT NULL,
     event_time            TIME,
-    event_location        TEXT NOT NULL,
+    event_location        TEXT NOT NULL CHECK (LENGTH(TRIM(event_location)) > 0 AND LENGTH(event_location) <= 1000),
     booking_source        VARCHAR(30) NOT NULL DEFAULT 'Web'
                           CHECK (booking_source IN ('Web', 'Web_Standard', 'Web_Custom_Quote', 'Manual_WalkIn_Messenger', 'Admin_Manual', 'Quote_Request', 'Excel_Import')),
     status                VARCHAR(30) NOT NULL DEFAULT 'Pending Review'
                           CHECK (status IN ('Pending Review', 'Quote Sent', 'Awaiting Down Payment', 'Confirmed', 'Completed', 'Cancelled', 'Rejected')),
-    special_requests      TEXT,
-    promo_notes           TEXT,
+    special_requests      TEXT CHECK (special_requests IS NULL OR LENGTH(special_requests) <= 2000),
+    promo_notes           TEXT CHECK (promo_notes IS NULL OR LENGTH(promo_notes) <= 2000),
     custom_package_label  VARCHAR(150),
     custom_pax_label      VARCHAR(100),
     total_price           NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (total_price >= 0),
@@ -107,7 +107,7 @@ CREATE TABLE IF NOT EXISTS booking_items (
     package_tier_id BIGINT REFERENCES package_tiers(id) ON DELETE RESTRICT,
     addon_tier_id   BIGINT REFERENCES addon_tiers(id) ON DELETE RESTRICT,
     custom_label    VARCHAR(180),
-    quantity        INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0),
+    quantity        INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0 AND quantity <= 500),
     unit_price      NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (unit_price >= 0),
     line_total      NUMERIC(12,2) GENERATED ALWAYS AS (quantity * unit_price) STORED,
     CONSTRAINT chk_booking_items_type_ref CHECK (
@@ -142,6 +142,7 @@ CREATE TABLE IF NOT EXISTS inventory_items (
     unit_of_measure   VARCHAR(40) NOT NULL,
     current_stock     NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (current_stock >= 0),
     reorder_threshold NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (reorder_threshold >= 0),
+    unit_cost         NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (unit_cost >= 0),
     is_active         BOOLEAN NOT NULL DEFAULT TRUE,
     created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -170,7 +171,7 @@ CREATE TABLE IF NOT EXISTS inventory_logs (
     resulting_stock    NUMERIC(12,2) NOT NULL CHECK (resulting_stock >= 0),
     related_booking_id BIGINT REFERENCES bookings(id) ON DELETE SET NULL,
     admin_id           BIGINT REFERENCES admins(id) ON DELETE SET NULL,
-    remarks            TEXT,
+    remarks            TEXT CHECK (remarks IS NULL OR LENGTH(remarks) <= 1000),
     created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -180,7 +181,7 @@ CREATE TABLE IF NOT EXISTS transactions_ledger (
     booking_id           BIGINT REFERENCES bookings(id) ON DELETE SET NULL,
     transaction_type     VARCHAR(20) NOT NULL CHECK (transaction_type IN ('Money_In', 'Money_Out')),
     category             VARCHAR(80) NOT NULL,
-    description          TEXT NOT NULL,
+    description          TEXT NOT NULL CHECK (LENGTH(TRIM(description)) > 0 AND LENGTH(description) <= 1000),
     amount               NUMERIC(12,2) NOT NULL CHECK (amount >= 0),
     transaction_date     DATE NOT NULL,
     recorded_by_admin_id BIGINT REFERENCES admins(id) ON DELETE SET NULL,
@@ -193,7 +194,7 @@ CREATE TABLE IF NOT EXISTS notifications (
     notification_type         VARCHAR(30) NOT NULL
                               CHECK (notification_type IN ('New_Booking', 'Custom_Quote', 'Quote_Request', 'Receipt_Uploaded', 'Payment_Uploaded', 'Low_Stock_Restock', 'Upcoming_Shortage', 'Event_Stock_Shortage')),
     title                     VARCHAR(160) NOT NULL,
-    message                   TEXT NOT NULL,
+    message                   TEXT NOT NULL CHECK (LENGTH(TRIM(message)) > 0 AND LENGTH(message) <= 2000),
     related_booking_id        BIGINT REFERENCES bookings(id) ON DELETE CASCADE,
     related_inventory_item_id BIGINT REFERENCES inventory_items(id) ON DELETE CASCADE,
     is_read                   BOOLEAN NOT NULL DEFAULT FALSE,

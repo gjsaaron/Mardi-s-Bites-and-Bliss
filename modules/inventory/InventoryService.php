@@ -26,14 +26,15 @@ class InventoryService
             ? trim((string) $query['category'])
             : null;
         $lowStockOnly = !empty($query['low_stock_only']) && $query['low_stock_only'] !== '0' && $query['low_stock_only'] !== 'false';
+        $includeInactive = !empty($query['include_inactive']) && $query['include_inactive'] !== '0' && $query['include_inactive'] !== 'false';
         $search = isset($query['search']) && trim((string) $query['search']) !== ''
             ? trim((string) $query['search'])
             : null;
         $pg = validatePagination($query, 50, 100);
 
         $rows = dbFetchAll(
-            'SELECT * FROM fn_list_inventory_items($1, $2, $3, $4, $5)',
-            [$category, $lowStockOnly ? 'true' : 'false', $search, $pg['limit'], $pg['offset']],
+            'SELECT * FROM fn_list_inventory_items($1, $2, $3, $4, $5, $6)',
+            [$category, $lowStockOnly ? 'true' : 'false', $search, $pg['limit'], $pg['offset'], $includeInactive ? 'true' : 'false'],
             'admin'
         );
 
@@ -44,8 +45,8 @@ class InventoryService
         $total = count($rows) > 0 ? (int) $rows[0]['total_count'] : 0;
         if ($total === 0 && $pg['offset'] > 0) {
             $probe = dbFetchOne(
-                'SELECT total_count FROM fn_list_inventory_items($1, $2, $3, 1, 0)',
-                [$category, $lowStockOnly ? 'true' : 'false', $search],
+                'SELECT total_count FROM fn_list_inventory_items($1, $2, $3, 1, 0, $4)',
+                [$category, $lowStockOnly ? 'true' : 'false', $search, $includeInactive ? 'true' : 'false'],
                 'admin'
             );
             $total = is_array($probe) ? (int) ($probe['total_count'] ?? 0) : 0;
@@ -57,6 +58,8 @@ class InventoryService
             'unit_of_measure'   => (string) $r['unit_of_measure'],
             'current_stock'     => (float) $r['current_stock'],
             'reorder_threshold' => (float) $r['reorder_threshold'],
+            'unit_cost'         => (float) ($r['unit_cost'] ?? 0),
+            'is_active'         => self::toBool($r['is_active'] ?? true),
             'is_low_stock'      => self::toBool($r['is_low_stock']),
             'updated_at'        => (string) $r['updated_at'],
         ], $rows);
@@ -85,10 +88,12 @@ class InventoryService
             ? validateNonNegativeNumber($input['current_stock'], 'current_stock')
             : 0.0;
         $threshold = validateNonNegativeNumber($input['reorder_threshold'] ?? 0, 'reorder_threshold');
+        $unitCost = validateNonNegativeNumber($input['unit_cost'] ?? 0, 'unit_cost');
+        $isActive = !isset($input['is_active']) || ($input['is_active'] !== false && $input['is_active'] !== 0 && $input['is_active'] !== '0' && $input['is_active'] !== 'false');
 
         $res = dbCallProcedure(
-            'CALL sp_save_inventory_item($1, $2, $3, $4, $5, $6, $7, NULL)',
-            [$id, $itemName, $category, $unit, $currentStock, $threshold, $adminId],
+            'CALL sp_save_inventory_item($1, $2, $3, $4, $5, $6, $7, $8, $9, NULL)',
+            [$id, $itemName, $category, $unit, $currentStock, $threshold, $adminId, $unitCost, $isActive ? 'true' : 'false'],
             'admin'
         );
 

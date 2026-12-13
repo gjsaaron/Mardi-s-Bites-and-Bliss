@@ -51,9 +51,10 @@ if (!function_exists('loadEnv')) {
             $rawValue = trim(substr($trimmed, $eqPos + 1));
             $value = parseEnvValue($rawValue);
 
-            if (getenv($key) === false && !array_key_exists($key, $_ENV)) {
-                putenv("{$key}={$value}");
+            if (!array_key_exists($key, $_ENV)) {
                 $_ENV[$key] = $value;
+            }
+            if (!array_key_exists($key, $_SERVER)) {
                 $_SERVER[$key] = $value;
             }
         }

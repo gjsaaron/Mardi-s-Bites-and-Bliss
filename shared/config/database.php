@@ -160,6 +160,8 @@ if (!function_exists('getDbConnection')) {
             return false;
         }
 
+        @pg_query($conn, "SET TIME ZONE 'Asia/Manila';");
+
         $connections[$normalizedRole] = $conn;
         return $conn;
     }

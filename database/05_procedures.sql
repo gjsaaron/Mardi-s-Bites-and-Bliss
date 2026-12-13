@@ -69,17 +69,24 @@ DECLARE
     v_clean_email     TEXT;
     v_clean_phone     TEXT;
 BEGIN
-    v_clean_phone := TRIM(COALESCE(p_phone_normalized, ''));
+    v_clean_phone := regexp_replace(TRIM(COALESCE(p_phone_normalized, '')), '\D+', '', 'g');
+    IF v_clean_phone ~ '^639[0-9]{9}$' THEN
+        v_clean_phone := '0' || substr(v_clean_phone, 3);
+    END IF;
     v_clean_email := NULLIF(LOWER(TRIM(COALESCE(p_email, ''))), '');
 
     IF TRIM(COALESCE(p_full_name, '')) = '' THEN
         RAISE EXCEPTION 'Full name is required.';
     END IF;
-    IF v_clean_phone = '' THEN
-        RAISE EXCEPTION 'Valid phone number is required.';
+    IF v_clean_phone !~ '^09[0-9]{9}$' THEN
+        RAISE EXCEPTION 'Phone number must be a valid 11-digit Philippine mobile number starting with 09 (or +639).';
     END IF;
     IF p_event_date IS NULL THEN
         RAISE EXCEPTION 'Event date is required.';
+    END IF;
+    IF p_event_date < ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4) THEN
+        RAISE EXCEPTION 'Bookings require at least 3 days advance prep notice. Earliest available date is %.',
+            ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4);
     END IF;
     IF TRIM(COALESCE(p_event_type, '')) = '' THEN
         RAISE EXCEPTION 'Event type is required.';
@@ -91,7 +98,11 @@ BEGIN
         RAISE EXCEPTION 'At least one package or add-on item is required.';
     END IF;
 
-    -- Check date availability
+    -- Check date availability & 3-day prep lead time
+    IF p_event_date < ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4) THEN
+        RAISE EXCEPTION 'Custom quotes require at least 3 days advance prep notice. Earliest available date is %.',
+            ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4);
+    END IF;
     PERFORM pg_advisory_xact_lock(hashtext('booking_date:' || p_event_date::TEXT));
 
     SELECT dc.max_events
@@ -123,8 +134,8 @@ BEGIN
         v_item_type := COALESCE(v_item->>'item_type', '');
         v_qty := COALESCE((v_item->>'quantity')::INTEGER, 0);
 
-        IF v_qty <= 0 THEN
-            RAISE EXCEPTION 'Item quantity must be greater than zero.';
+        IF v_qty <= 0 OR v_qty > 500 THEN
+            RAISE EXCEPTION 'Item quantity must be between 1 and 500.';
         END IF;
 
         IF v_item_type IN ('Package', 'Package_Tier') THEN
@@ -327,17 +338,24 @@ DECLARE
     v_clean_phone     TEXT;
     v_custom_label    TEXT;
 BEGIN
-    v_clean_phone := TRIM(COALESCE(p_phone_normalized, ''));
+    v_clean_phone := regexp_replace(TRIM(COALESCE(p_phone_normalized, '')), '\D+', '', 'g');
+    IF v_clean_phone ~ '^639[0-9]{9}$' THEN
+        v_clean_phone := '0' || substr(v_clean_phone, 3);
+    END IF;
     v_clean_email := NULLIF(LOWER(TRIM(COALESCE(p_email, ''))), '');
 
     IF TRIM(COALESCE(p_full_name, '')) = '' THEN
         RAISE EXCEPTION 'Full name is required.';
     END IF;
-    IF v_clean_phone = '' THEN
-        RAISE EXCEPTION 'Valid phone number is required.';
+    IF v_clean_phone !~ '^09[0-9]{9}$' THEN
+        RAISE EXCEPTION 'Phone number must be a valid 11-digit Philippine mobile number starting with 09 (or +639).';
     END IF;
     IF p_event_date IS NULL THEN
         RAISE EXCEPTION 'Event date is required.';
+    END IF;
+    IF p_event_date < ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4) THEN
+        RAISE EXCEPTION 'Bookings require at least 3 days advance prep notice. Earliest available date is %.',
+            ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4);
     END IF;
     IF TRIM(COALESCE(p_event_type, '')) = '' THEN
         RAISE EXCEPTION 'Event type is required.';
@@ -352,7 +370,11 @@ BEGIN
         RAISE EXCEPTION 'Estimated pax count/range is required.';
     END IF;
 
-    -- Check date availability
+    -- Check date availability & 3-day prep lead time
+    IF p_event_date < ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4) THEN
+        RAISE EXCEPTION 'Custom quotes require at least 3 days advance prep notice. Earliest available date is %.',
+            ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4);
+    END IF;
     PERFORM pg_advisory_xact_lock(hashtext('booking_date:' || p_event_date::TEXT));
 
     SELECT dc.max_events
@@ -644,7 +666,10 @@ DECLARE
     v_unit_price      NUMERIC(12,2);
     v_custom_label    TEXT;
 BEGIN
-    v_clean_phone := TRIM(COALESCE(p_phone_normalized, ''));
+    v_clean_phone := regexp_replace(TRIM(COALESCE(p_phone_normalized, '')), '\D+', '', 'g');
+    IF v_clean_phone ~ '^639[0-9]{9}$' THEN
+        v_clean_phone := '0' || substr(v_clean_phone, 3);
+    END IF;
     v_clean_email := NULLIF(LOWER(TRIM(COALESCE(p_email, ''))), '');
     v_total_price := COALESCE(p_total_price, 0);
     v_dp_verified := COALESCE(p_down_payment_verified, 0);
@@ -653,11 +678,15 @@ BEGIN
     IF TRIM(COALESCE(p_full_name, '')) = '' THEN
         RAISE EXCEPTION 'Full name is required.';
     END IF;
-    IF v_clean_phone = '' THEN
-        RAISE EXCEPTION 'Valid phone number is required.';
+    IF v_clean_phone !~ '^09[0-9]{9}$' THEN
+        RAISE EXCEPTION 'Phone number must be a valid 11-digit Philippine mobile number starting with 09 (or +639).';
     END IF;
     IF p_event_date IS NULL THEN
         RAISE EXCEPTION 'Event date is required.';
+    END IF;
+    IF p_event_date < ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4) THEN
+        RAISE EXCEPTION 'Bookings require at least 3 days advance prep notice. Earliest available date is %.',
+            ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4);
     END IF;
     IF TRIM(COALESCE(p_event_type, '')) = '' THEN
         RAISE EXCEPTION 'Event type is required.';
@@ -741,8 +770,8 @@ BEGIN
     LOOP
         v_item_type := COALESCE(v_item->>'item_type', '');
         v_qty := COALESCE((v_item->>'quantity')::INTEGER, 0);
-        IF v_qty <= 0 THEN
-            RAISE EXCEPTION 'Item quantity must be greater than zero.';
+        IF v_qty <= 0 OR v_qty > 500 THEN
+            RAISE EXCEPTION 'Item quantity must be between 1 and 500.';
         END IF;
 
         IF v_item_type IN ('Package', 'Package_Tier') THEN
@@ -1065,6 +1094,7 @@ $$;
 -- ============================================================================
 
 -- 7. Create or Update Consumable Inventory Item
+DROP PROCEDURE IF EXISTS sp_save_inventory_item(BIGINT, TEXT, TEXT, TEXT, NUMERIC, NUMERIC, BIGINT, BIGINT);
 CREATE OR REPLACE PROCEDURE sp_save_inventory_item(
     p_id                        BIGINT,
     p_item_name                 TEXT,
@@ -1073,6 +1103,8 @@ CREATE OR REPLACE PROCEDURE sp_save_inventory_item(
     p_current_stock             NUMERIC,
     p_reorder_threshold         NUMERIC,
     p_admin_id                  BIGINT,
+    p_unit_cost                 NUMERIC DEFAULT 0,
+    p_is_active                 BOOLEAN DEFAULT TRUE,
     INOUT o_inventory_item_id   BIGINT DEFAULT NULL
 )
 LANGUAGE plpgsql
@@ -1085,6 +1117,8 @@ DECLARE
     v_unit      TEXT := TRIM(COALESCE(p_unit_of_measure, ''));
     v_stock     NUMERIC(12,2) := COALESCE(p_current_stock, 0);
     v_threshold NUMERIC(12,2) := COALESCE(p_reorder_threshold, 0);
+    v_cost      NUMERIC(12,2) := COALESCE(p_unit_cost, 0);
+    v_active    BOOLEAN := COALESCE(p_is_active, TRUE);
     v_item_id   BIGINT;
 BEGIN
     IF v_name = '' THEN
@@ -1102,6 +1136,9 @@ BEGIN
     IF v_threshold < 0 THEN
         RAISE EXCEPTION 'Reorder threshold cannot be negative.';
     END IF;
+    IF v_cost < 0 THEN
+        RAISE EXCEPTION 'Unit cost cannot be negative.';
+    END IF;
 
     IF EXISTS (
         SELECT 1 FROM inventory_items ii
@@ -1112,8 +1149,8 @@ BEGIN
     END IF;
 
     IF p_id IS NULL THEN
-        INSERT INTO inventory_items (item_name, category, unit_of_measure, current_stock, reorder_threshold, is_active)
-        VALUES (v_name, v_category, v_unit, v_stock, v_threshold, TRUE)
+        INSERT INTO inventory_items (item_name, category, unit_of_measure, current_stock, reorder_threshold, unit_cost, is_active)
+        VALUES (v_name, v_category, v_unit, v_stock, v_threshold, v_cost, v_active)
         RETURNING id INTO v_item_id;
 
         IF v_stock > 0 THEN
@@ -1125,7 +1162,9 @@ BEGIN
            SET item_name         = v_name,
                category          = v_category,
                unit_of_measure   = v_unit,
-               reorder_threshold = v_threshold
+               reorder_threshold = v_threshold,
+               unit_cost         = v_cost,
+               is_active         = v_active
          WHERE id = p_id
         RETURNING id INTO v_item_id;
 
@@ -1810,5 +1849,125 @@ BEGIN
     o_imported_customers := v_imp_cust;
     o_imported_stock     := v_imp_stock;
     o_imported_expenses  := v_imp_exp;
+END;
+$$;
+
+
+-- ============================================================================
+-- QA Fix #4: Admin Package Create / Update / Toggle Procedures
+-- ============================================================================
+
+-- 18. Create or Update Package and Sync Package Tiers
+CREATE OR REPLACE PROCEDURE sp_admin_save_package(
+    p_id              BIGINT,
+    p_name            TEXT,
+    p_description     TEXT,
+    p_inclusions_text TEXT,
+    p_is_active       BOOLEAN,
+    p_tiers_json      JSONB,
+    INOUT o_package_id BIGINT DEFAULT NULL
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_name       TEXT := TRIM(COALESCE(p_name, ''));
+    v_desc       TEXT := TRIM(COALESCE(p_description, ''));
+    v_inclusions TEXT := TRIM(COALESCE(p_inclusions_text, ''));
+    v_active     BOOLEAN := COALESCE(p_is_active, TRUE);
+    v_pkg_id     BIGINT;
+    v_tier       JSONB;
+    v_pax        INTEGER;
+    v_price      NUMERIC(12,2);
+    v_kept_pax   INTEGER[] := ARRAY[]::INTEGER[];
+BEGIN
+    IF v_name = '' THEN
+        RAISE EXCEPTION 'Package name is required.';
+    END IF;
+    IF p_tiers_json IS NULL OR jsonb_typeof(p_tiers_json) <> 'array' OR jsonb_array_length(p_tiers_json) = 0 THEN
+        RAISE EXCEPTION 'At least one pax tier is required.';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM packages p
+        WHERE LOWER(p.name) = LOWER(v_name)
+          AND (p_id IS NULL OR p.id <> p_id)
+    ) THEN
+        RAISE EXCEPTION 'A package named "%" already exists.', v_name;
+    END IF;
+
+    IF p_id IS NULL THEN
+        INSERT INTO packages (name, description, inclusions_text, is_active)
+        VALUES (v_name, v_desc, v_inclusions, v_active)
+        RETURNING id INTO v_pkg_id;
+    ELSE
+        UPDATE packages
+           SET name            = v_name,
+               description     = v_desc,
+               inclusions_text = v_inclusions,
+               is_active       = v_active
+         WHERE id = p_id
+        RETURNING id INTO v_pkg_id;
+
+        IF v_pkg_id IS NULL THEN
+            RAISE EXCEPTION 'Package ID % not found.', p_id;
+        END IF;
+    END IF;
+
+    FOR v_tier IN SELECT * FROM jsonb_array_elements(p_tiers_json)
+    LOOP
+        v_pax   := COALESCE((v_tier->>'pax_count')::INTEGER, 0);
+        v_price := COALESCE((v_tier->>'price')::NUMERIC(12,2), -1);
+
+        IF v_pax <= 0 OR v_pax > 2000 THEN
+            RAISE EXCEPTION 'Tier pax_count must be between 1 and 2000.';
+        END IF;
+        IF v_price < 0 THEN
+            RAISE EXCEPTION 'Tier price cannot be negative.';
+        END IF;
+
+        v_kept_pax := array_append(v_kept_pax, v_pax);
+
+        INSERT INTO package_tiers (package_id, pax_count, price, is_active)
+        VALUES (v_pkg_id, v_pax, v_price, TRUE)
+        ON CONFLICT (package_id, pax_count) DO UPDATE
+        SET price     = EXCLUDED.price,
+            is_active = TRUE;
+    END LOOP;
+
+    -- Deactivate tiers removed from the submitted list (preserves FK history on booking_items)
+    UPDATE package_tiers
+       SET is_active = FALSE
+     WHERE package_id = v_pkg_id
+       AND NOT (pax_count = ANY(v_kept_pax));
+
+    o_package_id := v_pkg_id;
+END;
+$$;
+
+-- 19. Toggle Package Active Status
+CREATE OR REPLACE PROCEDURE sp_admin_toggle_package_status(
+    p_id              BIGINT,
+    p_is_active       BOOLEAN,
+    INOUT o_is_active BOOLEAN DEFAULT NULL
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_updated BOOLEAN;
+BEGIN
+    UPDATE packages
+       SET is_active = COALESCE(p_is_active, NOT is_active)
+     WHERE id = p_id
+    RETURNING is_active INTO v_updated;
+
+    IF v_updated IS NULL THEN
+        RAISE EXCEPTION 'Package ID % not found.', p_id;
+    END IF;
+
+    o_is_active := v_updated;
 END;
 $$;

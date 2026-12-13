@@ -53,6 +53,20 @@ class PublicBookingService
     }
 
     /**
+     * Enforce minimum 3-day advance prep lead time in Asia/Manila (today + 4 days).
+     */
+    private static function assertMinimumPrepLeadTime(string $eventDate): void
+    {
+        $tz = new DateTimeZone('Asia/Manila');
+        $earliest = (new DateTimeImmutable('today', $tz))->modify('+4 days')->format('Y-m-d');
+        if ($eventDate < $earliest) {
+            throw new InvalidArgumentException(
+                "Bookings require at least 3 days advance prep notice. Earliest available date is {$earliest}."
+            );
+        }
+    }
+
+    /**
      * Create a standard guest booking (with optional down-payment receipt).
      *
      * @param array<string, mixed> $input
@@ -63,14 +77,12 @@ class PublicBookingService
     {
         $fullName = validateRequiredString($input, 'full_name', 'Full name', 160);
         $phoneRaw = validateRequiredString($input, 'phone', 'Phone number', 40);
-        $phoneNormalized = normalizePhone($phoneRaw);
-        if (strlen($phoneNormalized) < 10) {
-            throw new InvalidArgumentException('Phone number must contain at least 10 digits.');
-        }
+        $phoneNormalized = validatePhone($phoneRaw);
 
         $email = validateEmail($input['email'] ?? null, false);
         $eventType = validateRequiredString($input, 'event_type', 'Event type', 100);
         $eventDate = validateDate((string) ($input['event_date'] ?? ''), 'Event date');
+        self::assertMinimumPrepLeadTime($eventDate);
         $eventTime = validateTime($input['event_time'] ?? null);
         $eventLocation = validateRequiredString($input, 'event_location', 'Event location', 1000);
         $specialRequests = validateOptionalString($input, 'special_requests', 2000);
@@ -89,7 +101,7 @@ class PublicBookingService
                 throw new InvalidArgumentException('Each booking item must be an object.');
             }
             $itemType = validateEnum($item['item_type'] ?? '', ['Package', 'Package_Tier', 'Addon', 'Addon_Tier'], 'Item type');
-            $qty = validatePositiveInt($item['quantity'] ?? 0, 'Item quantity');
+            $qty = validatePositiveIntRange($item['quantity'] ?? 0, 'Item quantity', 1, 500);
 
             if (in_array($itemType, ['Package', 'Package_Tier'], true)) {
                 $tierId = validatePositiveInt($item['package_tier_id'] ?? 0, 'Package tier ID');
@@ -180,14 +192,12 @@ class PublicBookingService
     {
         $fullName = validateRequiredString($input, 'full_name', 'Full name', 160);
         $phoneRaw = validateRequiredString($input, 'phone', 'Phone number', 40);
-        $phoneNormalized = normalizePhone($phoneRaw);
-        if (strlen($phoneNormalized) < 10) {
-            throw new InvalidArgumentException('Phone number must contain at least 10 digits.');
-        }
+        $phoneNormalized = validatePhone($phoneRaw);
 
         $email = validateEmail($input['email'] ?? null, false);
         $eventType = validateRequiredString($input, 'event_type', 'Event type', 100);
         $eventDate = validateDate((string) ($input['event_date'] ?? ''), 'Event date');
+        self::assertMinimumPrepLeadTime($eventDate);
         $eventTime = validateTime($input['event_time'] ?? null);
         $eventLocation = validateRequiredString($input, 'event_location', 'Event location', 1000);
         $customPackageLabel = validateRequiredString($input, 'custom_package_label', 'Custom package description', 150);

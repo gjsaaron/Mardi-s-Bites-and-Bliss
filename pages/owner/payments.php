@@ -74,10 +74,50 @@ require SHARED_PATH . '/components/sidebar.php';
 <section aria-labelledby="pay-expenses-heading">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 id="pay-expenses-heading" class="h4 mb-0">Recent Expenses</h2>
-        <button type="button" class="btn btn-brand btn-sm-touch" data-bs-toggle="modal" data-bs-target="#addExpenseModal">
+        <button type="button" class="btn btn-brand btn-sm-touch" id="openAddExpenseBtn" data-bs-toggle="modal" data-bs-target="#addExpenseModal">
             <i class="bi bi-plus-lg" aria-hidden="true"></i>
             <span>Add Expense</span>
         </button>
+    </div>
+
+    <!-- Expense Filters -->
+    <div class="owner-section-card p-3 mb-3">
+        <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Expense date presets">
+            <button type="button" class="btn btn-brand btn-sm-touch" data-exp-preset="all">All</button>
+            <button type="button" class="btn btn-brand-outline btn-sm-touch" data-exp-preset="week">This Week</button>
+            <button type="button" class="btn btn-brand-outline btn-sm-touch" data-exp-preset="7d">Last 7 Days</button>
+            <button type="button" class="btn btn-brand-outline btn-sm-touch" data-exp-preset="month">This Month</button>
+        </div>
+        <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-3">
+                <label for="expFilterFrom" class="form-label small mb-1">From</label>
+                <input type="date" id="expFilterFrom" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-3">
+                <label for="expFilterTo" class="form-label small mb-1">To</label>
+                <input type="date" id="expFilterTo" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-3">
+                <label for="expFilterCategory" class="form-label small mb-1">Category</label>
+                <select id="expFilterCategory" class="form-select form-select-sm">
+                    <option value="">All Categories</option>
+                    <option value="Ingredients">Ingredients</option>
+                    <option value="Packaging">Packaging</option>
+                    <option value="Florals">Florals</option>
+                    <option value="Transport">Transport</option>
+                    <option value="Equipment">Equipment</option>
+                    <option value="Consumables">Consumables</option>
+                    <option value="Labor">Labor</option>
+                    <option value="Utilities">Utilities</option>
+                    <option value="Equipment Maintenance">Equipment Maintenance</option>
+                    <option value="Customer Refund">Customer Refund</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label for="expFilterSearch" class="form-label small mb-1">Search</label>
+                <input type="search" id="expFilterSearch" class="form-control form-control-sm" placeholder="Description or category...">
+            </div>
+        </div>
     </div>
 
     <div class="brand-table-wrap">
@@ -88,27 +128,41 @@ require SHARED_PATH . '/components/sidebar.php';
                     <th>Category</th>
                     <th>Description</th>
                     <th>Amount</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody id="payExpensesBody">
                 <tr>
-                    <td colspan="4" class="text-center text-muted-brand py-4">Loading expenses...</td>
+                    <td colspan="5" class="text-center text-muted-brand py-4">Loading expenses...</td>
                 </tr>
             </tbody>
         </table>
     </div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+        <div class="small text-muted-brand" id="expPaginationInfo">Showing 0 expenses</div>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-brand-outline btn-sm-touch" id="expPrevBtn" disabled>Previous</button>
+            <button type="button" class="btn btn-brand-outline btn-sm-touch" id="expNextBtn" disabled>Next</button>
+        </div>
+    </div>
 </section>
 
-<!-- Add Expense Modal -->
+<!-- Add / Edit Expense Modal -->
 <div class="modal fade brand-modal" id="addExpenseModal" tabindex="-1" aria-labelledby="addExpenseModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <form id="addExpenseForm" novalidate>
+                <input type="hidden" id="expEditId" value="">
                 <div class="modal-header">
                     <h2 class="modal-title h5 mb-0" id="addExpenseModalLabel">Record Expense</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body d-flex flex-column gap-3">
+                    <div>
+                        <label for="expDate" class="form-label">Transaction Date</label>
+                        <input type="date" id="expDate" class="form-control" value="<?= date('Y-m-d') ?>" required>
+                    </div>
                     <div>
                         <label for="expCategory" class="form-label">Category</label>
                         <select id="expCategory" class="form-select" required>
@@ -117,15 +171,19 @@ require SHARED_PATH . '/components/sidebar.php';
                             <option value="Florals">Florals</option>
                             <option value="Transport">Transport</option>
                             <option value="Equipment">Equipment</option>
+                            <option value="Consumables">Consumables</option>
+                            <option value="Labor">Labor</option>
+                            <option value="Utilities">Utilities</option>
+                            <option value="Equipment Maintenance">Equipment Maintenance</option>
                         </select>
                     </div>
                     <div>
                         <label for="expAmount" class="form-label">Amount (₱)</label>
-                        <input type="number" id="expAmount" class="form-control" min="1" step="0.01" placeholder="1500" required>
+                        <input type="number" id="expAmount" class="form-control" min="0.01" step="0.01" placeholder="1500" required>
                     </div>
                     <div>
                         <label for="expDesc" class="form-label">Description</label>
-                        <input type="text" id="expDesc" class="form-control" placeholder="e.g. Fresh strawberries &amp; crackers" required>
+                        <input type="text" id="expDesc" class="form-control" maxlength="1000" placeholder="e.g. Fresh strawberries &amp; crackers" required>
                     </div>
                 </div>
                 <div class="modal-footer">

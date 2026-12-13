@@ -5,6 +5,8 @@
 
 require_once __DIR__ . '/env.php';
 
+date_default_timezone_set('Asia/Manila');
+
 define('APP_NAME', "Mardi's Bites & Bliss");
 define('APP_TAGLINE', 'Artisanal Grazing Tables & Curated Spreads');
 define('ROOT_PATH', dirname(__DIR__, 2));

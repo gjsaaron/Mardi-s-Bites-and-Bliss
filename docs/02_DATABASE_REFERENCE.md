@@ -6,15 +6,15 @@
 | :-: | :--- | :--- | :--- | :--- |
 | 1 | `admins` | Admin user accounts & bcrypt hashes | PK: `id` | `email` UNIQUE; `is_active` DEFAULT TRUE |
 | 2 | `packages` | Grazing package sets (Set A–C, Street Foods, Kakanin, Charcuterie) | PK: `id` | `name` UNIQUE; `is_active` DEFAULT TRUE |
-| 3 | `package_tiers` | Pax tiers (`50`/`100`/`150`/`200`) & prices per package | PK: `id`; FK: `package_id -> packages(id)` | `pax_count > 0`, `price >= 0`, `UNIQUE (package_id, pax_count)` |
+| 3 | `package_tiers` | Pax tiers (`50`/`100`/`150`/`200`) & prices per package | PK: `id`; FK: `package_id -> packages(id)` | `pax_count > 0 AND <= 2000`, `price >= 0`, `UNIQUE (package_id, pax_count)` |
 | 4 | `addons` | Optional add-ons (Donut Wall, Audio Guestbook) | PK: `id` | `name` UNIQUE |
 | 5 | `addon_tiers` | Pax/rental tiers & prices per add-on | PK: `id`; FK: `addon_id -> addons(id)` | `price >= 0`, `UNIQUE (addon_id, pax_label)` |
 | 6 | `daily_capacities` | Per-date max event slot overrides (`0` = blocked) | PK: `calendar_date` | `max_events >= 0` DEFAULT 3 |
-| 7 | `customers` | Deduplicated client profiles & repeat-customer stats | PK: `id` | `phone_normalized` UNIQUE; `total_bookings_count >= 0` |
+| 7 | `customers` | Deduplicated client profiles & repeat-customer stats | PK: `id` | `phone_normalized` UNIQUE (`^09[0-9]{9}$` or `^(HIST\|IMP)-`); email format CHECK; `total_bookings_count >= 0` |
 | 8 | `bookings` | Master event bookings & quote requests | PK: `id`; FK: `customer_id -> customers(id)` | `reference_code` UNIQUE; `booking_source` & `status` CHECKs; `balance_due GENERATED ALWAYS AS (GREATEST(total_price - amount_paid_total, 0)) STORED` |
-| 9 | `booking_items` | Line items (Package, Addon, Custom) per booking | PK: `id`; FKs: `booking_id`, `package_tier_id`, `addon_tier_id` | `quantity > 0`, `unit_price >= 0`; `chk_booking_items_type_ref`; `line_total GENERATED ALWAYS AS (quantity * unit_price) STORED` |
+| 9 | `booking_items` | Line items (Package, Addon, Custom) per booking | PK: `id`; FKs: `booking_id`, `package_tier_id`, `addon_tier_id` | `quantity > 0 AND <= 500`, `unit_price >= 0`; `chk_booking_items_type_ref`; `line_total GENERATED ALWAYS AS (quantity * unit_price) STORED` |
 | 10 | `payment_proofs` | Uploaded GCash/bank receipt images & verification state | PK: `id`; FKs: `booking_id`, `verified_by_admin_id -> admins(id)` | `payment_stage IN ('Down_Payment','Full_Balance')`; `verification_status IN ('Pending','Verified','Rejected')`; `amount_claimed > 0` |
-| 11 | `inventory_items` | Consumable supplies & reorder thresholds | PK: `id` | `item_name` UNIQUE; `current_stock >= 0`; `reorder_threshold >= 0` |
+| 11 | `inventory_items` | Consumable supplies, unit costs & reorder thresholds | PK: `id` | `item_name` UNIQUE; `current_stock >= 0`; `reorder_threshold >= 0`; `unit_cost >= 0` |
 | 12 | `package_consumable_mappings` | Bill-of-materials mapping tiers to consumables | PK: `id`; FKs: `package_tier_id`, `addon_tier_id`, `inventory_item_id` | `required_quantity > 0`; `chk_mapping_tier_xor` (Package XOR Addon) |
 | 13 | `inventory_logs` | Immutable stock movement audit trail | PK: `id`; FKs: `inventory_item_id`, `related_booking_id`, `admin_id` | `change_type IN ('Stock_In','Manual_Usage','Spoilage_Adjustment','Event_Deduction','Initial_Import')`; `resulting_stock >= 0` |
 | 14 | `transactions_ledger` | Cash-flow ledger (`1,000,000+` row scale target) | PK: `id`; FKs: `booking_id`, `recorded_by_admin_id` | `transaction_type IN ('Money_In','Money_Out')`; `amount >= 0` |
@@ -78,7 +78,7 @@
 
 ---
 
-## 4. Stored Functions Catalog (26 `fn_*` Functions)
+## 4. Stored Functions Catalog (27 `fn_*` Functions)
 
 All functions are defined with `SECURITY DEFINER SET search_path = public, pg_temp`.
 
@@ -110,10 +110,11 @@ All functions are defined with `SECURITY DEFINER SET search_path = public, pg_te
 | `fn_list_ledger(p_type text, p_category text, p_date_from date, p_date_to date, p_search text, p_limit integer, p_offset integer)` | `admin` | Paginated `transactions_ledger` + `total_count` | `FinanceService::listLedger()` |
 | `fn_export_report_rows(p_report_type text, p_date_from date, p_date_to date, p_limit integer)` | `admin` | Tabular `row_data` JSONB for CSV streaming | `ReportService::buildCsv()` |
 | `fn_get_replication_status()` | `admin` | `pg_stat_replication` rows (`client_addr`, `state`, `replay_lag_ms`, etc.) | `SystemService::getReplicationStatus()` |
+| `fn_admin_list_packages()` | `admin` | All packages (active & inactive) + nested `tiers` JSONB | `CatalogService::getAdminPackages()` |
 
 ---
 
-## 5. Stored Procedures Catalog (17 `sp_*` Procedures)
+## 5. Stored Procedures Catalog (19 `sp_*` Procedures)
 
 All procedures are defined with `SECURITY DEFINER SET search_path = public, pg_temp` and execute atomically without internal `COMMIT`/`ROLLBACK`.
 
@@ -136,6 +137,8 @@ All procedures are defined with `SECURITY DEFINER SET search_path = public, pg_t
 | `sp_update_expense(..., INOUT o_transaction_id)` | `admin` | Enforces `transaction_type = 'Money_Out' AND booking_id IS NULL` | `FinanceService::updateExpense()` |
 | `sp_delete_expense(p_transaction_id, INOUT o_deleted)` | `admin` | Enforces `transaction_type = 'Money_Out' AND booking_id IS NULL` | `FinanceService::deleteExpense()` |
 | `sp_import_historical_batch(..., INOUT o_imported_bookings, INOUT o_skipped_duplicates, INOUT o_imported_customers, INOUT o_imported_stock, INOUT o_imported_expenses)` | `admin` | Deduplicates bookings, sets past dates to `Completed`, upserts stock, inserts expenses | `ExcelImportService::commit()` |
+| `sp_admin_save_package(..., INOUT o_package_id)` | `admin` | Validates name, `pax_count` (`1..2000`), `price >= 0`; syncs `package_tiers` | `CatalogService::savePackage()` |
+| `sp_admin_toggle_package_status(p_id, p_is_active, INOUT o_is_active)` | `admin` | Updates `packages.is_active` | `CatalogService::togglePackageStatus()` |
 
 ---
 

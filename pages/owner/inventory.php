@@ -20,18 +20,42 @@ require SHARED_PATH . '/components/sidebar.php';
 ?>
 
 <!-- Filter & Restock Header -->
-<section class="owner-section-card p-3 p-md-4 mb-4 d-flex flex-wrap justify-content-between align-items-end gap-3" aria-label="Inventory controls">
-    <div>
-        <label for="inventoryStatusFilter" class="form-label">Filter Stock Level</label>
-        <select id="inventoryStatusFilter" class="form-select">
-            <option value="all">All Items</option>
-            <option value="low-only">Low Stock &amp; Out of Stock Only</option>
-        </select>
+<section class="owner-section-card p-3 p-md-4 mb-4" aria-label="Inventory controls">
+    <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-4">
+            <label for="inventorySearchInput" class="form-label small mb-1">Search Item</label>
+            <input type="search" id="inventorySearchInput" class="form-control" placeholder="Search item name or category...">
+        </div>
+        <div class="col-6 col-md-3">
+            <label for="inventoryCategoryFilter" class="form-label small mb-1">Category</label>
+            <select id="inventoryCategoryFilter" class="form-select">
+                <option value="">All Categories</option>
+                <option value="Tableware">Tableware</option>
+                <option value="Utensils">Utensils</option>
+                <option value="Packaging">Packaging</option>
+                <option value="Styling">Styling</option>
+                <option value="Hygiene">Hygiene</option>
+                <option value="Ingredients">Ingredients</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-3">
+            <label for="inventoryStatusFilter" class="form-label small mb-1">Stock Level</label>
+            <select id="inventoryStatusFilter" class="form-select">
+                <option value="all">All Items</option>
+                <option value="low-only">Low Stock &amp; Out of Stock Only</option>
+            </select>
+        </div>
+        <div class="col-12 col-md-2 d-grid">
+            <button type="button" class="btn btn-brand" id="openAddInventoryBtn" data-bs-toggle="modal" data-bs-target="#addInventoryItemModal">
+                <i class="bi bi-plus-circle" aria-hidden="true"></i>
+                <span>Add Item</span>
+            </button>
+        </div>
     </div>
-    <button type="button" class="btn btn-brand" data-bs-toggle="modal" data-bs-target="#addInventoryItemModal">
-        <i class="bi bi-plus-circle" aria-hidden="true"></i>
-        <span>Add Inventory Item</span>
-    </button>
+    <div class="form-check form-switch mt-3">
+        <input class="form-check-input" type="checkbox" id="inventoryIncludeInactive">
+        <label class="form-check-label small" for="inventoryIncludeInactive">Show inactive items</label>
+    </div>
 </section>
 
 <!-- Stock Table -->
@@ -42,60 +66,70 @@ require SHARED_PATH . '/components/sidebar.php';
                 <th>Item</th>
                 <th>Category</th>
                 <th>Quantity</th>
+                <th>Unit Cost</th>
                 <th>Reorder Level</th>
                 <th>Status</th>
-                <th>Action</th>
+                <th>Actions</th>
             </tr>
         </thead>
         <tbody id="inventoryTableBody">
             <tr>
-                <td colspan="6" class="text-center text-muted-brand py-4">Loading inventory...</td>
+                <td colspan="7" class="text-center text-muted-brand py-4">Loading inventory...</td>
             </tr>
         </tbody>
     </table>
 </div>
 
 <div id="inventoryEmptyState" class="d-none mt-4">
-    <?= render_empty_state('No Matching Stock Items', 'All items in this filter look good.', 'bi-box-seam') ?>
+    <?= render_empty_state('No Matching Stock Items', 'Try adjusting your search or filter criteria.', 'bi-box-seam') ?>
 </div>
 
-<!-- Restock Modal -->
+<!-- Adjust Stock Modal (Stock In / Manual Usage / Spoilage) -->
 <div class="modal fade brand-modal" id="restockModal" tabindex="-1" aria-labelledby="restockModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <form id="restockForm" novalidate>
                 <div class="modal-header">
-                    <h2 class="modal-title h5 mb-0" id="restockModalLabel">Restock Inventory</h2>
+                    <h2 class="modal-title h5 mb-0" id="restockModalLabel">Adjust Inventory Stock</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body d-flex flex-column gap-3">
                     <div>
                         <label for="restockItemName" class="form-label">Item Name</label>
-                        <input type="text" id="restockItemName" class="form-control" placeholder="e.g. Brie Cheese Wheel (250g)" required>
+                        <input type="text" id="restockItemName" class="form-control" readonly>
                     </div>
                     <div>
-                        <label for="restockQty" class="form-label">Quantity Added</label>
-                        <input type="number" id="restockQty" class="form-control" min="1" value="6" required>
+                        <label for="adjustChangeType" class="form-label">Adjustment Type</label>
+                        <select id="adjustChangeType" class="form-select" required>
+                            <option value="Stock_In">Stock In (+)</option>
+                            <option value="Manual_Usage">Manual Usage (-)</option>
+                            <option value="Spoilage_Adjustment">Spoilage / Damage (-)</option>
+                        </select>
                     </div>
                     <div>
-                        <label for="restockSupplier" class="form-label">Supplier / Note (Optional)</label>
-                        <input type="text" id="restockSupplier" class="form-control" placeholder="e.g. S&R / Santi's Deli">
+                        <label for="restockQty" class="form-label">Quantity</label>
+                        <input type="number" id="restockQty" class="form-control" min="0.01" step="0.01" value="6" required>
+                    </div>
+                    <div>
+                        <label for="restockSupplier" class="form-label">Remarks / Supplier (Optional)</label>
+                        <input type="text" id="restockSupplier" class="form-control" maxlength="1000" placeholder="e.g. S&amp;R / Event prep">
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-brand-outline btn-sm-touch" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-brand btn-sm-touch">Save Restock</button>
+                    <button type="submit" class="btn btn-brand btn-sm-touch">Save Adjustment</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
-<!-- Add Inventory Item Modal -->
+<!-- Add / Edit Inventory Item Modal -->
 <div class="modal fade brand-modal" id="addInventoryItemModal" tabindex="-1" aria-labelledby="addInventoryItemModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <form id="addInventoryItemForm" novalidate>
+                <input type="hidden" id="editInventoryId" value="">
                 <div class="modal-header">
                     <h2 class="modal-title h5 mb-0" id="addInventoryItemModalLabel">Add Inventory Item</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -103,27 +137,35 @@ require SHARED_PATH . '/components/sidebar.php';
                 <div class="modal-body d-flex flex-column gap-3">
                     <div>
                         <label for="newItemName" class="form-label">Item Name</label>
-                        <input type="text" id="newItemName" class="form-control" placeholder="e.g. Brie Cheese Wheel" required>
+                        <input type="text" id="newItemName" class="form-control" maxlength="150" placeholder="e.g. Brie Cheese Wheel" required>
                     </div>
                     <div class="row g-2">
                         <div class="col-6">
                             <label for="newItemCategory" class="form-label">Category</label>
-                            <input type="text" id="newItemCategory" class="form-control" placeholder="Cheese" required>
+                            <input type="text" id="newItemCategory" class="form-control" maxlength="80" placeholder="Packaging" required>
                         </div>
                         <div class="col-6">
                             <label for="newItemUnit" class="form-label">Unit</label>
-                            <input type="text" id="newItemUnit" class="form-control" placeholder="pcs / kg / packs" required>
+                            <input type="text" id="newItemUnit" class="form-control" maxlength="40" placeholder="pcs / kg / packs" required>
                         </div>
                     </div>
                     <div class="row g-2">
-                        <div class="col-6">
+                        <div class="col-4" id="newItemStockWrap">
                             <label for="newItemStock" class="form-label">Initial Stock</label>
                             <input type="number" step="0.01" min="0" id="newItemStock" class="form-control" value="10" required>
                         </div>
-                        <div class="col-6">
-                            <label for="newItemReorder" class="form-label">Reorder Threshold</label>
+                        <div class="col-4">
+                            <label for="newItemReorder" class="form-label">Reorder Level</label>
                             <input type="number" step="0.01" min="0" id="newItemReorder" class="form-control" value="3" required>
                         </div>
+                        <div class="col-4">
+                            <label for="newItemUnitCost" class="form-label">Unit Cost (₱)</label>
+                            <input type="number" step="0.01" min="0" id="newItemUnitCost" class="form-control" value="0" required>
+                        </div>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="newItemIsActive" checked>
+                        <label class="form-check-label" for="newItemIsActive">Item Active</label>
                     </div>
                 </div>
                 <div class="modal-footer">

@@ -19,6 +19,7 @@
 | FR-04 | `POST` | `/api/bookings/quote.php` | `JSON`: `full_name`, `phone`, `email`, `event_type`, `event_date`, `event_time` (opt), `event_location`, `custom_package_label`, `custom_pax_label`, `special_requests` | `{ reference_code, status: "Pending Review" }` |
 | FR-05 | `GET` | `/api/bookings/track.php` | `?reference_code=MBB-...&contact=09...` *(phone or email)* | `{ reference_code, status, event_type, event_date, event_time, event_location, special_requests, promo_notes, total_price, down_payment_verified, amount_paid_total, balance_due, is_fully_paid, items: [...], proofs: [...] }` |
 | FR-05 | `POST` | `/api/bookings/upload_receipt.php` | `FormData`: `reference_code`, `contact`, `payment_stage` (`Down_Payment`\|`Full_Balance`), `amount_claimed`, `reference_number`, `receipt_file` | `{ proof_id, verification_status: "Pending" }` |
+| FR-05 | `POST` | `/api/bookings/send_receipt_email.php` | `JSON`: `reference_code`, `contact` | `{ sent: true, email }` |
 
 ---
 
@@ -48,6 +49,9 @@
 | :--- | :--- | :--- | :--- | :--- |
 | FR-07 | `GET` | `/api/bookings/calendar.php` | `?year=2026&month=12` | `{ days: [{ date, max_events, capacity_note, confirmed_count, pending_count, events: [...] }] }` |
 | FR-07 | `POST` | `/api/catalog/set_capacity.php` | `JSON`: `calendar_date`, `max_events` (`0` = blocked), `note` (opt) | `{ calendar_date, max_events, note }` |
+| FR-07 | `GET` | `/api/catalog/admin_packages.php` | *(none)* | `{ packages: [{ id, name, description, inclusions_text, is_active, sort_order, tiers: [...] }] }` |
+| FR-07 | `POST` | `/api/catalog/save_package.php` | `JSON`: `id` (null to create, int to update), `name`, `description`, `inclusions_text`, `is_active`, `tiers: [{ pax_count, price }]` | `{ package_id }` |
+| FR-07 | `POST` | `/api/catalog/toggle_package.php` | `JSON`: `package_id`, `is_active` (opt) | `{ package_id, is_active }` |
 | FR-09 | `GET` | `/api/bookings/admin_list.php` | `?status=&date_from=&date_to=&search=&limit=20&offset=0` | `{ rows: [...], total }` |
 | FR-09 | `GET` | `/api/bookings/detail.php` | `?booking_id=42` | Full booking record + customer profile + line items + payment proofs + competing same-date inquiries |
 | FR-09/NFR-04 | `GET` | `/api/bookings/receipt_image.php` | `?proof_id=15` | Streams verified image bytes (`image/jpeg`, `image/png`, `image/webp`) |
@@ -63,8 +67,8 @@
 
 | FR | Method | Endpoint | Inputs | Success `data` |
 | :--- | :--- | :--- | :--- | :--- |
-| FR-13 | `GET` | `/api/inventory/list.php` | `?category=&low_stock_only=0&search=&limit=50&offset=0` | `{ rows: [...], total }` |
-| FR-13 | `POST` | `/api/inventory/save.php` | `JSON`: `id` (null to create, int to update), `item_name`, `category`, `unit_of_measure`, `current_stock` (create only), `reorder_threshold` | `{ inventory_item_id }` |
+| FR-13 | `GET` | `/api/inventory/list.php` | `?category=&low_stock_only=0&include_inactive=0&search=&limit=50&offset=0` | `{ rows: [...], total }` *(includes `unit_cost`, `is_active`)* |
+| FR-13 | `POST` | `/api/inventory/save.php` | `JSON`: `id` (null to create, int to update), `item_name`, `category`, `unit_of_measure`, `current_stock` (create only), `reorder_threshold`, `unit_cost` (opt), `is_active` (opt) | `{ inventory_item_id }` |
 | FR-13 | `POST` | `/api/inventory/delete.php` | `JSON`: `inventory_item_id` | `{ deleted: true }` |
 | FR-13 | `POST` | `/api/inventory/adjust.php` | `JSON`: `inventory_item_id`, `change_type` (`Stock_In`\|`Manual_Usage`\|`Spoilage_Adjustment`), `quantity_change`, `remarks` | `{ inventory_item_id, current_stock, is_low_stock }` |
 | FR-13 | `GET` | `/api/inventory/logs.php` | `?inventory_item_id=&limit=50&offset=0` | `{ rows: [...], total }` |

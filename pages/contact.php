@@ -85,12 +85,13 @@ require SHARED_PATH . '/components/navbar.php';
                         </div>
                         <div class="col-md-6">
                             <label for="inqPhone" class="form-label">Mobile Number</label>
-                            <input type="tel" id="inqPhone" name="phone" class="form-control" placeholder="+63 917 000 0000" required>
-                            <div class="invalid-feedback">Please enter your mobile number.</div>
+                            <input type="tel" id="inqPhone" name="phone" class="form-control" maxlength="16" placeholder="09171234567 or +639171234567" required>
+                            <div class="form-text">Format: 09XXXXXXXXX or +639XXXXXXXXX.</div>
+                            <div class="invalid-feedback">Please enter a valid 11-digit Philippine mobile number.</div>
                         </div>
                         <div class="col-md-6">
                             <label for="inqEventDate" class="form-label">Target Event Date</label>
-                            <input type="date" id="inqEventDate" name="event_date" class="form-control" required>
+                            <input type="date" id="inqEventDate" name="event_date" class="form-control" min="<?= date('Y-m-d', strtotime('+4 days')) ?>" required>
                             <div class="invalid-feedback">Please choose a target event date.</div>
                         </div>
                         <div class="col-md-6">

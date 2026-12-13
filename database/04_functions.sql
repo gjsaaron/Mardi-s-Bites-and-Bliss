@@ -99,8 +99,9 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-    v_start_date DATE;
-    v_end_date   DATE;
+    v_start_date    DATE;
+    v_end_date      DATE;
+    v_earliest_date DATE := (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4;
 BEGIN
     IF p_year IS NULL OR p_year < 2000 OR p_year > 2100 THEN
         RAISE EXCEPTION 'Year must be between 2000 and 2100.';
@@ -129,7 +130,11 @@ BEGIN
         COALESCE(dc.max_events, 3) AS max_events,
         COALESCE(booked.cnt, 0) AS confirmed_count,
         GREATEST(COALESCE(dc.max_events, 3) - COALESCE(booked.cnt, 0), 0) AS remaining_slots,
-        (COALESCE(dc.max_events, 3) > 0 AND COALESCE(booked.cnt, 0) < COALESCE(dc.max_events, 3)) AS is_available
+        (
+            days.d >= v_earliest_date
+            AND COALESCE(dc.max_events, 3) > 0
+            AND COALESCE(booked.cnt, 0) < COALESCE(dc.max_events, 3)
+        ) AS is_available
     FROM days
     LEFT JOIN daily_capacities dc ON dc.calendar_date = days.d
     LEFT JOIN booked ON booked.event_date = days.d
@@ -1119,12 +1124,14 @@ AS $$
 $$;
 
 -- 17. Paginated Consumable Inventory List
+DROP FUNCTION IF EXISTS fn_list_inventory_items(TEXT, BOOLEAN, TEXT, INTEGER, INTEGER);
 CREATE OR REPLACE FUNCTION fn_list_inventory_items(
-    p_category       TEXT DEFAULT NULL,
-    p_low_stock_only BOOLEAN DEFAULT FALSE,
-    p_search         TEXT DEFAULT NULL,
-    p_limit          INTEGER DEFAULT 50,
-    p_offset         INTEGER DEFAULT 0
+    p_category         TEXT DEFAULT NULL,
+    p_low_stock_only   BOOLEAN DEFAULT FALSE,
+    p_search           TEXT DEFAULT NULL,
+    p_limit            INTEGER DEFAULT 50,
+    p_offset           INTEGER DEFAULT 0,
+    p_include_inactive BOOLEAN DEFAULT FALSE
 )
 RETURNS TABLE (
     id                BIGINT,
@@ -1133,6 +1140,8 @@ RETURNS TABLE (
     unit_of_measure   VARCHAR(40),
     current_stock     NUMERIC(12,2),
     reorder_threshold NUMERIC(12,2),
+    unit_cost         NUMERIC(12,2),
+    is_active         BOOLEAN,
     is_low_stock      BOOLEAN,
     updated_at        TIMESTAMPTZ,
     total_count       BIGINT
@@ -1155,11 +1164,13 @@ BEGIN
         ii.unit_of_measure,
         ii.current_stock,
         ii.reorder_threshold,
+        ii.unit_cost,
+        ii.is_active,
         (ii.current_stock <= ii.reorder_threshold) AS is_low_stock,
         ii.updated_at,
         COUNT(*) OVER()::BIGINT AS total_count
     FROM inventory_items ii
-    WHERE ii.is_active = TRUE
+    WHERE (COALESCE(p_include_inactive, FALSE) = TRUE OR ii.is_active = TRUE)
       AND (v_category IS NULL OR ii.category = v_category)
       AND (COALESCE(p_low_stock_only, FALSE) = FALSE OR ii.current_stock <= ii.reorder_threshold)
       AND (
@@ -1654,4 +1665,47 @@ AS $$
         ROUND(EXTRACT(EPOCH FROM COALESCE(sr.replay_lag, INTERVAL '0')) * 1000.0, 2)::NUMERIC
     FROM pg_stat_replication sr
     ORDER BY sr.client_addr ASC NULLS LAST, sr.application_name ASC;
+$$;
+
+
+-- 26. Admin Catalog Package List (Includes Inactive Packages & Tiers)
+CREATE OR REPLACE FUNCTION fn_admin_list_packages()
+RETURNS TABLE (
+    id              BIGINT,
+    name            VARCHAR(120),
+    description     TEXT,
+    inclusions_text TEXT,
+    is_active       BOOLEAN,
+    sort_order      INTEGER,
+    tiers           JSONB
+)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+    SELECT
+        p.id,
+        p.name,
+        p.description,
+        p.inclusions_text,
+        p.is_active,
+        p.sort_order,
+        COALESCE(
+            (
+                SELECT jsonb_agg(
+                    jsonb_build_object(
+                        'id', pt.id,
+                        'pax_count', pt.pax_count,
+                        'price', pt.price,
+                        'is_active', pt.is_active
+                    )
+                    ORDER BY pt.pax_count ASC
+                )
+                FROM package_tiers pt
+                WHERE pt.package_id = p.id
+            ),
+            '[]'::JSONB
+        ) AS tiers
+    FROM packages p
+    ORDER BY p.is_active DESC, p.sort_order ASC, p.id ASC;
 $$;

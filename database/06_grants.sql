@@ -71,13 +71,13 @@ GRANT EXECUTE ON FUNCTION fn_check_event_stock_readiness(INTEGER, INTEGER) TO ma
 GRANT EXECUTE ON FUNCTION fn_get_dashboard_summary() TO mardis_admin_role;
 GRANT EXECUTE ON FUNCTION fn_list_notifications(BOOLEAN, INTEGER, INTEGER) TO mardis_admin_role;
 GRANT EXECUTE ON FUNCTION fn_get_unsent_email_notifications(INTEGER) TO mardis_admin_role;
-GRANT EXECUTE ON FUNCTION fn_list_inventory_items(TEXT, BOOLEAN, TEXT, INTEGER, INTEGER) TO mardis_admin_role;
+GRANT EXECUTE ON FUNCTION fn_list_inventory_items(TEXT, BOOLEAN, TEXT, INTEGER, INTEGER, BOOLEAN) TO mardis_admin_role;
 GRANT EXECUTE ON FUNCTION fn_list_inventory_logs(BIGINT, INTEGER, INTEGER) TO mardis_admin_role;
 GRANT EXECUTE ON FUNCTION fn_get_consumable_mappings(BIGINT, BIGINT) TO mardis_admin_role;
 
 -- 9. Slice 4 Admin Write Procedures (mardis_admin_role ONLY)
 GRANT EXECUTE ON PROCEDURE sp_save_inventory_item(
-    BIGINT, TEXT, TEXT, TEXT, NUMERIC, NUMERIC, BIGINT, BIGINT
+    BIGINT, TEXT, TEXT, TEXT, NUMERIC, NUMERIC, BIGINT, NUMERIC, BOOLEAN, BIGINT
 ) TO mardis_admin_role;
 GRANT EXECUTE ON PROCEDURE sp_delete_inventory_item(BIGINT, BOOLEAN) TO mardis_admin_role;
 GRANT EXECUTE ON PROCEDURE sp_adjust_inventory_stock(
@@ -107,3 +107,9 @@ GRANT EXECUTE ON PROCEDURE sp_import_historical_batch(
 -- 12. Slice 6 HA Monitoring Functions
 GRANT EXECUTE ON FUNCTION fn_get_db_node_status() TO mardis_public_role, mardis_admin_role;
 GRANT EXECUTE ON FUNCTION fn_get_replication_status() TO mardis_admin_role;
+
+
+-- 13. QA Fix #4 Admin Package Management (mardis_admin_role ONLY)
+GRANT EXECUTE ON FUNCTION fn_admin_list_packages() TO mardis_admin_role;
+GRANT EXECUTE ON PROCEDURE sp_admin_save_package(BIGINT, TEXT, TEXT, TEXT, BOOLEAN, JSONB, BIGINT) TO mardis_admin_role;
+GRANT EXECUTE ON PROCEDURE sp_admin_toggle_package_status(BIGINT, BOOLEAN, BOOLEAN) TO mardis_admin_role;

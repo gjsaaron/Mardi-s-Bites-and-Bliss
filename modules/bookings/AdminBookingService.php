@@ -169,10 +169,7 @@ class AdminBookingService
     {
         $fullName = validateRequiredString($input, 'full_name', 'Full name', 160);
         $phoneRaw = validateRequiredString($input, 'phone', 'Phone number', 40);
-        $phoneNormalized = normalizePhone($phoneRaw);
-        if (strlen($phoneNormalized) < 10) {
-            throw new InvalidArgumentException('Phone number must contain at least 10 digits.');
-        }
+        $phoneNormalized = validatePhone($phoneRaw);
 
         $email = validateEmail($input['email'] ?? null, false);
         $eventType = validateRequiredString($input, 'event_type', 'Event type', 100);
@@ -195,6 +192,36 @@ class AdminBookingService
             throw new InvalidArgumentException('At least one booking item is required.');
         }
 
+        $normalizedItems = [];
+        foreach ($rawItems as $item) {
+            if (!is_array($item)) {
+                throw new InvalidArgumentException('Each booking item must be an object.');
+            }
+            $itemType = validateEnum($item['item_type'] ?? '', ['Package', 'Package_Tier', 'Addon', 'Addon_Tier', 'Custom', 'Custom_Item'], 'Item type');
+            $qty = validatePositiveIntRange($item['quantity'] ?? 0, 'Item quantity', 1, 500);
+
+            if (in_array($itemType, ['Package', 'Package_Tier'], true)) {
+                $normalizedItems[] = [
+                    'item_type'       => 'Package',
+                    'package_tier_id' => validatePositiveInt($item['package_tier_id'] ?? 0, 'Package tier ID'),
+                    'quantity'        => $qty,
+                ];
+            } elseif (in_array($itemType, ['Addon', 'Addon_Tier'], true)) {
+                $normalizedItems[] = [
+                    'item_type'     => 'Addon',
+                    'addon_tier_id' => validatePositiveInt($item['addon_tier_id'] ?? 0, 'Add-on tier ID'),
+                    'quantity'      => $qty,
+                ];
+            } else {
+                $normalizedItems[] = [
+                    'item_type'    => 'Custom',
+                    'custom_label' => validateRequiredString($item, 'custom_label', 'Custom item label', 180),
+                    'quantity'     => $qty,
+                    'unit_price'   => validateNonNegativeNumber($item['unit_price'] ?? 0, 'Custom item unit price'),
+                ];
+            }
+        }
+
         $res = dbCallProcedure(
             'CALL sp_create_manual_booking($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13, $14, $15, NULL, NULL)',
             [
@@ -206,7 +233,7 @@ class AdminBookingService
                 $eventDate,
                 $eventTime,
                 $eventLocation,
-                json_encode($rawItems, JSON_UNESCAPED_SLASHES),
+                json_encode($normalizedItems, JSON_UNESCAPED_SLASHES),
                 $specialRequests,
                 $promoNotes,
                 $totalPrice,

@@ -269,3 +269,51 @@ if (!function_exists('validateReceiptUpload')) {
         ];
     }
 }
+
+
+if (!function_exists('validatePositiveIntRange')) {
+    /**
+     * Validate an integer within an inclusive [min, max] range.
+     */
+    function validatePositiveIntRange(mixed $val, string $label, int $min = 1, int $max = 500): int
+    {
+        if (is_bool($val) || is_array($val) || filter_var($val, FILTER_VALIDATE_INT) === false) {
+            throw new InvalidArgumentException("{$label} must be a whole number.");
+        }
+
+        $intVal = (int) $val;
+        if ($intVal < $min || $intVal > $max) {
+            throw new InvalidArgumentException("{$label} must be between {$min} and {$max}.");
+        }
+
+        return $intVal;
+    }
+}
+
+if (!function_exists('validatePhone')) {
+    /**
+     * Normalize and validate a Philippine mobile number (canonical 09XXXXXXXXX).
+     */
+    function validatePhone(string $phoneRaw, string $label = 'Phone number'): string
+    {
+        $stripped = preg_replace('/[\s\-\(\)]+/', '', trim($phoneRaw)) ?? '';
+        if (str_starts_with($stripped, '+')) {
+            $stripped = substr($stripped, 1);
+        }
+        if ($stripped === '' || !ctype_digit($stripped)) {
+            throw new InvalidArgumentException("{$label} must be a valid Philippine mobile number (e.g. 09171234567 or +639171234567).");
+        }
+
+        if (str_starts_with($stripped, '639') && strlen($stripped) === 12) {
+            $normalized = '0' . substr($stripped, 2);
+        } else {
+            $normalized = $stripped;
+        }
+
+        if (!preg_match('/^09[0-9]{9}$/', $normalized)) {
+            throw new InvalidArgumentException("{$label} must be a valid 11-digit Philippine mobile number starting with 09 (or +639).");
+        }
+
+        return $normalized;
+    }
+}

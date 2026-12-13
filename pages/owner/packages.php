@@ -19,11 +19,17 @@ require SHARED_PATH . '/components/sidebar.php';
 ?>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-    <p class="text-muted-brand mb-0">Live grazing table packages and add-ons loaded from the PostgreSQL catalog.</p>
-    <a class="btn btn-brand-outline btn-sm-touch" href="<?= BASE_URL ?>/pages/grazing-tables.php" target="_blank">
-        <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
-        <span>Preview Public Catalog</span>
-    </a>
+    <p class="text-muted-brand mb-0">Manage grazing table packages, pax tiers, and active catalog visibility.</p>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-brand btn-sm-touch" id="openAddPackageBtn" data-bs-toggle="modal" data-bs-target="#packageFormModal">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            <span>Add Package</span>
+        </button>
+        <a class="btn btn-brand-outline btn-sm-touch" href="<?= BASE_URL ?>/pages/grazing-tables.php" target="_blank">
+            <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+            <span>Preview Public Catalog</span>
+        </a>
+    </div>
 </div>
 
 <!-- Packages Grid -->
@@ -39,6 +45,57 @@ require SHARED_PATH . '/components/sidebar.php';
 <div class="row g-3" id="ownerAddonsGrid">
     <div class="col-12">
         <p class="small text-muted-brand mb-0">Loading add-ons...</p>
+    </div>
+</div>
+
+<!-- Add / Edit Package Modal -->
+<div class="modal fade brand-modal" id="packageFormModal" tabindex="-1" aria-labelledby="packageFormModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <form id="packageSaveForm" novalidate>
+                <input type="hidden" id="pkgEditId" value="">
+                <div class="modal-header">
+                    <h2 class="modal-title h5 mb-0" id="packageFormModalLabel">Add Package</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body d-flex flex-column gap-3">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-md-8">
+                            <label for="pkgName" class="form-label">Package Name</label>
+                            <input type="text" id="pkgName" class="form-control" maxlength="120" placeholder="e.g. Set D Deluxe" required>
+                        </div>
+                        <div class="col-md-4 pt-md-4">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="pkgIsActive" checked>
+                                <label class="form-check-label" for="pkgIsActive">Active in Public Catalog</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="pkgDesc" class="form-label">Description</label>
+                        <input type="text" id="pkgDesc" class="form-control" maxlength="1000" placeholder="Short tagline or grazing spread summary">
+                    </div>
+                    <div>
+                        <label for="pkgInclusions" class="form-label">Inclusions</label>
+                        <textarea id="pkgInclusions" class="form-control" rows="2" maxlength="2000" placeholder="List included cheeses, cold cuts, fruits, props..."></textarea>
+                    </div>
+                    <div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="form-label mb-0">Pax Tiers &amp; Pricing</label>
+                            <button type="button" class="btn btn-brand-outline btn-sm-touch" id="addPkgTierBtn">
+                                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                                <span>Add Tier</span>
+                            </button>
+                        </div>
+                        <div id="pkgTiersContainer" class="d-flex flex-column gap-2"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-brand btn-sm-touch">Save Package</button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 
