@@ -192,7 +192,18 @@ function initContactInquiryForm() {
         resultEl.textContent = `Custom quote submitted! Reference Code: ${data.reference_code} (Status: ${data.status})`;
         resultEl.classList.remove('d-none');
       }
-      if (window.MardiUI) {
+      if (window.MardiUI && window.MardiUI.showCelebration) {
+        const baseUrl = window.BASE_URL || '/Mardi-s-Bites-and-Bliss';
+        const trackQs = new URLSearchParams({ ref: data.reference_code, contact: payload.email }).toString();
+        window.MardiUI.showCelebration({
+          title: 'Quote Request Received!',
+          referenceCode: data.reference_code,
+          message: `We have received your custom quote request and emailed your reference to ${payload.email}.`,
+          ctaLabel: 'Track Your Booking',
+          ctaHref: `${baseUrl}/pages/track.php?${trackQs}`,
+          closeLabel: 'Done',
+        });
+      } else if (window.MardiUI) {
         window.MardiUI.showToast(`Quote request ${data.reference_code} submitted!`, 'success');
       }
     } catch (err) {

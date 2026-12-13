@@ -551,18 +551,30 @@ document.addEventListener('DOMContentLoaded', () => {
       const total = Number(created.total_price || ((pkg ? pkg.price : 0) + addons.reduce((s, a) => s + a.price, 0)));
       const downPayment = total * downPaymentRate;
 
+      const customerEmail = document.getElementById('contactEmail').value.trim();
       document.getElementById('confirmRefNumber').textContent = refNumber;
       document.getElementById('confirmEventSummary').textContent =
         `${displayType} on ${formatDisplayDate(selectedDateIso)}`;
       document.getElementById('confirmDownPayment').textContent = formatPeso(downPayment);
-      document.getElementById('confirmCustomerEmail').textContent = document.getElementById('contactEmail').value.trim();
+      document.getElementById('confirmCustomerEmail').textContent = customerEmail;
 
       wizard.classList.add('d-none');
       document.getElementById('mobileTotalBar')?.classList.add('d-none');
       document.getElementById('bookingConfirmation')?.classList.remove('d-none');
       window.scrollTo({ top: 0, behavior: 'smooth' });
 
-      if (window.MardiUI) {
+      if (window.MardiUI && window.MardiUI.showCelebration) {
+        const baseUrl = window.BASE_URL || '/Mardi-s-Bites-and-Bliss';
+        const trackQs = new URLSearchParams({ ref: refNumber, contact: customerEmail }).toString();
+        window.MardiUI.showCelebration({
+          title: 'Booking Request Received!',
+          referenceCode: refNumber,
+          message: `We sent your booking summary to ${customerEmail}. Send your 50% down payment (${formatPeso(downPayment)}) to confirm your date.`,
+          ctaLabel: 'Track Your Booking',
+          ctaHref: `${baseUrl}/pages/track.php?${trackQs}`,
+          closeLabel: 'View Payment Instructions',
+        });
+      } else if (window.MardiUI) {
         window.MardiUI.showToast(`Booking request ${refNumber} submitted!`, 'success');
       }
     } catch (err) {
