@@ -2010,3 +2010,66 @@ BEGIN
     o_is_active := v_updated;
 END;
 $$;
+
+
+-- 20. Admin Save Site Settings
+CREATE OR REPLACE PROCEDURE sp_save_site_settings(
+    p_business_name          TEXT,
+    p_contact_phone          TEXT,
+    p_contact_email          TEXT,
+    p_gcash_number           TEXT,
+    p_down_payment_percent   INTEGER,
+    p_prep_lead_days         INTEGER,
+    p_reminder_lead_days     INTEGER,
+    p_default_daily_capacity INTEGER
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+    IF NULLIF(TRIM(COALESCE(p_business_name, '')), '') IS NULL THEN
+        RAISE EXCEPTION 'Business name is required.';
+    END IF;
+    IF NULLIF(TRIM(COALESCE(p_contact_phone, '')), '') IS NULL THEN
+        RAISE EXCEPTION 'Contact phone is required.';
+    END IF;
+    IF NULLIF(TRIM(COALESCE(p_contact_email, '')), '') IS NULL THEN
+        RAISE EXCEPTION 'Contact email is required.';
+    END IF;
+    IF NULLIF(TRIM(COALESCE(p_gcash_number, '')), '') IS NULL THEN
+        RAISE EXCEPTION 'GCash / Maya number is required.';
+    END IF;
+    IF p_down_payment_percent IS NULL OR p_down_payment_percent < 10 OR p_down_payment_percent > 100 THEN
+        RAISE EXCEPTION 'Down payment percentage must be between 10 and 100.';
+    END IF;
+    IF p_prep_lead_days IS NULL OR p_prep_lead_days < 1 OR p_prep_lead_days > 14 THEN
+        RAISE EXCEPTION 'Prep lead days must be between 1 and 14.';
+    END IF;
+    IF p_reminder_lead_days IS NULL OR p_reminder_lead_days < 1 OR p_reminder_lead_days > 14 THEN
+        RAISE EXCEPTION 'Reminder lead days must be between 1 and 14.';
+    END IF;
+    IF p_default_daily_capacity IS NULL OR p_default_daily_capacity < 1 OR p_default_daily_capacity > 20 THEN
+        RAISE EXCEPTION 'Default daily capacity must be between 1 and 20.';
+    END IF;
+
+    INSERT INTO site_settings (
+        id, business_name, contact_phone, contact_email, gcash_number,
+        down_payment_percent, prep_lead_days, reminder_lead_days, default_daily_capacity, updated_at
+    )
+    VALUES (
+        1, TRIM(p_business_name), TRIM(p_contact_phone), TRIM(p_contact_email), TRIM(p_gcash_number),
+        p_down_payment_percent, p_prep_lead_days, p_reminder_lead_days, p_default_daily_capacity, NOW()
+    )
+    ON CONFLICT (id) DO UPDATE
+    SET business_name          = EXCLUDED.business_name,
+        contact_phone          = EXCLUDED.contact_phone,
+        contact_email          = EXCLUDED.contact_email,
+        gcash_number           = EXCLUDED.gcash_number,
+        down_payment_percent   = EXCLUDED.down_payment_percent,
+        prep_lead_days         = EXCLUDED.prep_lead_days,
+        reminder_lead_days     = EXCLUDED.reminder_lead_days,
+        default_daily_capacity = EXCLUDED.default_daily_capacity,
+        updated_at             = NOW();
+END;
+$$;

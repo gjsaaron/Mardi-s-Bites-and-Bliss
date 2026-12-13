@@ -1744,3 +1744,35 @@ AS $$
     FROM packages p
     ORDER BY p.is_active DESC, p.sort_order ASC, p.id ASC;
 $$;
+
+
+-- 28. Site Settings Read
+CREATE OR REPLACE FUNCTION fn_get_site_settings()
+RETURNS TABLE (
+    business_name          VARCHAR(160),
+    contact_phone          VARCHAR(40),
+    contact_email          VARCHAR(160),
+    gcash_number           VARCHAR(80),
+    down_payment_percent   INTEGER,
+    prep_lead_days         INTEGER,
+    reminder_lead_days     INTEGER,
+    default_daily_capacity INTEGER,
+    updated_at             TIMESTAMPTZ
+)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+    SELECT
+        s.business_name,
+        s.contact_phone,
+        s.contact_email,
+        s.gcash_number,
+        s.down_payment_percent,
+        s.prep_lead_days,
+        s.reminder_lead_days,
+        s.default_daily_capacity,
+        s.updated_at
+    FROM site_settings s
+    WHERE s.id = 1;
+$$;

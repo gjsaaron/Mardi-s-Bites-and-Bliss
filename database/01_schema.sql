@@ -201,3 +201,17 @@ CREATE TABLE IF NOT EXISTS notifications (
     email_sent                BOOLEAN NOT NULL DEFAULT FALSE,
     created_at                TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- 16. Site Settings (Single-row platform configuration)
+CREATE TABLE IF NOT EXISTS site_settings (
+    id                     INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    business_name          VARCHAR(160) NOT NULL DEFAULT 'Mardi''s Bites & Bliss',
+    contact_phone          VARCHAR(40) NOT NULL DEFAULT '+63 917 555 0148',
+    contact_email          VARCHAR(160) NOT NULL DEFAULT 'hello@mardisbites.ph',
+    gcash_number           VARCHAR(80) NOT NULL DEFAULT '0917 555 0148',
+    down_payment_percent   INTEGER NOT NULL DEFAULT 50 CHECK (down_payment_percent BETWEEN 10 AND 100),
+    prep_lead_days         INTEGER NOT NULL DEFAULT 3 CHECK (prep_lead_days BETWEEN 1 AND 14),
+    reminder_lead_days     INTEGER NOT NULL DEFAULT 2 CHECK (reminder_lead_days BETWEEN 1 AND 14),
+    default_daily_capacity INTEGER NOT NULL DEFAULT 3 CHECK (default_daily_capacity BETWEEN 1 AND 20),
+    updated_at             TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
