@@ -160,27 +160,41 @@ require SHARED_PATH . '/components/navbar.php';
                         <h3 class="h6 mb-2">Select a Grazing Package</h3>
                         <div class="row g-3 mb-2" id="bookingPackagesContainer">
                             <?php foreach ($packages as $pkg): ?>
-                                <?php $isSelected = ($pkg['id'] === $preselectedPackage); ?>
+                                <?php
+                                $isSelected = ($pkg['id'] === $preselectedPackage);
+                                $tiers = $pkg['tiers'] ?? [];
+                                $firstTier = $tiers[0] ?? null;
+                                $displayPrice = $firstTier ? (float) $firstTier['price'] : (float) $pkg['price'];
+                                ?>
                                 <div class="col-md-6">
-                                    <label class="package-select-card d-block h-100 <?= $isSelected ? 'is-selected' : '' ?>">
-                                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                    <div class="package-select-card d-flex flex-column h-100 <?= $isSelected ? 'is-selected' : '' ?>">
+                                        <label class="d-flex justify-content-between align-items-start gap-2 mb-1 cursor-pointer">
                                             <div class="form-check mb-0">
                                                 <input class="form-check-input"
                                                        type="radio"
                                                        name="package_id"
                                                        value="<?= e($pkg['id']) ?>"
                                                        data-package-name="<?= e($pkg['name']) ?>"
-                                                       data-package-price="<?= e((string) $pkg['price']) ?>"
                                                        <?= $isSelected ? 'checked' : '' ?>>
                                                 <span class="fw-semibold ms-1"><?= e($pkg['name']) ?></span>
                                             </div>
-                                            <span class="fw-bold text-chocolate"><?= e(format_peso($pkg['price'])) ?></span>
-                                        </div>
-                                        <div class="small text-muted-brand ps-4 mb-1">
-                                            <?= e(format_guest_range((int) $pkg['min_guests'], (int) $pkg['max_guests'])) ?> &middot; <?= e($pkg['category']) ?>
-                                        </div>
-                                        <p class="small text-muted-brand ps-4 mb-0"><?= e($pkg['summary']) ?></p>
-                                    </label>
+                                            <span class="fw-bold text-chocolate" data-pkg-price-display><?= e(format_peso($displayPrice)) ?></span>
+                                        </label>
+                                        <p class="small text-muted-brand ps-4 mb-2 flex-grow-1"><?= e($pkg['summary']) ?></p>
+                                        <?php if (!empty($tiers)): ?>
+                                            <div class="ps-4">
+                                                <select class="form-select form-select-sm package-pax-select" aria-label="Select pax for <?= e($pkg['name']) ?>">
+                                                    <?php foreach ($tiers as $t): ?>
+                                                        <option value="<?= e((string) $t['id']) ?>"
+                                                                data-pax-count="<?= e((string) $t['pax_count']) ?>"
+                                                                data-tier-price="<?= e((string) $t['price']) ?>">
+                                                            <?= e((string) $t['pax_count']) ?> pax &mdash; <?= e(format_peso((float) $t['price'])) ?>
+                                                        </option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </div>
+                                        <?php endif; ?>
+                                    </div>
                                 </div>
                             <?php endforeach; ?>
                         </div>

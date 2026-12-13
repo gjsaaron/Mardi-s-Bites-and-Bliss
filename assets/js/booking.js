@@ -86,37 +86,46 @@ document.addEventListener('DOMContentLoaded', () => {
         let firstChecked = false;
         catalog.packages.forEach((pkg) => {
           const tiers = Array.isArray(pkg.tiers) ? pkg.tiers : [];
-          tiers.forEach((tier, tierIdx) => {
-            const label = `${pkg.name} (${tier.pax_count} pax)`;
-            const shouldCheck = hasMatchingPkg
-              ? (matchesPreselect(pkg) && tierIdx === 0)
-              : !firstChecked;
-            const checkedAttr = shouldCheck ? 'checked' : '';
-            const selectedClass = shouldCheck ? 'is-selected' : '';
-            if (shouldCheck) firstChecked = true;
-            cards.push(`
-              <div class="col-md-6">
-                <label class="package-select-card d-block h-100 ${selectedClass}">
-                  <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-                    <div class="form-check mb-0">
-                      <input class="form-check-input"
-                             type="radio"
-                             name="package_id"
-                             value="${tier.id}"
-                             data-package-tier-id="${tier.id}"
-                             data-package-name="${escapeHtml(label)}"
-                             data-package-price="${tier.price}"
-                             ${checkedAttr}>
-                      <span class="fw-semibold ms-1">${escapeHtml(pkg.name)}</span>
-                    </div>
-                    <span class="fw-bold text-chocolate">${formatPeso(tier.price)}</span>
+          if (tiers.length === 0) return;
+
+          const firstTier = tiers[0];
+          const shouldCheck = hasMatchingPkg ? matchesPreselect(pkg) : !firstChecked;
+          const checkedAttr = shouldCheck ? 'checked' : '';
+          const selectedClass = shouldCheck ? 'is-selected' : '';
+          if (shouldCheck) firstChecked = true;
+
+          const optionsHtml = tiers.map((tier) => `
+            <option value="${tier.id}"
+                    data-pax-count="${tier.pax_count}"
+                    data-tier-price="${tier.price}">
+              ${tier.pax_count} pax &mdash; ${formatPeso(tier.price)}
+            </option>
+          `).join('');
+
+          cards.push(`
+            <div class="col-md-6">
+              <div class="package-select-card d-flex flex-column h-100 ${selectedClass}">
+                <label class="d-flex justify-content-between align-items-start gap-2 mb-1" style="cursor:pointer;">
+                  <div class="form-check mb-0">
+                    <input class="form-check-input"
+                           type="radio"
+                           name="package_id"
+                           value="${pkg.id}"
+                           data-package-name="${escapeHtml(pkg.name)}"
+                           ${checkedAttr}>
+                    <span class="fw-semibold ms-1">${escapeHtml(pkg.name)}</span>
                   </div>
-                  <div class="small text-muted-brand ps-4 mb-1">${tier.pax_count} guests</div>
-                  <p class="small text-muted-brand ps-4 mb-0">${escapeHtml(pkg.description || '')}</p>
+                  <span class="fw-bold text-chocolate" data-pkg-price-display>${formatPeso(firstTier.price)}</span>
                 </label>
+                <p class="small text-muted-brand ps-4 mb-2 flex-grow-1">${escapeHtml(pkg.description || '')}</p>
+                <div class="ps-4">
+                  <select class="form-select form-select-sm package-pax-select" aria-label="Select pax for ${escapeHtml(pkg.name)}">
+                    ${optionsHtml}
+                  </select>
+                </div>
               </div>
-            `);
-          });
+            </div>
+          `);
         });
         if (cards.length > 0) {
           packagesContainer.innerHTML = cards.join('');
@@ -260,10 +269,26 @@ document.addEventListener('DOMContentLoaded', () => {
   function getSelectedPackage() {
     const checked = wizard.querySelector('input[name="package_id"]:checked');
     if (!checked) return null;
+    const card = checked.closest('.package-select-card');
+    const paxSelect = card ? card.querySelector('.package-pax-select') : null;
+    const baseName = checked.getAttribute('data-package-name') || '';
+
+    if (paxSelect && paxSelect.selectedOptions && paxSelect.selectedOptions[0]) {
+      const opt = paxSelect.selectedOptions[0];
+      const paxCount = opt.getAttribute('data-pax-count') || '';
+      const tierPrice = parseFloat(opt.getAttribute('data-tier-price') || '0');
+      return {
+        id: checked.value,
+        tierId: parseInt(opt.value, 10) || 0,
+        name: paxCount ? `${baseName} (${paxCount} pax)` : baseName,
+        price: tierPrice,
+      };
+    }
+
     return {
       id: checked.value,
       tierId: parseInt(checked.getAttribute('data-package-tier-id') || checked.value, 10) || 0,
-      name: checked.getAttribute('data-package-name') || '',
+      name: baseName,
       price: parseFloat(checked.getAttribute('data-package-price') || '0'),
     };
   }
@@ -451,7 +476,20 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  wizard.addEventListener('change', updateSummary);
+  wizard.addEventListener('change', (event) => {
+    const paxSelect = event.target.closest('.package-pax-select');
+    if (paxSelect) {
+      const card = paxSelect.closest('.package-select-card');
+      const radio = card ? card.querySelector('input[name="package_id"]') : null;
+      const priceEl = card ? card.querySelector('[data-pkg-price-display]') : null;
+      const opt = paxSelect.selectedOptions && paxSelect.selectedOptions[0];
+      if (radio) radio.checked = true;
+      if (priceEl && opt) {
+        priceEl.textContent = formatPeso(parseFloat(opt.getAttribute('data-tier-price') || '0'));
+      }
+    }
+    updateSummary();
+  });
   wizard.addEventListener('input', (event) => {
     if (event.target.classList.contains('is-invalid')) {
       event.target.classList.remove('is-invalid');
