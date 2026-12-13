@@ -7,6 +7,7 @@
 require_once dirname(__DIR__, 2) . '/shared/config/config.php';
 require_once dirname(__DIR__, 2) . '/shared/config/database.php';
 require_once dirname(__DIR__, 2) . '/shared/helpers/validator.php';
+require_once dirname(__DIR__) . '/notifications/Mailer.php';
 
 class AdminBookingService
 {
@@ -282,7 +283,7 @@ class AdminBookingService
             throw new RuntimeException(getDbError() ?: 'Failed to update booking status.');
         }
 
-        return [
+        $updated = [
             'booking_id'            => $bookingId,
             'status'                => (string) ($res['o_status'] ?? ''),
             'total_price'           => (float) ($res['o_total_price'] ?? 0),
@@ -291,6 +292,26 @@ class AdminBookingService
             'balance_due'           => (float) ($res['o_balance_due'] ?? 0),
             'is_fully_paid'         => self::toBool($res['o_is_fully_paid'] ?? false),
         ];
+
+        try {
+            $detail = self::getBookingDetail($bookingId);
+            if ($detail !== null && !empty($detail['customer']['email'])) {
+                Mailer::sendBookingStatusUpdate(
+                    (string) $detail['customer']['email'],
+                    (string) ($detail['customer']['full_name'] ?? 'Guest'),
+                    (string) ($detail['reference_code'] ?? ''),
+                    $action,
+                    $updated['status'],
+                    (string) ($detail['event_date'] ?? ''),
+                    $updated['total_price'],
+                    $updated['balance_due']
+                );
+            }
+        } catch (Throwable $e) {
+            error_log('[AdminBookingService][Auto-email skipped] ' . $e->getMessage());
+        }
+
+        return $updated;
     }
 
     /**
