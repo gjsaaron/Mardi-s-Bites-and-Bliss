@@ -16,5 +16,6 @@ try {
 } catch (InvalidArgumentException $e) {
     jsonError($e->getMessage(), 422);
 } catch (Throwable $e) {
-    jsonError($e->getMessage(), 500);
+    error_log('[api/bookings/admin_list] ' . $e->getMessage());
+    jsonError('Failed to load bookings.', 500);
 }

@@ -19,5 +19,6 @@ try {
 } catch (InvalidArgumentException $e) {
     jsonError($e->getMessage(), 422);
 } catch (Throwable $e) {
-    jsonError($e->getMessage(), 500);
+    error_log('[api/bookings/calendar] ' . $e->getMessage());
+    jsonError('Failed to load calendar.', 500);
 }

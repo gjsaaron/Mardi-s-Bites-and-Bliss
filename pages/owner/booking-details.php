@@ -7,6 +7,7 @@ if (getAuthenticatedAdmin() === null) {
 }
 require_once SHARED_PATH . '/components/badges.php';
 require_once SHARED_PATH . '/components/states.php';
+require_once MODULES_PATH . '/settings/SettingsService.php';
 
 $pageTitle = 'Booking Details';
 $ownerPageHeading = 'Event Details';
@@ -14,6 +15,10 @@ $currentPage = 'bookings';
 $bodyClass = 'owner-body';
 $extraCss = ['owner.css'];
 $extraJs = ['owner-bookings.js'];
+
+$bookingSettings = SettingsService::getSettings();
+$dpRate = (float) ($bookingSettings['down_payment_rate'] ?? DOWN_PAYMENT_RATE);
+$dpPct = (int) ($bookingSettings['down_payment_percent'] ?? round($dpRate * 100));
 
 require SHARED_PATH . '/components/head.php';
 require SHARED_PATH . '/components/sidebar.php';
@@ -36,7 +41,7 @@ require SHARED_PATH . '/components/sidebar.php';
     ) ?>
 </div>
 
-<div id="bookingDetailContent" class="row g-4 align-items-start">
+<div id="bookingDetailContent" class="row g-4 align-items-start" data-dp-rate="<?= e((string) $dpRate) ?>" data-dp-pct="<?= e((string) $dpPct) ?>">
     <!-- Left Column: Event Summary + Actions -->
     <div class="col-lg-4">
         <section class="owner-section-card p-3 p-md-4" aria-label="Event summary">
@@ -86,7 +91,7 @@ require SHARED_PATH . '/components/sidebar.php';
                 </button>
                 <button type="button" class="btn btn-brand-outline btn-sm-touch d-none" id="btnMarkDpPaid" data-booking-action="mark_dp_paid">
                     <i class="bi bi-wallet2" aria-hidden="true"></i>
-                    <span>Mark DP Paid (50%)</span>
+                    <span>Mark DP Paid (<?= (int) $dpPct ?>%)</span>
                 </button>
                 <button type="button" class="btn btn-brand-outline btn-sm-touch d-none" id="btnMarkFullyPaid" data-booking-action="mark_fully_paid">
                     <i class="bi bi-cash-coin" aria-hidden="true"></i>

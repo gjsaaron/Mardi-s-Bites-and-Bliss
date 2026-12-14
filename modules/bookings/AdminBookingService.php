@@ -23,8 +23,15 @@ class AdminBookingService
      */
     public static function listBookings(array $filters): array
     {
-        $status = isset($filters['status']) && trim((string) $filters['status']) !== ''
+        $rawStatus = isset($filters['status']) && trim((string) $filters['status']) !== ''
             ? trim((string) $filters['status'])
+            : null;
+        $status = $rawStatus !== null
+            ? validateEnum(
+                $rawStatus,
+                ['Pending Review', 'Quote Sent', 'Awaiting Down Payment', 'Confirmed', 'Completed', 'Cancelled', 'Rejected'],
+                'status'
+            )
             : null;
         $dateFrom = isset($filters['date_from']) && trim((string) $filters['date_from']) !== ''
             ? validateDate((string) $filters['date_from'], 'date_from')
@@ -32,9 +39,10 @@ class AdminBookingService
         $dateTo = isset($filters['date_to']) && trim((string) $filters['date_to']) !== ''
             ? validateDate((string) $filters['date_to'], 'date_to')
             : null;
-        $search = isset($filters['search']) && trim((string) $filters['search']) !== ''
-            ? trim((string) $filters['search'])
-            : null;
+        if ($dateFrom !== null && $dateTo !== null && $dateFrom > $dateTo) {
+            throw new InvalidArgumentException('date_from must not be after date_to.');
+        }
+        $search = validateOptionalString($filters, 'search', 120);
 
         $pg = validatePagination($filters, 20, 100);
 
@@ -320,16 +328,20 @@ class AdminBookingService
             'is_fully_paid'         => self::toBool($res['o_is_fully_paid'] ?? false),
         ];
 
+        $emailAttempted = false;
+        $emailSent = false;
+
         try {
             $detail = self::getBookingDetail($bookingId);
             if ($detail !== null && !empty($detail['customer']['email'])) {
+                $emailAttempted = true;
                 $customerEmail = (string) $detail['customer']['email'];
                 $customerName = (string) ($detail['customer']['full_name'] ?? 'Guest');
                 $refCode = (string) ($detail['reference_code'] ?? '');
                 $eventDate = (string) ($detail['event_date'] ?? '');
 
                 if ($updated['is_fully_paid'] && in_array($action, ['verify_payment', 'mark_fully_paid'], true)) {
-                    Mailer::sendPaymentReceiptEmail(
+                    $emailSent = Mailer::sendPaymentReceiptEmail(
                         $customerEmail,
                         $customerName,
                         $refCode,
@@ -348,7 +360,7 @@ class AdminBookingService
                         $extraNote = 'New schedule: ' . $newEventDate . ($newEventTime ? ' at ' . $newEventTime : '');
                     }
 
-                    Mailer::sendBookingStatusUpdate(
+                    $emailSent = Mailer::sendBookingStatusUpdate(
                         $customerEmail,
                         $customerName,
                         $refCode,
@@ -364,6 +376,9 @@ class AdminBookingService
         } catch (Throwable $e) {
             error_log('[AdminBookingService][Auto-email skipped] ' . $e->getMessage());
         }
+
+        $updated['email_attempted'] = $emailAttempted;
+        $updated['email_sent'] = $emailSent;
 
         return $updated;
     }

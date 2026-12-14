@@ -147,17 +147,20 @@ if (!function_exists('validatePositiveInt')) {
 
 if (!function_exists('validateNonNegativeNumber')) {
     /**
-     * Validate a numeric value >= 0.
+     * Validate a finite numeric value within [0, max].
      */
-    function validateNonNegativeNumber(mixed $val, string $label): float
+    function validateNonNegativeNumber(mixed $val, string $label, float $max = 99999999.99): float
     {
         if (is_bool($val) || is_array($val) || !is_numeric($val)) {
             throw new InvalidArgumentException("{$label} must be a valid number.");
         }
 
         $num = (float) $val;
-        if ($num < 0) {
-            throw new InvalidArgumentException("{$label} must not be negative.");
+        if (!is_finite($num) || $num < 0) {
+            throw new InvalidArgumentException("{$label} must be a valid non-negative number.");
+        }
+        if ($num > $max) {
+            throw new InvalidArgumentException("{$label} must not exceed " . number_format($max, 2) . '.');
         }
 
         return round($num, 2);

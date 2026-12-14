@@ -227,6 +227,18 @@ class Mailer
     }
 
     /**
+     * Resolve SMTP connection timeout in seconds (default 5s, bounded 2..15s).
+     */
+    private static function getSmtpTimeout(): int
+    {
+        $raw = trim((string) env('SMTP_TIMEOUT', '5'));
+        if ($raw === '' || !is_numeric($raw)) {
+            return 5;
+        }
+        return max(2, min(15, (int) $raw));
+    }
+
+    /**
      * Open an SMTP socket, optionally overriding the SSL CA bundle.
      *
      * @return resource|false
@@ -235,6 +247,8 @@ class Mailer
     {
         $errno = 0;
         $errstr = '';
+        $connectTimeout = self::getSmtpTimeout();
+        $streamTimeout = min(15, $connectTimeout + 1);
         $sslOpts = ['verify_peer' => true, 'verify_peer_name' => true];
         if ($caFile !== null && $caFile !== '') {
             $sslOpts['cafile'] = $caFile;
@@ -244,7 +258,7 @@ class Mailer
             $scheme . $smtpHost . ':' . $smtpPort,
             $errno,
             $errstr,
-            15,
+            $connectTimeout,
             STREAM_CLIENT_CONNECT,
             $context
         );
@@ -254,12 +268,12 @@ class Mailer
             return false;
         }
 
-        stream_set_timeout($socket, 15);
+        stream_set_timeout($socket, $streamTimeout);
         return $socket;
     }
 
     /**
-     * Perform initial SMTP greeting and STARTTLS negotiation (with XAMPP CA bundle fallback).
+     * Perform initial SMTP greeting and STARTTLS negotiation (with XAMPP CA bundle fallback on cert errors only).
      *
      * @param resource $socket
      * @return resource|false
@@ -289,6 +303,10 @@ class Mailer
 
         $tlsErr = error_get_last()['message'] ?? 'Unknown TLS negotiation failure.';
         error_log('[Mailer][STARTTLS Failed] ' . $tlsErr);
+
+        if (preg_match('/certificate|verify|cafile|issuer/i', $tlsErr) !== 1) {
+            return false;
+        }
 
         $caBundle = 'C:\\xampp\\apache\\bin\\curl-ca-bundle.crt';
         if (!is_file($caBundle)) {

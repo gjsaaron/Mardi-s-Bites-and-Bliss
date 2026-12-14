@@ -700,9 +700,9 @@ BEGIN
     IF p_event_date IS NULL THEN
         RAISE EXCEPTION 'Event date is required.';
     END IF;
-    IF p_event_date < ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4) THEN
-        RAISE EXCEPTION 'Bookings require at least 3 days advance prep notice. Earliest available date is %.',
-            ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4);
+    IF p_event_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE THEN
+        RAISE EXCEPTION 'Event date cannot be in the past (earliest allowed: %).',
+            (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE;
     END IF;
     IF TRIM(COALESCE(p_event_type, '')) = '' THEN
         RAISE EXCEPTION 'Event type is required.';
@@ -712,6 +712,9 @@ BEGIN
     END IF;
     IF v_total_price < 0 OR v_dp_verified < 0 THEN
         RAISE EXCEPTION 'Prices and down payment cannot be negative.';
+    END IF;
+    IF v_dp_verified > v_total_price THEN
+        RAISE EXCEPTION 'Down payment verified (%) cannot exceed total price (%).', v_dp_verified, v_total_price;
     END IF;
     IF v_status NOT IN ('Pending Review', 'Quote Sent', 'Awaiting Down Payment', 'Confirmed') THEN
         RAISE EXCEPTION 'Invalid initial status for manual booking: %.', v_status;
@@ -885,6 +888,8 @@ DECLARE
     v_dp_needed     NUMERIC(12,2);
     v_dp_rate       NUMERIC(4,2);
     v_dp_pct        INTEGER;
+    v_max_events    INTEGER;
+    v_confirmed_cnt INTEGER;
 BEGIN
     SELECT COALESCE(ss.down_payment_rate, 0.50)
       INTO v_dp_rate
@@ -906,14 +911,17 @@ BEGIN
             IF v_booking.status NOT IN ('Pending Review', 'Quote Sent') THEN
                 RAISE EXCEPTION 'Only Pending Review or Quote Sent bookings can be approved (current: %).', v_booking.status;
             END IF;
+            IF v_booking.total_price IS NULL OR v_booking.total_price <= 0 THEN
+                RAISE EXCEPTION 'Please set a custom quote price greater than zero before approving this booking.';
+            END IF;
             UPDATE bookings
                SET status      = 'Awaiting Down Payment',
                    promo_notes = COALESCE(NULLIF(TRIM(COALESCE(p_promo_notes, '')), ''), promo_notes)
              WHERE id = p_booking_id;
 
         WHEN 'reject' THEN
-            IF v_booking.status IN ('Completed', 'Rejected', 'Cancelled') THEN
-                RAISE EXCEPTION 'Cannot reject a % booking.', v_booking.status;
+            IF v_booking.status NOT IN ('Pending Review', 'Quote Sent') THEN
+                RAISE EXCEPTION 'Only Pending Review or Quote Sent bookings can be rejected (current: %).', v_booking.status;
             END IF;
             UPDATE bookings
                SET status = 'Rejected'
@@ -934,7 +942,7 @@ BEGIN
              WHERE id = p_booking_id;
 
         WHEN 'verify_payment' THEN
-            IF v_booking.status IN ('Cancelled', 'Rejected') THEN
+            IF v_booking.status NOT IN ('Awaiting Down Payment', 'Confirmed') THEN
                 RAISE EXCEPTION 'Cannot verify payment for a % booking.', v_booking.status;
             END IF;
             IF p_proof_id IS NULL THEN
@@ -960,6 +968,14 @@ BEGIN
                 RAISE EXCEPTION 'Cannot verify payment before a quote price greater than zero is set.';
             END IF;
 
+            v_remaining := GREATEST(v_booking.total_price - v_booking.amount_paid_total, 0);
+            IF v_remaining <= 0 THEN
+                RAISE EXCEPTION 'Booking % is already fully paid.', v_booking.reference_code;
+            END IF;
+            IF p_verified_amount > v_remaining THEN
+                RAISE EXCEPTION 'Verified amount (%) exceeds remaining balance of %.', p_verified_amount, v_remaining;
+            END IF;
+
             v_new_paid  := v_booking.amount_paid_total + p_verified_amount;
             v_new_dp    := CASE
                 WHEN v_proof.payment_stage = 'Down_Payment' THEN v_booking.down_payment_verified + p_verified_amount
@@ -968,7 +984,7 @@ BEGIN
             v_new_fully := (v_new_paid >= v_booking.total_price);
 
             IF v_proof.payment_stage = 'Full_Balance' AND v_new_paid < v_booking.total_price THEN
-                RAISE EXCEPTION 'Full balance payment must settle the remaining balance of %.', (v_booking.total_price - v_booking.amount_paid_total);
+                RAISE EXCEPTION 'Full balance payment must settle the remaining balance of %.', v_remaining;
             END IF;
 
             UPDATE payment_proofs
@@ -1008,6 +1024,9 @@ BEGIN
             );
 
         WHEN 'reject_payment' THEN
+            IF v_booking.status NOT IN ('Awaiting Down Payment', 'Confirmed') THEN
+                RAISE EXCEPTION 'Cannot reject payment for a % booking.', v_booking.status;
+            END IF;
             IF p_proof_id IS NULL THEN
                 RAISE EXCEPTION 'proof_id is required to reject payment.';
             END IF;
@@ -1032,7 +1051,7 @@ BEGIN
              WHERE id = p_proof_id;
 
         WHEN 'mark_dp_paid' THEN
-            IF v_booking.status IN ('Cancelled', 'Rejected', 'Completed') THEN
+            IF v_booking.status NOT IN ('Awaiting Down Payment', 'Confirmed') THEN
                 RAISE EXCEPTION 'Cannot record down payment for a % booking.', v_booking.status;
             END IF;
             IF v_booking.total_price IS NULL OR v_booking.total_price <= 0 THEN
@@ -1069,37 +1088,43 @@ BEGIN
             );
 
         WHEN 'mark_fully_paid' THEN
-            IF v_booking.status IN ('Cancelled', 'Rejected') THEN
+            IF v_booking.status NOT IN ('Awaiting Down Payment', 'Confirmed') THEN
                 RAISE EXCEPTION 'Cannot mark a % booking as fully paid.', v_booking.status;
             END IF;
-            v_remaining := GREATEST(v_booking.total_price - v_booking.amount_paid_total, 0);
-            IF v_remaining > 0 THEN
-                UPDATE bookings
-                   SET amount_paid_total = amount_paid_total + v_remaining,
-                       is_fully_paid     = TRUE
-                 WHERE id = p_booking_id;
-
-                INSERT INTO transactions_ledger (
-                    booking_id, transaction_type, category, description, amount, transaction_date, recorded_by_admin_id
-                )
-                VALUES (
-                    p_booking_id,
-                    'Money_In',
-                    'Final Balance',
-                    'Final balance settled for ' || v_booking.reference_code,
-                    v_remaining,
-                    CURRENT_DATE,
-                    p_admin_id
-                );
-            ELSE
-                UPDATE bookings
-                   SET is_fully_paid = TRUE
-                 WHERE id = p_booking_id;
+            IF v_booking.total_price IS NULL OR v_booking.total_price <= 0 THEN
+                RAISE EXCEPTION 'Cannot mark fully paid before a quote price greater than zero is set.';
             END IF;
+            v_remaining := GREATEST(v_booking.total_price - v_booking.amount_paid_total, 0);
+            IF v_remaining <= 0 THEN
+                RAISE EXCEPTION 'Booking % is already fully paid.', v_booking.reference_code;
+            END IF;
+
+            UPDATE bookings
+               SET amount_paid_total     = amount_paid_total + v_remaining,
+                   down_payment_verified = GREATEST(down_payment_verified, ROUND(v_booking.total_price * v_dp_rate, 2)),
+                   is_fully_paid         = TRUE,
+                   status                = CASE WHEN status = 'Completed' THEN 'Completed' ELSE 'Confirmed' END
+             WHERE id = p_booking_id;
+
+            INSERT INTO transactions_ledger (
+                booking_id, transaction_type, category, description, amount, transaction_date, recorded_by_admin_id
+            )
+            VALUES (
+                p_booking_id,
+                'Money_In',
+                'Final Balance',
+                'Final balance settled for ' || v_booking.reference_code,
+                v_remaining,
+                CURRENT_DATE,
+                p_admin_id
+            );
 
         WHEN 'complete' THEN
             IF v_booking.status <> 'Confirmed' THEN
                 RAISE EXCEPTION 'Only Confirmed bookings can be marked Completed (current: %).', v_booking.status;
+            END IF;
+            IF NOT v_booking.is_fully_paid OR v_booking.balance_due > 0 THEN
+                RAISE EXCEPTION 'Booking must be fully paid before marking as Completed (balance due: %).', v_booking.balance_due;
             END IF;
             UPDATE bookings
                SET status = 'Completed'
@@ -1112,6 +1137,41 @@ BEGIN
             IF p_new_event_date IS NULL THEN
                 RAISE EXCEPTION 'new_event_date is required to reschedule.';
             END IF;
+            IF p_new_event_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE THEN
+                RAISE EXCEPTION 'Cannot reschedule to a past date (%).', p_new_event_date;
+            END IF;
+
+            PERFORM pg_advisory_xact_lock(hashtext('booking_date:' || p_new_event_date::TEXT));
+
+            SELECT dc.max_events
+              INTO v_max_events
+              FROM daily_capacities dc
+             WHERE dc.calendar_date = p_new_event_date;
+
+            IF v_max_events IS NULL THEN
+                SELECT COALESCE(ss.default_daily_capacity, 3)
+                  INTO v_max_events
+                  FROM site_settings ss
+                 WHERE ss.id = 1;
+                v_max_events := COALESCE(v_max_events, 3);
+            END IF;
+
+            IF v_max_events = 0 THEN
+                RAISE EXCEPTION 'Event date % is blocked and not accepting bookings.', p_new_event_date;
+            END IF;
+
+            SELECT COUNT(*)::INTEGER
+              INTO v_confirmed_cnt
+              FROM bookings b
+             WHERE b.event_date = p_new_event_date
+               AND b.status IN ('Confirmed', 'Completed')
+               AND b.id <> p_booking_id;
+
+            IF v_confirmed_cnt >= v_max_events THEN
+                RAISE EXCEPTION 'Event date % is already at full capacity (%/% events).',
+                    p_new_event_date, v_confirmed_cnt, v_max_events;
+            END IF;
+
             UPDATE bookings
                SET event_date = p_new_event_date,
                    event_time = COALESCE(p_new_event_time, event_time)
@@ -1120,6 +1180,10 @@ BEGIN
         WHEN 'cancel' THEN
             IF v_booking.status IN ('Completed', 'Cancelled', 'Rejected') THEN
                 RAISE EXCEPTION 'Cannot cancel a % booking.', v_booking.status;
+            END IF;
+            IF p_refund_amount IS NOT NULL AND p_refund_amount > v_booking.amount_paid_total THEN
+                RAISE EXCEPTION 'Refund amount (%) cannot exceed total amount paid (%).',
+                    p_refund_amount, v_booking.amount_paid_total;
             END IF;
             UPDATE bookings
                SET status = 'Cancelled'

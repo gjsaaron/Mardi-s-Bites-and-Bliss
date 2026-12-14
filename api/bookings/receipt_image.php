@@ -7,13 +7,14 @@
 require_once dirname(__DIR__, 2) . '/shared/config/config.php';
 require_once dirname(__DIR__, 2) . '/shared/helpers/response.php';
 require_once dirname(__DIR__, 2) . '/shared/helpers/auth_guard.php';
+require_once dirname(__DIR__, 2) . '/shared/helpers/validator.php';
 require_once dirname(__DIR__, 2) . '/modules/bookings/AdminBookingService.php';
 
 requireHttpMethod('GET');
 requireAdminAuth();
 
 try {
-    $proofId = isset($_GET['proof_id']) ? (int) $_GET['proof_id'] : 0;
+    $proofId = validatePositiveInt($_GET['proof_id'] ?? null, 'proof_id');
     $proof = AdminBookingService::getPaymentProofPath($proofId);
     if ($proof === null) {
         jsonError('Payment proof not found.', 404);

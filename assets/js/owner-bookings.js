@@ -38,9 +38,13 @@ function initBookingsListApi() {
   const getPageLimit = () => (window.MardiMobilePager?.isMobile() ? 5 : 20);
   let currentOffset = 0;
   let debounceTimer = null;
+  let listReqSeq = 0;
 
   async function loadBookings() {
     if (!window.apiFetch) return;
+    const reqSeq = ++listReqSeq;
+    if (prevBtn) prevBtn.disabled = true;
+    if (nextBtn) nextBtn.disabled = true;
     const pageLimit = getPageLimit();
     const query = searchInput.value.trim();
     const rawStatus = statusSelect.value;
@@ -59,6 +63,7 @@ function initBookingsListApi() {
 
     try {
       const data = await window.apiFetch(`/api/bookings/admin_list.php?${qs.toString()}`);
+      if (reqSeq !== listReqSeq) return;
       const rows = Array.isArray(data.rows) ? data.rows : [];
       const total = Number(data.total || 0);
 
@@ -110,6 +115,9 @@ function initBookingsListApi() {
         `;
       }).join('');
     } catch (err) {
+      if (reqSeq !== listReqSeq) return;
+      if (prevBtn) prevBtn.disabled = currentOffset <= 0;
+      if (nextBtn) nextBtn.disabled = true;
       tableBody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4">${esc(err.message || 'Unable to load bookings.')}</td></tr>`;
     }
   }
@@ -157,12 +165,9 @@ function initBookingsListApi() {
 
   async function ensureManualCatalog() {
     if (manualCatalog) return manualCatalog;
-    const [adminPkgs, pubCat] = await Promise.all([
-      window.apiFetch('/api/catalog/admin_packages.php'),
-      window.apiFetch('/api/catalog/packages.php'),
-    ]);
+    const pubCat = await window.apiFetch('/api/catalog/packages.php');
     const packageTiers = [];
-    (Array.isArray(adminPkgs.packages) ? adminPkgs.packages : []).forEach((pkg) => {
+    (Array.isArray(pubCat.packages) ? pubCat.packages : []).forEach((pkg) => {
       (Array.isArray(pkg.tiers) ? pkg.tiers : []).forEach((tier) => {
         packageTiers.push({
           id: Number(tier.id),
@@ -258,7 +263,11 @@ function initBookingsListApi() {
     manualForm.reset();
     manualForm.classList.remove('was-validated');
     const dateEl = document.getElementById('mbEventDate');
-    if (dateEl) dateEl.value = toLocalIsoBookingDate(0);
+    if (dateEl) {
+      const todayIso = toLocalIsoBookingDate(0);
+      dateEl.min = todayIso;
+      dateEl.value = todayIso;
+    }
     const statusEl = document.getElementById('mbStatus');
     if (statusEl) statusEl.value = 'Confirmed';
     if (itemsContainer) itemsContainer.innerHTML = '<p class="small text-muted-brand mb-0">Loading catalog tiers...</p>';
@@ -389,7 +398,10 @@ function initBookingDetailApi() {
   const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
   const formatPeso = window.MardiHelpers ? window.MardiHelpers.formatPeso : (v) => `₱${Number(v || 0).toFixed(2)}`;
   const baseUrl = window.BASE_URL || '/Mardi-s-Bites-and-Bliss';
+  const dpRate = Math.min(1, Math.max(0.1, parseFloat(detailContent.dataset.dpRate || '0.5') || 0.5));
+  const dpPct = parseInt(detailContent.dataset.dpPct || String(Math.round(dpRate * 100)), 10) || 50;
   let currentBooking = null;
+  let isUpdating = false;
 
   async function loadDetail() {
     try {
@@ -469,7 +481,11 @@ function initBookingDetailApi() {
       const isConfirmed = status === 'Confirmed';
 
       const approveBtn = document.getElementById('btnApproveBooking');
-      if (approveBtn) approveBtn.classList.toggle('d-none', !isPendingOrQuote);
+      if (approveBtn) {
+        approveBtn.classList.toggle('d-none', !isPendingOrQuote);
+        approveBtn.disabled = !isPendingOrQuote || total <= 0;
+        approveBtn.title = total <= 0 ? 'Set a custom quote price greater than zero before approving.' : '';
+      }
 
       const setQuoteBtn = document.getElementById('btnSetQuote');
       if (setQuoteBtn) setQuoteBtn.classList.toggle('d-none', !isPendingOrQuote);
@@ -484,17 +500,23 @@ function initBookingDetailApi() {
       if (cancelBtn) cancelBtn.classList.toggle('d-none', !(isAwaitingDp || isConfirmed));
 
       const completeBtn = document.getElementById('btnCompleteBooking');
-      if (completeBtn) completeBtn.classList.toggle('d-none', !isConfirmed);
+      if (completeBtn) {
+        const showComplete = isConfirmed && isFullyPaid;
+        completeBtn.classList.toggle('d-none', !showComplete);
+        completeBtn.disabled = !showComplete;
+      }
 
       const dpBtn = document.getElementById('btnMarkDpPaid');
       if (dpBtn) {
-        const dpTarget = Math.round(total * 50) / 100;
-        const dpNeeded = Math.max(0, dpTarget - paid);
+        const dpTarget = Math.round(total * dpRate * 100) / 100;
+        const dpNeeded = Math.max(0, Math.round((dpTarget - paid) * 100) / 100);
         const showDp = (isAwaitingDp && total > 0 && dpNeeded > 0)
           || (isConfirmed && dpVerified <= 0 && !isFullyPaid && total > 0 && dpNeeded > 0);
         dpBtn.classList.toggle('d-none', !showDp);
         dpBtn.disabled = !showDp;
         dpBtn.setAttribute('data-dp-needed', dpNeeded.toFixed(2));
+        const dpSpan = dpBtn.querySelector('span');
+        if (dpSpan) dpSpan.textContent = `Mark DP Paid (${dpPct}%)`;
       }
 
       const fullPaidBtn = document.getElementById('btnMarkFullyPaid');
@@ -677,17 +699,47 @@ function initBookingDetailApi() {
     window.print();
   });
 
-  async function runUpdate(payload, successMsg) {
+  async function runUpdate(payload, successMsg, triggerBtn = null) {
+    if (isUpdating) return false;
+    isUpdating = true;
+
+    const actionButtons = Array.from(document.querySelectorAll('#bdActionButtons button'));
+    const prevDisabledStates = actionButtons.map((btn) => btn.disabled);
+    actionButtons.forEach((btn) => { btn.disabled = true; });
+
+    let prevBtnHtml = null;
+    let prevBtnDisabled = false;
+    if (triggerBtn) {
+      prevBtnDisabled = triggerBtn.disabled;
+      prevBtnHtml = triggerBtn.innerHTML;
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = 'Processing...';
+    }
+
     try {
-      await window.apiFetch('/api/bookings/update_status.php', {
+      const updated = await window.apiFetch('/api/bookings/update_status.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ booking_id: bookingId, ...payload }),
       });
       window.MardiUI?.showToast(successMsg, 'success');
+      if (updated && updated.email_attempted && !updated.email_sent) {
+        window.MardiUI?.showToast('Booking saved, but the customer email notification could not be sent.', 'warning');
+      }
       await loadDetail();
+      return true;
     } catch (err) {
+      actionButtons.forEach((btn, i) => { btn.disabled = prevDisabledStates[i]; });
       window.MardiUI?.showToast(err.message || 'Action failed.', 'error');
+      return false;
+    } finally {
+      if (triggerBtn) {
+        if (prevBtnHtml !== null) triggerBtn.innerHTML = prevBtnHtml;
+        if (!actionButtons.includes(triggerBtn)) {
+          triggerBtn.disabled = prevBtnDisabled;
+        }
+      }
+      isUpdating = false;
     }
   }
 
@@ -711,13 +763,14 @@ function initBookingDetailApi() {
 
     const actionBtn = e.target.closest('[data-booking-action]');
     if (actionBtn) {
+      if (isUpdating || actionBtn.disabled) return;
       const action = actionBtn.getAttribute('data-booking-action');
       if (action === 'mark_dp_paid') {
         const dpNeeded = parseFloat(actionBtn.getAttribute('data-dp-needed') || '0');
-        if (dpNeeded <= 0 || !window.confirm(`Record 50% down payment of ${formatPeso(dpNeeded)} as paid and confirm this booking?`)) {
+        if (dpNeeded <= 0 || !window.confirm(`Record ${dpPct}% down payment of ${formatPeso(dpNeeded)} as paid and confirm this booking?`)) {
           return;
         }
-        runUpdate({ action }, `50% down payment (${formatPeso(dpNeeded)}) recorded.`);
+        runUpdate({ action }, `${dpPct}% down payment (${formatPeso(dpNeeded)}) recorded.`, actionBtn);
         return;
       }
       if (action === 'mark_fully_paid') {
@@ -725,17 +778,28 @@ function initBookingDetailApi() {
         if (bal <= 0 || !window.confirm(`Record final balance payment of ${formatPeso(bal)} and mark this booking fully paid?`)) {
           return;
         }
-        runUpdate({ action }, 'Booking marked as fully paid.');
+        runUpdate({ action }, 'Booking marked as fully paid.', actionBtn);
+        return;
+      }
+      if (action === 'complete') {
+        if (!window.confirm('Mark this fully paid booking as Completed?')) {
+          return;
+        }
+        runUpdate({ action }, 'Booking marked as completed.', actionBtn);
         return;
       }
       if (action === 'reject') {
         if (!window.confirm('Reject this booking request? This cannot be undone.')) {
           return;
         }
-        runUpdate({ action }, 'Booking rejected.');
+        runUpdate({ action }, 'Booking rejected.', actionBtn);
         return;
       }
-      runUpdate({ action }, `Booking updated (${action}).`);
+      if (action === 'approve' && Number(currentBooking?.total_price || 0) <= 0) {
+        window.MardiUI?.showToast('Set a custom quote price greater than zero before approving.', 'error');
+        return;
+      }
+      runUpdate({ action }, `Booking updated (${action}).`, actionBtn);
       return;
     }
 
@@ -747,9 +811,14 @@ function initBookingDetailApi() {
       const proofEl = document.getElementById('verifyProofId');
       const stageEl = document.getElementById('verifyProofStageLabel');
       const amtEl = document.getElementById('verifyAmountInput');
+      const balDue = Math.max(0, Number(currentBooking?.balance_due || 0));
       if (proofEl) proofEl.value = proofId;
-      if (stageEl) stageEl.textContent = `Stage: ${stage.replace('_', ' ')} (Claimed: ${formatPeso(claimed)})`;
-      if (amtEl) amtEl.value = claimed > 0 ? claimed.toFixed(2) : '';
+      if (stageEl) stageEl.textContent = `Stage: ${stage.replace('_', ' ')} (Claimed: ${formatPeso(claimed)} · Remaining Balance: ${formatPeso(balDue)})`;
+      if (amtEl) {
+        amtEl.max = balDue > 0 ? balDue.toFixed(2) : '';
+        const suggested = balDue > 0 && claimed > balDue ? balDue : claimed;
+        amtEl.value = suggested > 0 ? suggested.toFixed(2) : '';
+      }
       const modalEl = document.getElementById('verifyPaymentModal');
       if (modalEl && typeof bootstrap !== 'undefined') {
         bootstrap.Modal.getOrCreateInstance(modalEl).show();
@@ -785,16 +854,20 @@ function initBookingDetailApi() {
 
   document.getElementById('setQuoteForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const form = e.currentTarget;
+    const submitBtn = e.submitter || form.querySelector('button[type="submit"]');
     const price = parseFloat(document.getElementById('quoteTotalPrice')?.value || '0');
     const promoNotes = document.getElementById('quotePromoNotes')?.value.trim() || null;
-    if (!price || price <= 0) {
+    if (!Number.isFinite(price) || price <= 0) {
       window.MardiUI?.showToast('Total price must be greater than zero.', 'error');
       return;
     }
-    await runUpdate(
+    const ok = await runUpdate(
       { action: 'set_quote', total_price: price, promo_notes: promoNotes },
-      'Custom quote saved and status moved to Quote Sent.'
+      'Custom quote saved and status moved to Quote Sent.',
+      submitBtn
     );
+    if (!ok) return;
     const modalEl = document.getElementById('setQuoteModal');
     if (modalEl && typeof bootstrap !== 'undefined') {
       bootstrap.Modal.getOrCreateInstance(modalEl).hide();
@@ -803,16 +876,25 @@ function initBookingDetailApi() {
 
   document.getElementById('verifyPaymentForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const form = e.currentTarget;
+    const submitBtn = e.submitter || form.querySelector('button[type="submit"]');
     const proofId = parseInt(document.getElementById('verifyProofId')?.value || '0', 10);
     const verifiedAmt = parseFloat(document.getElementById('verifyAmountInput')?.value || '0');
-    if (!proofId || !verifiedAmt || verifiedAmt <= 0) {
+    const balDue = Math.max(0, Number(currentBooking?.balance_due || 0));
+    if (!proofId || !Number.isFinite(verifiedAmt) || verifiedAmt <= 0) {
       window.MardiUI?.showToast('Verified amount must be greater than zero.', 'error');
       return;
     }
-    await runUpdate(
+    if (balDue > 0 && verifiedAmt > balDue + 0.001) {
+      window.MardiUI?.showToast(`Verified amount cannot exceed remaining balance (${formatPeso(balDue)}).`, 'error');
+      return;
+    }
+    const ok = await runUpdate(
       { action: 'verify_payment', proof_id: proofId, verified_amount: verifiedAmt },
-      'Payment proof verified.'
+      'Payment proof verified.',
+      submitBtn
     );
+    if (!ok) return;
     const modalEl = document.getElementById('verifyPaymentModal');
     if (modalEl && typeof bootstrap !== 'undefined') {
       bootstrap.Modal.getOrCreateInstance(modalEl).hide();
@@ -821,16 +903,20 @@ function initBookingDetailApi() {
 
   document.getElementById('rejectPaymentForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const form = e.currentTarget;
+    const submitBtn = e.submitter || form.querySelector('button[type="submit"]');
     const proofId = parseInt(document.getElementById('rejectProofId')?.value || '0', 10);
     const reason = document.getElementById('rejectReasonInput')?.value.trim() || '';
     if (!proofId || !reason) {
       window.MardiUI?.showToast('Please enter a rejection reason.', 'error');
       return;
     }
-    await runUpdate(
+    const ok = await runUpdate(
       { action: 'reject_payment', proof_id: proofId, rejection_reason: reason },
-      'Payment proof rejected.'
+      'Payment proof rejected.',
+      submitBtn
     );
+    if (!ok) return;
     const modalEl = document.getElementById('rejectPaymentModal');
     if (modalEl && typeof bootstrap !== 'undefined') {
       bootstrap.Modal.getOrCreateInstance(modalEl).hide();
@@ -839,24 +925,50 @@ function initBookingDetailApi() {
 
   document.getElementById('cancelBookingModal')?.addEventListener('show.bs.modal', () => {
     const refundEl = document.getElementById('cancelRefundAmount');
-    if (refundEl) refundEl.value = '0';
+    const maxRefund = Math.max(0, Number(currentBooking?.amount_paid_total || 0));
+    if (refundEl) {
+      refundEl.value = '0';
+      refundEl.max = maxRefund.toFixed(2);
+      refundEl.disabled = maxRefund <= 0;
+    }
   });
 
   document.getElementById('cancelBookingForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const form = e.currentTarget;
+    const submitBtn = e.submitter || form.querySelector('button[type="submit"]');
+    const maxRefund = Math.max(0, Number(currentBooking?.amount_paid_total || 0));
     const refundRaw = parseFloat(document.getElementById('cancelRefundAmount')?.value || '0');
     const refundAmt = Number.isFinite(refundRaw) && refundRaw >= 0 ? refundRaw : 0;
-    if (refundRaw < 0) {
+    if (!Number.isFinite(refundRaw) || refundRaw < 0) {
       window.MardiUI?.showToast('Refund amount cannot be negative.', 'error');
       return;
     }
-    await runUpdate(
+    if (refundAmt > maxRefund + 0.001) {
+      window.MardiUI?.showToast(`Refund amount cannot exceed total paid (${formatPeso(maxRefund)}).`, 'error');
+      return;
+    }
+    const ok = await runUpdate(
       { action: 'cancel', refund_amount: refundAmt },
-      refundAmt > 0 ? `Booking cancelled and ${formatPeso(refundAmt)} refund logged.` : 'Booking cancelled.'
+      refundAmt > 0 ? `Booking cancelled and ${formatPeso(refundAmt)} refund logged.` : 'Booking cancelled.',
+      submitBtn
     );
+    if (!ok) return;
     const modalEl = document.getElementById('cancelBookingModal');
     if (modalEl && typeof bootstrap !== 'undefined') {
       bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+    }
+  });
+
+  document.getElementById('rescheduleBookingModal')?.addEventListener('show.bs.modal', () => {
+    const dateEl = document.getElementById('rescheduleDate');
+    const timeEl = document.getElementById('rescheduleTime');
+    if (dateEl) {
+      dateEl.min = toLocalIsoBookingDate(0);
+      dateEl.value = currentBooking?.event_date || '';
+    }
+    if (timeEl) {
+      timeEl.value = currentBooking?.event_time ? String(currentBooking.event_time).slice(0, 5) : '';
     }
   });
 
@@ -864,13 +976,24 @@ function initBookingDetailApi() {
   if (reschedForm) {
     reschedForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const form = e.currentTarget;
+      const submitBtn = e.submitter || form.querySelector('button[type="submit"]');
       const newDate = document.getElementById('rescheduleDate')?.value || '';
       const newTime = document.getElementById('rescheduleTime')?.value || '';
       if (!newDate) {
         window.MardiUI?.showToast('Please select a new date.', 'error');
         return;
       }
-      await runUpdate({ action: 'reschedule', new_event_date: newDate, new_event_time: newTime }, 'Booking rescheduled.');
+      if (newDate < toLocalIsoBookingDate(0)) {
+        window.MardiUI?.showToast('Reschedule date cannot be in the past.', 'error');
+        return;
+      }
+      const ok = await runUpdate(
+        { action: 'reschedule', new_event_date: newDate, new_event_time: newTime },
+        'Booking rescheduled.',
+        submitBtn
+      );
+      if (!ok) return;
       const modalEl = document.getElementById('rescheduleBookingModal');
       if (modalEl && typeof bootstrap !== 'undefined') {
         bootstrap.Modal.getOrCreateInstance(modalEl).hide();
