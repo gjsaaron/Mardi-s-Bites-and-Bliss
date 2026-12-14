@@ -1840,7 +1840,7 @@ BEGIN
         b.balance_due
     FROM bookings b
     JOIN customers c ON c.id = b.customer_id
-    WHERE b.status IN ('Pending Review', 'Quote Sent', 'Awaiting Down Payment')
+    WHERE b.status = 'Awaiting Down Payment'
       AND b.total_price > 0
       AND b.down_payment_verified <= 0
       AND b.amount_paid_total < ROUND(b.total_price * v_dp_rate, 2)
