@@ -117,7 +117,7 @@ GRANT EXECUTE ON PROCEDURE sp_admin_toggle_package_status(BIGINT, BOOLEAN, BOOLE
 -- 14. Configurable Platform Site Settings
 GRANT EXECUTE ON FUNCTION fn_get_site_settings() TO mardis_public_role, mardis_admin_role;
 GRANT EXECUTE ON PROCEDURE sp_save_site_settings(
-    TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, INTEGER, INTEGER, INTEGER, INTEGER, BIGINT, TIMESTAMPTZ
+    TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, INTEGER, INTEGER, INTEGER, INTEGER, BIGINT, JSONB, TIMESTAMPTZ
 ) TO mardis_admin_role;
 
 -- 15. Unpaid Down-Payment Auto-Reminders (mardis_admin_role ONLY)

@@ -216,6 +216,7 @@ CREATE TABLE IF NOT EXISTS site_settings (
     stock_alert_min_days   INTEGER NOT NULL DEFAULT 3 CHECK (stock_alert_min_days >= 1 AND stock_alert_min_days <= 14),
     stock_alert_max_days   INTEGER NOT NULL DEFAULT 7 CHECK (stock_alert_max_days >= stock_alert_min_days AND stock_alert_max_days <= 30),
     default_daily_capacity INTEGER NOT NULL DEFAULT 3 CHECK (default_daily_capacity >= 1 AND default_daily_capacity <= 20),
+    payment_channels       JSONB NOT NULL DEFAULT '[]'::JSONB,
     updated_by_admin_id    BIGINT REFERENCES admins(id) ON DELETE SET NULL,
     updated_at             TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

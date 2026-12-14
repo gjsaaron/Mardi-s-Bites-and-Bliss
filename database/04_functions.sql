@@ -1777,6 +1777,7 @@ RETURNS TABLE (
     stock_alert_min_days   INTEGER,
     stock_alert_max_days   INTEGER,
     default_daily_capacity INTEGER,
+    payment_channels       JSONB,
     updated_at             TIMESTAMPTZ
 )
 LANGUAGE sql
@@ -1794,6 +1795,7 @@ AS $$
         ss.stock_alert_min_days,
         ss.stock_alert_max_days,
         ss.default_daily_capacity,
+        ss.payment_channels,
         ss.updated_at
     FROM site_settings ss
     WHERE ss.id = 1

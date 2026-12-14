@@ -2040,6 +2040,7 @@ CREATE OR REPLACE PROCEDURE sp_save_site_settings(
     p_stock_alert_max_days   INTEGER,
     p_default_daily_capacity INTEGER,
     p_admin_id               BIGINT,
+    p_payment_channels       JSONB DEFAULT '[]'::JSONB,
     INOUT o_updated_at       TIMESTAMPTZ DEFAULT NULL
 )
 LANGUAGE plpgsql
@@ -2096,6 +2097,7 @@ BEGIN
         stock_alert_min_days,
         stock_alert_max_days,
         default_daily_capacity,
+        payment_channels,
         updated_by_admin_id
     )
     VALUES (
@@ -2110,6 +2112,7 @@ BEGIN
         p_stock_alert_min_days,
         p_stock_alert_max_days,
         p_default_daily_capacity,
+        COALESCE(p_payment_channels, '[]'::JSONB),
         p_admin_id
     )
     ON CONFLICT (id) DO UPDATE
@@ -2123,6 +2126,7 @@ BEGIN
         stock_alert_min_days   = EXCLUDED.stock_alert_min_days,
         stock_alert_max_days   = EXCLUDED.stock_alert_max_days,
         default_daily_capacity = EXCLUDED.default_daily_capacity,
+        payment_channels       = EXCLUDED.payment_channels,
         updated_by_admin_id    = EXCLUDED.updated_by_admin_id,
         updated_at             = CURRENT_TIMESTAMP
     RETURNING updated_at INTO o_updated_at;
