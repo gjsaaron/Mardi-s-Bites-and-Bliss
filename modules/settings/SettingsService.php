@@ -103,7 +103,14 @@ class SettingsService
         $tagline = validateOptionalString($input, 'tagline', 255) ?? '';
         $contactMobile = validateRequiredString($input, 'contact_mobile', 'Contact mobile', 40);
         $contactEmail = validateEmail($input['contact_email'] ?? null, true);
-        $paymentNumber = validateRequiredString($input, 'payment_number', 'GCash / Maya number', 60);
+        $channels = isset($input['payment_channels']) && is_array($input['payment_channels'])
+            ? self::normalizePaymentChannels($input['payment_channels'])
+            : self::getSettings()['payment_channels'];
+        $rawPayNum = trim((string) ($input['payment_number'] ?? ''));
+        if ($rawPayNum === '') {
+            $rawPayNum = (string) ($channels[0]['account_number'] ?? $contactMobile);
+        }
+        $paymentNumber = mb_substr($rawPayNum, 0, 60);
 
         if (isset($input['down_payment_rate']) && $input['down_payment_rate'] !== '' && $input['down_payment_rate'] !== null) {
             if (!is_numeric($input['down_payment_rate'])) {
@@ -127,9 +134,6 @@ class SettingsService
         $stockMinDays = self::validateIntRange($input['stock_alert_min_days'] ?? null, 'Stock alert min days', 1, 14);
         $stockMaxDays = self::validateIntRange($input['stock_alert_max_days'] ?? null, 'Stock alert max days', $stockMinDays, 30);
         $defaultCapacity = self::validateIntRange($input['default_daily_capacity'] ?? null, 'Default daily capacity', 1, 20);
-        $channels = isset($input['payment_channels']) && is_array($input['payment_channels'])
-            ? self::normalizePaymentChannels($input['payment_channels'])
-            : self::getSettings()['payment_channels'];
 
         $res = dbCallProcedure(
             'CALL sp_save_site_settings($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULL)',

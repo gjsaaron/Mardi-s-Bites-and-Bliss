@@ -1495,18 +1495,19 @@ async function initSettingsFormApi() {
 
     if (saveBtn) saveBtn.disabled = true;
     try {
+      const channelsPayload = readPaymentChannelsFromDom();
       const payload = {
         business_name: bizNameEl?.value.trim() || '',
         tagline: taglineEl?.value.trim() || '',
         contact_mobile: phoneEl?.value.trim() || '',
         contact_email: emailEl?.value.trim() || '',
-        payment_number: gcashEl?.value.trim() || '',
+        payment_number: (channelsPayload[0]?.account_number || phoneEl?.value.trim() || '0917 555 0148'),
         down_payment_percent: parseInt(dpEl?.value || '50', 10),
         prep_lead_days: parseInt(prepEl?.value || '3', 10),
         stock_alert_min_days: minD,
         stock_alert_max_days: maxD,
         default_daily_capacity: parseInt(capEl?.value || '3', 10),
-        payment_channels: readPaymentChannelsFromDom(),
+        payment_channels: channelsPayload,
       };
 
       const saved = await window.apiFetch('/api/settings/save.php', {

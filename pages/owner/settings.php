@@ -41,10 +41,6 @@ require SHARED_PATH . '/components/sidebar.php';
                     <label for="setBizEmail" class="form-label">Contact Email</label>
                     <input type="email" id="setBizEmail" class="form-control" maxlength="160" value="<?= e((string) $settings['contact_email']) ?>" required>
                 </div>
-                <div>
-                    <label for="setGcash" class="form-label">GCash / Maya Payment Number</label>
-                    <input type="text" id="setGcash" class="form-control" maxlength="60" value="<?= e((string) $settings['payment_number']) ?>" required>
-                </div>
             </div>
         </section>
     </div>
