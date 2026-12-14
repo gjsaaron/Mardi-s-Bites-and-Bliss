@@ -63,9 +63,9 @@ class SettingsService
             $rate = isset($row['down_payment_rate']) ? (float) $row['down_payment_rate'] : (float) $defaults['down_payment_rate'];
             $rate = max(0.10, min(1.00, round($rate, 2)));
 
-            $channelsRaw = $row['payment_channels'] ?? '[]';
+            $channelsRaw = $row['payment_channels'] ?? null;
             $channels = is_string($channelsRaw) ? json_decode($channelsRaw, true) : $channelsRaw;
-            if (!is_array($channels) || count($channels) === 0) {
+            if (!is_array($channels)) {
                 $channels = $defaults['payment_channels'];
             }
 
@@ -103,9 +103,14 @@ class SettingsService
         $tagline = validateOptionalString($input, 'tagline', 255) ?? '';
         $contactMobile = validateRequiredString($input, 'contact_mobile', 'Contact mobile', 40);
         $contactEmail = validateEmail($input['contact_email'] ?? null, true);
-        $channels = isset($input['payment_channels']) && is_array($input['payment_channels'])
+        $previousSettings = self::getSettings(true);
+        $previousChannels = is_array($previousSettings['payment_channels'] ?? null)
+            ? $previousSettings['payment_channels']
+            : [];
+
+        $channels = array_key_exists('payment_channels', $input) && is_array($input['payment_channels'])
             ? self::normalizePaymentChannels($input['payment_channels'])
-            : self::getSettings()['payment_channels'];
+            : $previousChannels;
         $rawPayNum = trim((string) ($input['payment_number'] ?? ''));
         if ($rawPayNum === '') {
             $rawPayNum = (string) ($channels[0]['account_number'] ?? $contactMobile);
@@ -159,7 +164,44 @@ class SettingsService
         }
 
         self::$cached = null;
+        self::cleanupRemovedQrImages($previousChannels, $channels);
         return self::getSettings(true);
+    }
+
+    /**
+     * Delete orphaned uploaded QR files that are no longer referenced by saved channels.
+     *
+     * @param array<int, array<string, mixed>> $previousChannels
+     * @param array<int, array<string, mixed>> $currentChannels
+     */
+    private static function cleanupRemovedQrImages(array $previousChannels, array $currentChannels): void
+    {
+        $kept = [];
+        foreach ($currentChannels as $ch) {
+            $qr = trim((string) ($ch['qr_image'] ?? ''));
+            if ($qr !== '') {
+                $kept[$qr] = true;
+            }
+        }
+
+        $qrDirReal = realpath(ROOT_PATH . '/assets/images/qr');
+        if ($qrDirReal === false) {
+            return;
+        }
+
+        foreach ($previousChannels as $ch) {
+            $oldQr = trim((string) ($ch['qr_image'] ?? ''));
+            if ($oldQr === '' || isset($kept[$oldQr])) {
+                continue;
+            }
+            if (preg_match('#^assets/images/qr/qr_[a-f0-9]+\.(jpg|png|webp)$#', $oldQr) !== 1) {
+                continue;
+            }
+            $absPath = realpath(ROOT_PATH . '/' . $oldQr);
+            if ($absPath !== false && str_starts_with($absPath, $qrDirReal . DIRECTORY_SEPARATOR) && is_file($absPath)) {
+                @unlink($absPath);
+            }
+        }
     }
 
     /**
@@ -182,7 +224,7 @@ class SettingsService
             if ($method === '' || $accNum === '') {
                 continue;
             }
-            if ($qr !== '' && !str_starts_with($qr, 'assets/images/qr/')) {
+            if ($qr !== '' && (str_contains($qr, '..') || preg_match('#^assets/images/qr/[A-Za-z0-9._-]+$#', $qr) !== 1)) {
                 $qr = '';
             }
             $out[] = [

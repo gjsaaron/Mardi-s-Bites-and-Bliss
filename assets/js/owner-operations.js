@@ -1325,7 +1325,6 @@ async function initSettingsFormApi() {
   const taglineEl = document.getElementById('setBizTagline');
   const phoneEl = document.getElementById('setBizPhone');
   const emailEl = document.getElementById('setBizEmail');
-  const gcashEl = document.getElementById('setGcash');
   const dpEl = document.getElementById('setDownPayment');
   const prepEl = document.getElementById('setPrepDays');
   const capEl = document.getElementById('setDefaultCap');
@@ -1371,6 +1370,11 @@ async function initSettingsFormApi() {
                   <span>${qrUrl ? 'Change QR' : 'Upload QR'}</span>
                   <input type="file" class="d-none ch-qr-input" accept="image/jpeg,image/png,image/webp">
                 </label>
+                ${qrUrl ? `
+                  <button type="button" class="btn btn-outline-secondary btn-sm ch-qr-remove-btn" title="Remove QR image" aria-label="Remove QR image">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                  </button>
+                ` : ''}
               </div>
               <button type="button" class="btn btn-outline-danger btn-sm ch-remove-btn" title="Remove channel" aria-label="Remove channel">
                 <i class="bi bi-trash" aria-hidden="true"></i>
@@ -1383,7 +1387,7 @@ async function initSettingsFormApi() {
     }).join('');
   }
 
-  function readPaymentChannelsFromDom() {
+  function syncPaymentChannelsFromDom() {
     if (!channelsListEl) return paymentChannelsState;
     const rows = Array.from(channelsListEl.querySelectorAll('.payment-channel-row'));
     return rows.map((row) => ({
@@ -1391,11 +1395,15 @@ async function initSettingsFormApi() {
       account_name: row.querySelector('.ch-name')?.value.trim() || '',
       account_number: row.querySelector('.ch-number')?.value.trim() || '',
       qr_image: row.querySelector('.ch-qr-path')?.value.trim() || '',
-    })).filter((c) => c.method !== '' && c.account_number !== '');
+    }));
+  }
+
+  function readPaymentChannelsForSave() {
+    return syncPaymentChannelsFromDom().filter((c) => c.method !== '' && c.account_number !== '');
   }
 
   addChannelBtn?.addEventListener('click', () => {
-    paymentChannelsState = readPaymentChannelsFromDom();
+    paymentChannelsState = syncPaymentChannelsFromDom();
     paymentChannelsState.push({
       method: '',
       account_name: bizNameEl?.value.trim() || "Mardi's Bites & Bliss",
@@ -1403,14 +1411,29 @@ async function initSettingsFormApi() {
       qr_image: '',
     });
     renderPaymentChannels();
+    const lastMethodInput = channelsListEl?.querySelector('.payment-channel-row:last-child .ch-method');
+    lastMethodInput?.focus();
   });
 
   channelsListEl?.addEventListener('click', (e) => {
+    const removeQrBtn = e.target.closest('.ch-qr-remove-btn');
+    if (removeQrBtn) {
+      const row = removeQrBtn.closest('.payment-channel-row');
+      const idx = Number(row?.getAttribute('data-channel-idx') ?? '-1');
+      paymentChannelsState = syncPaymentChannelsFromDom();
+      if (idx >= 0 && idx < paymentChannelsState.length) {
+        paymentChannelsState[idx].qr_image = '';
+      }
+      renderPaymentChannels();
+      window.MardiUI?.showToast('QR image removed. Click Save Settings to apply.', 'info');
+      return;
+    }
+
     const removeBtn = e.target.closest('.ch-remove-btn');
     if (!removeBtn) return;
     const row = removeBtn.closest('.payment-channel-row');
     const idx = Number(row?.getAttribute('data-channel-idx') ?? '-1');
-    paymentChannelsState = readPaymentChannelsFromDom();
+    paymentChannelsState = syncPaymentChannelsFromDom();
     if (idx >= 0 && idx < paymentChannelsState.length) {
       paymentChannelsState.splice(idx, 1);
     }
@@ -1426,23 +1449,20 @@ async function initSettingsFormApi() {
     fd.append('qr_file', fileInput.files[0]);
 
     try {
-      const res = await fetch(`${baseUrl}/api/system/upload_qr.php`, {
+      const uploaded = await window.apiFetch('/api/system/upload_qr.php', {
         method: 'POST',
         body: fd,
-        credentials: 'same-origin',
       });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'QR upload failed.');
-      }
-      paymentChannelsState = readPaymentChannelsFromDom();
+      paymentChannelsState = syncPaymentChannelsFromDom();
       if (idx >= 0 && idx < paymentChannelsState.length) {
-        paymentChannelsState[idx].qr_image = json.data?.qr_image || '';
+        paymentChannelsState[idx].qr_image = uploaded?.qr_image || '';
       }
       renderPaymentChannels();
       window.MardiUI?.showToast('QR image uploaded. Click Save Settings to apply.', 'success');
     } catch (err) {
       window.MardiUI?.showToast(err.message || 'Unable to upload QR image.', 'error');
+    } finally {
+      fileInput.value = '';
     }
   });
 
@@ -1452,7 +1472,6 @@ async function initSettingsFormApi() {
     if (taglineEl) taglineEl.value = s.tagline || '';
     if (phoneEl) phoneEl.value = s.contact_mobile || '';
     if (emailEl) emailEl.value = s.contact_email || '';
-    if (gcashEl) gcashEl.value = s.payment_number || '';
     if (dpEl) dpEl.value = String(s.down_payment_percent ?? Math.round(Number(s.down_payment_rate || 0.5) * 100));
     if (prepEl) prepEl.value = String(s.prep_lead_days ?? 3);
     if (capEl) capEl.value = String(s.default_daily_capacity ?? 3);
@@ -1470,8 +1489,8 @@ async function initSettingsFormApi() {
   try {
     const live = await window.apiFetch('/api/settings/get.php');
     applySettingsToForm(live);
-  } catch (_) {
-    // Keep server-rendered defaults if GET fails transiently
+  } catch (err) {
+    window.MardiUI?.showToast(err.message || 'Unable to load live platform settings.', 'error');
   }
 
   form.addEventListener('submit', async (e) => {
@@ -1494,7 +1513,7 @@ async function initSettingsFormApi() {
 
     if (saveBtn) saveBtn.disabled = true;
     try {
-      const channelsPayload = readPaymentChannelsFromDom();
+      const channelsPayload = readPaymentChannelsForSave();
       const payload = {
         business_name: bizNameEl?.value.trim() || '',
         tagline: taglineEl?.value.trim() || '',

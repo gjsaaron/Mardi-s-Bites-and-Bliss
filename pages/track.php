@@ -48,43 +48,49 @@ require SHARED_PATH . '/components/navbar.php';
 
                     <div id="trackerPaymentChannelsCard" class="card brand-card-warm rounded-4 p-3 mt-4 d-none">
                         <div class="fw-semibold small mb-2">Payment Channels</div>
-                        <ul class="list-unstyled small d-flex flex-column gap-2 mb-3">
-                            <?php foreach ($paymentChannels as $channel): ?>
-                                <?php
-                                $qrPath = trim((string) ($channel['qr_image'] ?? ''));
-                                $qrSrc = $qrPath !== ''
-                                    ? BASE_URL . '/' . ltrim($qrPath, '/')
-                                    : ASSETS_URL . '/images/payment-qr-placeholder.svg';
-                                ?>
-                                <li class="p-2 rounded bg-white border d-flex justify-content-between align-items-center gap-2">
-                                    <div>
-                                        <div class="fw-semibold"><?= e($channel['method']) ?></div>
-                                        <div class="text-muted-brand"><?= e($channel['account_name']) ?> &middot; <?= e($channel['account_number']) ?></div>
-                                    </div>
-                                    <button type="button"
-                                            class="btn btn-brand-outline btn-sm show-qr-btn flex-shrink-0"
-                                            data-qr-method="<?= e($channel['method']) ?>"
-                                            data-qr-account="<?= e($channel['account_name'] . ' · ' . $channel['account_number']) ?>"
-                                            data-qr-src="<?= e($qrSrc) ?>">
-                                        <i class="bi bi-qr-code" aria-hidden="true"></i>
-                                        <span>Show QR</span>
-                                    </button>
-                                </li>
-                            <?php endforeach; ?>
-                        </ul>
-                        <?php
-                        $primaryQr = !empty($paymentChannels[0]['qr_image'])
-                            ? BASE_URL . '/' . ltrim((string) $paymentChannels[0]['qr_image'], '/')
-                            : ASSETS_URL . '/images/payment-qr-placeholder.svg';
-                        ?>
-                        <div class="text-center p-2 rounded bg-white border">
-                            <img id="trackerPrimaryQrImg"
-                                 src="<?= e($primaryQr) ?>"
-                                 alt="Payment QR Code"
-                                 class="img-fluid rounded"
-                                 style="max-width: 145px;">
-                            <div id="trackerPrimaryQrLabel" class="small fw-semibold text-chocolate mt-1">Scan to Pay via <?= e($paymentChannels[0]['method'] ?? 'GCash / Maya') ?></div>
-                        </div>
+                        <?php if (empty($paymentChannels)): ?>
+                            <p class="small text-muted-brand mb-0">
+                                No payment channels are currently listed. Please contact us directly for payment instructions.
+                            </p>
+                        <?php else: ?>
+                            <ul class="list-unstyled small d-flex flex-column gap-2 mb-3">
+                                <?php foreach ($paymentChannels as $channel): ?>
+                                    <?php
+                                    $qrPath = trim((string) ($channel['qr_image'] ?? ''));
+                                    $qrSrc = $qrPath !== ''
+                                        ? BASE_URL . '/' . ltrim($qrPath, '/')
+                                        : ASSETS_URL . '/images/payment-qr-placeholder.svg';
+                                    ?>
+                                    <li class="p-2 rounded bg-white border d-flex justify-content-between align-items-center gap-2">
+                                        <div>
+                                            <div class="fw-semibold"><?= e($channel['method']) ?></div>
+                                            <div class="text-muted-brand"><?= e($channel['account_name']) ?> &middot; <?= e($channel['account_number']) ?></div>
+                                        </div>
+                                        <button type="button"
+                                                class="btn btn-brand-outline btn-sm show-qr-btn flex-shrink-0"
+                                                data-qr-method="<?= e($channel['method']) ?>"
+                                                data-qr-account="<?= e($channel['account_name'] . ' · ' . $channel['account_number']) ?>"
+                                                data-qr-src="<?= e($qrSrc) ?>">
+                                            <i class="bi bi-qr-code" aria-hidden="true"></i>
+                                            <span>Show QR</span>
+                                        </button>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                            <?php
+                            $primaryQr = !empty($paymentChannels[0]['qr_image'])
+                                ? BASE_URL . '/' . ltrim((string) $paymentChannels[0]['qr_image'], '/')
+                                : ASSETS_URL . '/images/payment-qr-placeholder.svg';
+                            ?>
+                            <div class="text-center p-2 rounded bg-white border">
+                                <img id="trackerPrimaryQrImg"
+                                     src="<?= e($primaryQr) ?>"
+                                     alt="Payment QR Code"
+                                     class="img-fluid rounded"
+                                     style="max-width: 145px;">
+                                <div id="trackerPrimaryQrLabel" class="small fw-semibold text-chocolate mt-1">Scan to Pay via <?= e($paymentChannels[0]['method'] ?? 'GCash / Maya') ?></div>
+                            </div>
+                        <?php endif; ?>
                     </div>
                 </div>
 

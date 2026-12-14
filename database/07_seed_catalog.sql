@@ -178,7 +178,8 @@ INSERT INTO site_settings (
     prep_lead_days,
     stock_alert_min_days,
     stock_alert_max_days,
-    default_daily_capacity
+    default_daily_capacity,
+    payment_channels
 )
 VALUES (
     1,
@@ -191,6 +192,11 @@ VALUES (
     3,
     3,
     7,
-    3
+    3,
+    '[
+        {"method":"GCash","account_name":"Mardi''s Bites & Bliss","account_number":"0917 555 0148","qr_image":""},
+        {"method":"Maya","account_name":"Mardi''s Bites & Bliss","account_number":"0917 555 0148","qr_image":""},
+        {"method":"Bank Transfer (BPI)","account_name":"Mardi''s Bites & Bliss","account_number":"1234-5678-90","qr_image":""}
+    ]'::JSONB
 )
 ON CONFLICT (id) DO NOTHING;

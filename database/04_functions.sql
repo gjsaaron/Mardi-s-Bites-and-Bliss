@@ -956,7 +956,16 @@ DECLARE
     v_pending_receipts  INTEGER;
     v_unread_notifs     JSONB;
     v_recent_receipts   JSONB;
+    v_stock_min_days    INTEGER;
+    v_stock_max_days    INTEGER;
 BEGIN
+    SELECT COALESCE(ss.stock_alert_min_days, 3), COALESCE(ss.stock_alert_max_days, 7)
+      INTO v_stock_min_days, v_stock_max_days
+      FROM site_settings ss
+     WHERE ss.id = 1;
+
+    v_stock_min_days := COALESCE(v_stock_min_days, 3);
+    v_stock_max_days := GREATEST(v_stock_min_days, COALESCE(v_stock_max_days, 7));
     SELECT COALESCE(
         jsonb_agg(
             jsonb_build_object(
@@ -1002,7 +1011,7 @@ BEGIN
           OR (pcm.addon_tier_id = bi.addon_tier_id AND bi.addon_tier_id IS NOT NULL)
         JOIN inventory_items ii ON ii.id = pcm.inventory_item_id
         WHERE b.status = 'Confirmed'
-          AND b.event_date BETWEEN (CURRENT_DATE + 3) AND (CURRENT_DATE + 7)
+          AND b.event_date BETWEEN (CURRENT_DATE + v_stock_min_days) AND (CURRENT_DATE + v_stock_max_days)
           AND ii.is_active = TRUE
         GROUP BY ii.id, ii.current_stock
     ),
@@ -1020,7 +1029,7 @@ BEGIN
       OR (pcm.addon_tier_id = bi.addon_tier_id AND bi.addon_tier_id IS NOT NULL)
     JOIN deficit_items di ON di.inventory_item_id = pcm.inventory_item_id
     WHERE b.status = 'Confirmed'
-      AND b.event_date BETWEEN (CURRENT_DATE + 3) AND (CURRENT_DATE + 7);
+      AND b.event_date BETWEEN (CURRENT_DATE + v_stock_min_days) AND (CURRENT_DATE + v_stock_max_days);
 
     SELECT
         COUNT(*) FILTER (WHERE status = 'Pending Review' AND booking_source NOT IN ('Web_Custom_Quote', 'Quote_Request'))::INTEGER,

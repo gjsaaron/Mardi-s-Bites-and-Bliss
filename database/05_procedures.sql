@@ -883,7 +883,15 @@ DECLARE
     v_new_fully     BOOLEAN;
     v_dp_target     NUMERIC(12,2);
     v_dp_needed     NUMERIC(12,2);
+    v_dp_rate       NUMERIC(4,2);
+    v_dp_pct        INTEGER;
 BEGIN
+    SELECT COALESCE(ss.down_payment_rate, 0.50)
+      INTO v_dp_rate
+      FROM site_settings ss
+     WHERE ss.id = 1;
+    v_dp_rate := LEAST(1.00, GREATEST(0.10, COALESCE(v_dp_rate, 0.50)));
+    v_dp_pct  := ROUND(v_dp_rate * 100)::INTEGER;
     SELECT * INTO v_booking
       FROM bookings
      WHERE id = p_booking_id
@@ -976,7 +984,7 @@ BEGIN
                    is_fully_paid         = v_new_fully,
                    status                = CASE
                        WHEN status = 'Completed' THEN 'Completed'
-                       WHEN v_new_paid >= ROUND(v_booking.total_price * 0.50, 2) THEN 'Confirmed'
+                       WHEN v_new_paid >= ROUND(v_booking.total_price * v_dp_rate, 2) THEN 'Confirmed'
                        ELSE status
                    END
              WHERE id = p_booking_id;
@@ -1031,10 +1039,10 @@ BEGIN
                 RAISE EXCEPTION 'Cannot record down payment before a quote price greater than zero is set.';
             END IF;
 
-            v_dp_target := ROUND(v_booking.total_price * 0.50, 2);
+            v_dp_target := ROUND(v_booking.total_price * v_dp_rate, 2);
             v_dp_needed := GREATEST(v_dp_target - v_booking.amount_paid_total, 0);
             IF v_dp_needed <= 0 THEN
-                RAISE EXCEPTION 'Down payment (50%%) is already satisfied for booking %.', v_booking.reference_code;
+                RAISE EXCEPTION 'Down payment (%) is already satisfied for booking %.', v_dp_pct || '%', v_booking.reference_code;
             END IF;
 
             UPDATE bookings
@@ -1054,7 +1062,7 @@ BEGIN
                 p_booking_id,
                 'Money_In',
                 'Down Payment',
-                '50% down payment recorded for ' || v_booking.reference_code,
+                v_dp_pct || '% down payment recorded for ' || v_booking.reference_code,
                 v_dp_needed,
                 CURRENT_DATE,
                 p_admin_id

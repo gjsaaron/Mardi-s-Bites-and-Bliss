@@ -42,7 +42,7 @@ require_once dirname(__DIR__) . '/settings/SettingsService.php';
 function get_payment_channels(): array
 {
     $s = SettingsService::getSettings();
-    if (!empty($s['payment_channels']) && is_array($s['payment_channels'])) {
+    if (isset($s['payment_channels']) && is_array($s['payment_channels'])) {
         return $s['payment_channels'];
     }
 
