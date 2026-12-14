@@ -61,13 +61,34 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.addEventListener('click', (e) => {
     const capBtn = e.target.closest('[data-edit-capacity-date]');
-    if (!capBtn) return;
-    if (capDateEl) capDateEl.value = capBtn.getAttribute('data-edit-capacity-date') || toLocalIso(new Date());
-    if (capMaxEl) capMaxEl.value = capBtn.getAttribute('data-cap-max') ?? '3';
-    if (capNoteEl) capNoteEl.value = capBtn.getAttribute('data-cap-note') || '';
-    if (capModalEl && typeof bootstrap !== 'undefined') {
-      bootstrap.Modal.getOrCreateInstance(capModalEl).show();
+    if (capBtn) {
+      const dayModalEl = document.getElementById('calDayDetailsModal');
+      if (dayModalEl && typeof bootstrap !== 'undefined') {
+        bootstrap.Modal.getInstance(dayModalEl)?.hide();
+      }
+      if (capDateEl) capDateEl.value = capBtn.getAttribute('data-edit-capacity-date') || toLocalIso(new Date());
+      if (capMaxEl) capMaxEl.value = capBtn.getAttribute('data-cap-max') ?? '3';
+      if (capNoteEl) capNoteEl.value = capBtn.getAttribute('data-cap-note') || '';
+      if (capModalEl && typeof bootstrap !== 'undefined') {
+        bootstrap.Modal.getOrCreateInstance(capModalEl).show();
+      }
+      return;
     }
+
+    const dayCell = e.target.closest('.owner-calendar-cell[data-cal-date]');
+    if (dayCell && !e.target.closest('a, button')) {
+      const iso = dayCell.getAttribute('data-cal-date');
+      if (iso) openCalendarDayDetails(iso);
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const dayCell = e.target.closest?.('.owner-calendar-cell[data-cal-date]');
+    if (!dayCell || e.target.closest('a, button')) return;
+    e.preventDefault();
+    const iso = dayCell.getAttribute('data-cal-date');
+    if (iso) openCalendarDayDetails(iso);
   });
 
   capForm?.addEventListener('submit', async (e) => {
@@ -175,9 +196,10 @@ async function loadLiveCalendar(year, month) {
     }
 
     if (monthGrid) {
+      window.__ownerCalendarDayCache = { dayMap };
       const firstDayOffset = new Date(year, month - 1, 1).getDay();
       const spacerCells = Array.from({ length: firstDayOffset }, () =>
-        '<div class="owner-calendar-cell d-none d-md-flex opacity-50" aria-hidden="true"></div>'
+        '<div class="owner-calendar-cell d-flex bg-transparent border-0 opacity-25" aria-hidden="true"></div>'
       ).join('');
 
       monthGrid.innerHTML = spacerCells + days.map((d) => {
@@ -186,13 +208,16 @@ async function loadLiveCalendar(year, month) {
         const events = Array.isArray(d.events) ? d.events : [];
         const maxEv = Number(d.max_events ?? 3);
         const confCount = Number(d.confirmed_count || 0);
+        const pendCount = Number(d.pending_count || 0);
         const isFullOrBlocked = maxEv === 0 || confCount >= maxEv;
 
         const eventPills = events.map((ev) => {
           const bid = ev.booking_id || ev.id || '';
           const label = (ev.client_name || ev.customer_name) || ev.event_type || ev.reference_code || 'Booking';
+          const isConfirmed = ['Confirmed', 'Completed'].includes(String(ev.status || ''));
+          const pillCls = isConfirmed ? 'cal-pill--event' : 'cal-pill--pending';
           return `
-            <a class="cal-pill cal-pill--event"
+            <a class="cal-pill ${pillCls}"
                href="${baseUrl}/pages/owner/booking-details.php?booking_id=${encodeURIComponent(bid)}"
                title="${esc(ev.reference_code || label)} (${esc(ev.status || '')})">
               ${esc(label)}
@@ -200,22 +225,33 @@ async function loadLiveCalendar(year, month) {
           `;
         }).join('');
 
-        const slotLabel = maxEv === 0 ? 'Blocked' : `${confCount}/${maxEv} booked`;
+        const slotLabel = maxEv === 0
+          ? 'Blocked'
+          : (pendCount > 0 ? `${confCount}/${maxEv} conf · ${pendCount} pend` : `${confCount}/${maxEv} booked`);
+        const mobileDots = [
+          ...events.slice(0, 3).map(() => '<span class="cal-mobile-dot cal-mobile-dot--event" title="Event"></span>'),
+          ...(isFullOrBlocked ? ['<span class="cal-mobile-dot cal-mobile-dot--conflict" title="Full or Blocked"></span>'] : []),
+        ].join('');
 
         return `
-          <div class="owner-calendar-cell ${isToday ? 'is-today' : ''} ${isFullOrBlocked ? 'has-conflict' : ''}">
-            <div class="d-flex justify-content-between align-items-center small fw-bold gap-1">
-              <span>${dayNum}${isToday ? ' <span class="badge rounded-pill text-bg-success ms-1">Today</span>' : ''}</span>
+          <div class="owner-calendar-cell ${isToday ? 'is-today' : ''} ${isFullOrBlocked ? 'has-conflict' : ''}"
+               data-cal-date="${esc(d.date)}"
+               role="button"
+               tabindex="0"
+               aria-label="${esc(d.date)}: ${events.length} event(s)">
+            <div class="d-flex justify-content-between align-items-center w-100 small fw-bold gap-1">
+              <span class="mx-auto mx-md-0">${dayNum}</span>
               <button type="button"
-                      class="btn btn-link btn-sm p-0 text-decoration-none text-muted-brand fw-normal"
+                      class="btn btn-link btn-sm p-0 text-decoration-none text-muted-brand fw-normal cal-slot-btn"
                       style="font-size:0.7rem;"
                       data-edit-capacity-date="${esc(d.date)}"
                       data-cap-max="${maxEv}"
                       data-cap-note="${esc(d.capacity_note || '')}"
                       title="Override capacity or block ${esc(d.date)}">
-                ${esc(slotLabel)}
+                ${isToday ? '<span class="badge rounded-pill text-bg-success">Today</span>' : esc(slotLabel)}
               </button>
             </div>
+            <div class="cal-mobile-dots">${mobileDots}</div>
             ${eventPills}
           </div>
         `;
@@ -276,4 +312,60 @@ async function loadLiveCalendar(year, month) {
   } catch (err) {
     window.MardiUI?.showToast(err.message || 'Unable to load calendar.', 'error');
   }
+}
+
+function openCalendarDayDetails(iso) {
+  const modalEl = document.getElementById('calDayDetailsModal');
+  if (!modalEl || typeof bootstrap === 'undefined') return;
+  const cache = window.__ownerCalendarDayCache || { dayMap: {} };
+  const dObj = cache.dayMap[iso] || {};
+  const events = Array.isArray(dObj.events) ? dObj.events : [];
+  const maxEv = Number(dObj.max_events ?? 3);
+  const confCount = Number(dObj.confirmed_count || 0);
+  const pendCount = Number(dObj.pending_count || 0);
+  const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
+  const baseUrl = window.BASE_URL || '/Mardi-s-Bites-and-Bliss';
+
+  const [y, m, d] = iso.split('-').map(Number);
+  const formatted = new Date(y, m - 1, d).toLocaleDateString('en-US', {
+    weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
+  });
+
+  const titleEl = document.getElementById('calDayDetailsTitle');
+  const capEl = document.getElementById('calDayDetailsCapacity');
+  const bodyEl = document.getElementById('calDayDetailsBody');
+  const overrideBtn = document.getElementById('calDayDetailsOverrideBtn');
+
+  if (titleEl) titleEl.textContent = formatted;
+  if (capEl) {
+    const pendText = pendCount > 0 ? ` · ${pendCount} pending` : '';
+    capEl.textContent = maxEv === 0
+      ? `Blocked${dObj.capacity_note ? ` — ${dObj.capacity_note}` : ''}`
+      : `${confCount} / ${maxEv} confirmed events${pendText}${dObj.capacity_note ? ` — ${dObj.capacity_note}` : ''}`;
+  }
+  if (overrideBtn) {
+    overrideBtn.setAttribute('data-edit-capacity-date', iso);
+    overrideBtn.setAttribute('data-cap-max', String(maxEv));
+    overrideBtn.setAttribute('data-cap-note', dObj.capacity_note || '');
+  }
+
+  if (bodyEl) {
+    if (events.length === 0) {
+      bodyEl.innerHTML = '<p class="small text-muted-brand mb-0">No events scheduled for this date.</p>';
+    } else {
+      const evHtml = events.map((ev) => `
+        <a href="${baseUrl}/pages/owner/booking-details.php?booking_id=${encodeURIComponent(ev.booking_id || ev.id)}"
+           class="d-flex justify-content-between align-items-center p-2 rounded border text-decoration-none text-dark bg-white">
+          <div>
+            <div class="fw-semibold">${esc((ev.client_name || ev.customer_name) || ev.reference_code || 'Booking')}</div>
+            <div class="small text-muted-brand">${esc(ev.event_time || 'TBD')} &middot; ${esc(ev.event_type || '')}</div>
+          </div>
+          <span class="badge rounded-pill text-bg-success">${esc(ev.status || '')}</span>
+        </a>
+      `).join('');
+      bodyEl.innerHTML = `<div class="d-flex flex-column gap-2">${evHtml}</div>`;
+    }
+  }
+
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
 }

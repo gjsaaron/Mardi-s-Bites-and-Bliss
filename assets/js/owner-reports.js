@@ -83,14 +83,17 @@ function initReportFiltersAndExport() {
   let searchTimer = null;
 
   function syncExportHref() {
-    if (!exportLink || !startInput || !endInput) return;
+    if (!startInput || !endInput) return;
     const reportType = exportTypeEl ? exportTypeEl.value : 'cashflow';
     const qs = new URLSearchParams({
       report_type: reportType,
       date_from: startInput.value,
       date_to: endInput.value,
     });
-    exportLink.href = `${baseUrl}/api/finance/export_csv.php?${qs.toString()}`;
+    const url = `${baseUrl}/api/finance/export_csv.php?${qs.toString()}`;
+    if (exportLink) exportLink.href = url;
+    const mobileLink = document.getElementById('exportCsvLinkMobile');
+    if (mobileLink) mobileLink.href = url;
   }
 
   async function refreshReports() {
@@ -118,28 +121,38 @@ function initReportFiltersAndExport() {
 
       const monthlyBody = document.getElementById('reportMonthlyBody');
       if (monthlyBody) {
-        monthlyBody.innerHTML = byMonth.length === 0
-          ? '<tr><td colspan="3" class="text-center text-muted-brand py-4">No monthly sales recorded for this range.</td></tr>'
-          : byMonth.map((m) => `
-              <tr>
-                <td class="fw-semibold">${esc(m.month_label || m.month || '')}</td>
-                <td>${Number(m.booking_count || m.bookings || 0)}</td>
-                <td class="fw-bold text-olive">${formatPeso(m.total_sales || m.revenue || 0)}</td>
-              </tr>
-            `).join('');
+        if (byMonth.length === 0) {
+          monthlyBody.innerHTML = '<tr><td colspan="3" class="text-center text-muted-brand py-4">No monthly sales recorded for this range.</td></tr>';
+          document.getElementById('reportMonthlyMobilePager')?.classList.add('d-none');
+        } else {
+          monthlyBody.innerHTML = byMonth.map((m) => `
+            <tr class="report-row">
+              <td class="fw-semibold">${esc(m.month_label || m.month || '')}</td>
+              <td>${Number(m.booking_count || m.bookings || 0)}</td>
+              <td class="fw-bold text-olive">${formatPeso(m.total_sales || m.revenue || 0)}</td>
+            </tr>
+          `).join('');
+          monthlyBody.dataset.mobilePage = '0';
+          window.MardiMobilePager?.apply(monthlyBody, 'tr.report-row', 'reportMonthlyMobilePager', 5);
+        }
       }
 
       const pkgBody = document.getElementById('reportPackageBody');
       if (pkgBody) {
-        pkgBody.innerHTML = byPkg.length === 0
-          ? '<tr><td colspan="3" class="text-center text-muted-brand py-4">No package sales recorded for this range.</td></tr>'
-          : byPkg.map((p) => `
-              <tr>
-                <td class="fw-semibold">${esc(p.package_name || p.name || '')}</td>
-                <td>${Number(p.booking_count || p.bookings || 0)}</td>
-                <td class="fw-bold text-olive">${formatPeso(p.total_sales || p.revenue || 0)}</td>
-              </tr>
-            `).join('');
+        if (byPkg.length === 0) {
+          pkgBody.innerHTML = '<tr><td colspan="3" class="text-center text-muted-brand py-4">No package sales recorded for this range.</td></tr>';
+          document.getElementById('reportPkgMobilePager')?.classList.add('d-none');
+        } else {
+          pkgBody.innerHTML = byPkg.map((p) => `
+            <tr class="report-row">
+              <td class="fw-semibold">${esc(p.package_name || p.name || '')}</td>
+              <td>${Number(p.booking_count || p.bookings || 0)}</td>
+              <td class="fw-bold text-olive">${formatPeso(p.total_sales || p.revenue || 0)}</td>
+            </tr>
+          `).join('');
+          pkgBody.dataset.mobilePage = '0';
+          window.MardiMobilePager?.apply(pkgBody, 'tr.report-row', 'reportPkgMobilePager', 5);
+        }
       }
     } catch (_) {
       // Keep clean state
@@ -157,18 +170,23 @@ function initReportFiltersAndExport() {
         if (eventsSearchEl?.value.trim()) qs.set('search', eventsSearchEl.value.trim());
         const list = await window.apiFetch(`/api/bookings/admin_list.php?${qs.toString()}`);
         const rows = Array.isArray(list.rows) ? list.rows : [];
-        eventsBody.innerHTML = rows.length === 0
-          ? '<tr><td colspan="6" class="text-center text-muted-brand py-4">No bookings in this date range.</td></tr>'
-          : rows.map((b) => `
-              <tr>
-                <td class="fw-semibold">${esc(b.reference_code || `#${b.id}`)}</td>
-                <td>${esc(b.event_type || 'Event')} (${esc((b.client_name || b.customer_name) || '')})</td>
-                <td>${esc(b.event_date || '')}</td>
-                <td>${formatPeso(b.total_price)}</td>
-                <td>${formatPeso(b.amount_paid_total)}</td>
-                <td><span class="badge rounded-pill text-bg-secondary">${esc(b.status || '')}</span></td>
-              </tr>
-            `).join('');
+        if (rows.length === 0) {
+          eventsBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted-brand py-4">No bookings in this date range.</td></tr>';
+          document.getElementById('reportEventsMobilePager')?.classList.add('d-none');
+        } else {
+          eventsBody.innerHTML = rows.map((b) => `
+            <tr class="report-row">
+              <td class="fw-semibold">${esc(b.reference_code || `#${b.id}`)}</td>
+              <td>${esc(b.event_type || 'Event')} (${esc((b.client_name || b.customer_name) || '')})</td>
+              <td>${esc(b.event_date || '')}</td>
+              <td>${formatPeso(b.total_price)}</td>
+              <td>${formatPeso(b.amount_paid_total)}</td>
+              <td><span class="badge rounded-pill text-bg-secondary">${esc(b.status || '')}</span></td>
+            </tr>
+          `).join('');
+          eventsBody.dataset.mobilePage = '0';
+          window.MardiMobilePager?.apply(eventsBody, 'tr.report-row', 'reportEventsMobilePager', 5);
+        }
       } catch (_) {
         // Keep clean state
       }

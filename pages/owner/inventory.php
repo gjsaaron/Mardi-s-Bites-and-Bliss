@@ -19,48 +19,70 @@ require SHARED_PATH . '/components/head.php';
 require SHARED_PATH . '/components/sidebar.php';
 ?>
 
+<!-- Mobile Filter + Add Item Bar -->
+<div class="d-flex d-md-none justify-content-between align-items-center gap-2 mb-3">
+    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-filter-popup-open="inventoryFilterPanel">
+        <i class="bi bi-funnel" aria-hidden="true"></i>
+        <span>Filters</span>
+        <span class="badge rounded-pill bg-success ms-1 d-none" data-filter-count>0</span>
+    </button>
+    <button type="button" class="btn btn-brand btn-sm-touch" data-open-add-inventory data-bs-toggle="modal" data-bs-target="#addInventoryItemModal">
+        <i class="bi bi-plus-circle" aria-hidden="true"></i>
+        <span>Add Item</span>
+    </button>
+</div>
+
 <!-- Filter & Restock Header -->
-<section class="owner-section-card p-3 p-md-4 mb-4" aria-label="Inventory controls">
-    <div class="row g-2 align-items-end">
-        <div class="col-12 col-md-4">
-            <label for="inventorySearchInput" class="form-label small mb-1">Search Item</label>
-            <input type="search" id="inventorySearchInput" class="form-control" placeholder="Search item name or category...">
+<section class="owner-filter-panel mb-md-4" id="inventoryFilterPanel" aria-label="Inventory controls">
+    <div class="owner-filter-dialog owner-section-card p-3 p-md-4 w-100">
+        <div class="d-flex d-md-none justify-content-between align-items-center mb-3 pb-2 border-bottom">
+            <h2 class="h5 mb-0">Filter Inventory</h2>
+            <button type="button" class="btn-close" data-filter-popup-close aria-label="Close filters"></button>
         </div>
-        <div class="col-6 col-md-3">
-            <label for="inventoryCategoryFilter" class="form-label small mb-1">Category</label>
-            <select id="inventoryCategoryFilter" class="form-select">
-                <option value="">All Categories</option>
-                <option value="Tableware">Tableware</option>
-                <option value="Utensils">Utensils</option>
-                <option value="Packaging">Packaging</option>
-                <option value="Styling">Styling</option>
-                <option value="Hygiene">Hygiene</option>
-                <option value="Ingredients">Ingredients</option>
-            </select>
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-4">
+                <label for="inventorySearchInput" class="form-label small mb-1">Search Item</label>
+                <input type="search" id="inventorySearchInput" class="form-control" placeholder="Search item name or category...">
+            </div>
+            <div class="col-6 col-md-3">
+                <label for="inventoryCategoryFilter" class="form-label small mb-1">Category</label>
+                <select id="inventoryCategoryFilter" class="form-select">
+                    <option value="">All Categories</option>
+                    <option value="Tableware">Tableware</option>
+                    <option value="Utensils">Utensils</option>
+                    <option value="Packaging">Packaging</option>
+                    <option value="Styling">Styling</option>
+                    <option value="Hygiene">Hygiene</option>
+                    <option value="Ingredients">Ingredients</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label for="inventoryStatusFilter" class="form-label small mb-1">Stock Level</label>
+                <select id="inventoryStatusFilter" class="form-select">
+                    <option value="all">All Items</option>
+                    <option value="low-only">Low Stock &amp; Out of Stock Only</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-2 d-none d-md-grid">
+                <button type="button" class="btn btn-brand" id="openAddInventoryBtn" data-bs-toggle="modal" data-bs-target="#addInventoryItemModal">
+                    <i class="bi bi-plus-circle" aria-hidden="true"></i>
+                    <span>Add Item</span>
+                </button>
+            </div>
         </div>
-        <div class="col-6 col-md-3">
-            <label for="inventoryStatusFilter" class="form-label small mb-1">Stock Level</label>
-            <select id="inventoryStatusFilter" class="form-select">
-                <option value="all">All Items</option>
-                <option value="low-only">Low Stock &amp; Out of Stock Only</option>
-            </select>
-        </div>
-        <div class="col-12 col-md-2 d-grid">
-            <button type="button" class="btn btn-brand" id="openAddInventoryBtn" data-bs-toggle="modal" data-bs-target="#addInventoryItemModal">
-                <i class="bi bi-plus-circle" aria-hidden="true"></i>
-                <span>Add Item</span>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" id="inventoryIncludeInactive">
+                <label class="form-check-label small" for="inventoryIncludeInactive">Show inactive items</label>
+            </div>
+            <button type="button" class="btn btn-brand-outline btn-sm-touch" id="openAllLogsBtn">
+                <i class="bi bi-clock-history" aria-hidden="true"></i>
+                <span>View Stock Audit Logs</span>
             </button>
         </div>
-    </div>
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
-        <div class="form-check form-switch mb-0">
-            <input class="form-check-input" type="checkbox" id="inventoryIncludeInactive">
-            <label class="form-check-label small" for="inventoryIncludeInactive">Show inactive items</label>
+        <div class="d-flex d-md-none justify-content-end gap-2 mt-3 pt-2 border-top">
+            <button type="button" class="btn btn-brand btn-sm-touch w-100" data-filter-popup-close>Apply Filters</button>
         </div>
-        <button type="button" class="btn btn-brand-outline btn-sm-touch" id="openAllLogsBtn">
-            <i class="bi bi-clock-history" aria-hidden="true"></i>
-            <span>View Stock Audit Logs</span>
-        </button>
     </div>
 </section>
 

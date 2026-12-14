@@ -71,6 +71,7 @@ function initInventoryFilterAndRestock() {
 
         if (rows.length === 0) {
           tableBody.innerHTML = '';
+          document.getElementById('inventoryMobilePager')?.classList.add('d-none');
           emptyState?.classList.remove('d-none');
           tableWrap?.classList.add('d-none');
           return;
@@ -132,6 +133,8 @@ function initInventoryFilterAndRestock() {
             </tr>
           `;
         }).join('');
+        tableBody.dataset.mobilePage = '0';
+        window.MardiMobilePager?.apply(tableBody, 'tr.inventory-row', 'inventoryMobilePager', 5);
       } catch (err) {
         tableBody.innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">${esc(err.message || 'Unable to load inventory.')}</td></tr>`;
       }
@@ -145,7 +148,7 @@ function initInventoryFilterAndRestock() {
     loadInventory();
 
     // Open Add Modal (reset to create mode)
-    document.getElementById('openAddInventoryBtn')?.addEventListener('click', () => {
+    document.querySelectorAll('#openAddInventoryBtn, [data-open-add-inventory]').forEach((btn) => btn.addEventListener('click', () => {
       const form = document.getElementById('addInventoryItemForm');
       form?.reset();
       form?.classList.remove('was-validated');
@@ -159,7 +162,7 @@ function initInventoryFilterAndRestock() {
       if (stockWrap) stockWrap.classList.remove('d-none');
       if (stockEl) { stockEl.required = true; stockEl.value = '10'; }
       if (activeEl) activeEl.checked = true;
-    });
+    }));
 
     // Edit & Delete button handlers
     tableBody.addEventListener('click', async (e) => {
@@ -745,10 +748,11 @@ async function initCustomersApi() {
   const detailModalEl = document.getElementById('customerDetailModal');
   const detailBody = document.getElementById('customerDetailBody');
   const detailTitle = document.getElementById('customerDetailModalLabel');
-  const pageLimit = 20;
+  const getPageLimit = () => (window.MardiMobilePager?.isMobile() ? 5 : 20);
   let pageOffset = 0;
 
   async function loadCustomers() {
+    const pageLimit = getPageLimit();
     const qs = new URLSearchParams({
       repeat_only: repeatEl && repeatEl.checked ? '1' : '0',
       limit: String(pageLimit),
@@ -816,12 +820,14 @@ async function initCustomersApi() {
     loadCustomers();
   });
   prevBtn?.addEventListener('click', () => {
+    const pageLimit = getPageLimit();
     if (pageOffset >= pageLimit) {
       pageOffset -= pageLimit;
       loadCustomers();
     }
   });
   nextBtn?.addEventListener('click', () => {
+    const pageLimit = getPageLimit();
     pageOffset += pageLimit;
     loadCustomers();
   });
@@ -927,11 +933,12 @@ async function initPaymentsAndExpensesApi() {
       const rows = Array.isArray(list.rows) ? list.rows : [];
       if (rows.length === 0) {
         balancesBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted-brand py-4">No bookings found.</td></tr>';
+        document.getElementById('payBalancesMobilePager')?.classList.add('d-none');
       } else {
         balancesBody.innerHTML = rows.map((b) => {
           const bal = Number(b.balance_due || 0);
           return `
-            <tr>
+            <tr class="pay-balance-row">
               <td><a href="booking-details.php?booking_id=${encodeURIComponent(b.id)}" class="fw-semibold text-decoration-none">${esc(b.reference_code)}</a></td>
               <td>
                 <div class="fw-semibold">${esc(b.event_type || '')}</div>
@@ -944,6 +951,8 @@ async function initPaymentsAndExpensesApi() {
             </tr>
           `;
         }).join('');
+        balancesBody.dataset.mobilePage = '0';
+        window.MardiMobilePager?.apply(balancesBody, 'tr.pay-balance-row', 'payBalancesMobilePager', 5);
       }
     } catch (err) {
       balancesBody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4">${esc(err.message || 'Unable to load balances.')}</td></tr>`;
@@ -951,7 +960,7 @@ async function initPaymentsAndExpensesApi() {
   }
 
   if (expensesBody) {
-    const expLimit = 20;
+    const getExpLimit = () => (window.MardiMobilePager?.isMobile() ? 5 : 20);
     let expOffset = 0;
     let expensesById = {};
 
@@ -965,6 +974,7 @@ async function initPaymentsAndExpensesApi() {
     const infoEl = document.getElementById('expPaginationInfo');
 
     async function loadExpenses() {
+      const expLimit = getExpLimit();
       const params = new URLSearchParams({
         limit: String(expLimit),
         offset: String(expOffset),
@@ -1069,9 +1079,10 @@ async function initPaymentsAndExpensesApi() {
     });
     searchEl?.addEventListener('input', debounce(() => { expOffset = 0; loadExpenses(); }, 300));
     prevBtn?.addEventListener('click', () => {
+      const expLimit = getExpLimit();
       if (expOffset >= expLimit) { expOffset -= expLimit; loadExpenses(); }
     });
-    nextBtn?.addEventListener('click', () => { expOffset += expLimit; loadExpenses(); });
+    nextBtn?.addEventListener('click', () => { expOffset += getExpLimit(); loadExpenses(); });
 
     document.getElementById('openAddExpenseBtn')?.addEventListener('click', () => {
       const form = document.getElementById('addExpenseForm');

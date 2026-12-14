@@ -95,6 +95,7 @@ window.MardiHelpers = {
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
+  initOwnerFilterPopups();
   const ownerShell = document.querySelector('.owner-shell');
   if (!ownerShell) return;
 
@@ -284,3 +285,73 @@ window.MardiMobilePager = {
     });
   },
 };
+
+function initOwnerFilterPopups() {
+  const openBtns = document.querySelectorAll('[data-filter-popup-open]');
+  if (openBtns.length === 0) return;
+
+  function updateBadge(panel) {
+    if (!panel || !panel.id) return;
+    const trigger = document.querySelector(`[data-filter-popup-open="${panel.id}"]`);
+    const badge = trigger?.querySelector('[data-filter-count]');
+    if (!badge) return;
+    let activeCount = 0;
+    panel.querySelectorAll('input, select').forEach((el) => {
+      if (el.type === 'checkbox' || el.type === 'radio') {
+        if (el.checked) activeCount += 1;
+      } else if (el.tagName === 'SELECT') {
+        if (el.value && el.value !== 'all' && el.value !== '0') activeCount += 1;
+      } else if (el.value && el.value.trim() !== '') {
+        activeCount += 1;
+      }
+    });
+    if (activeCount > 0) {
+      badge.textContent = String(activeCount);
+      badge.classList.remove('d-none');
+    } else {
+      badge.classList.add('d-none');
+    }
+  }
+
+  openBtns.forEach((btn) => {
+    const targetId = btn.getAttribute('data-filter-popup-open');
+    const panel = targetId ? document.getElementById(targetId) : null;
+    if (!panel) return;
+
+    btn.addEventListener('click', () => {
+      panel.classList.add('is-open');
+      document.body.style.overflow = 'hidden';
+    });
+
+    panel.querySelectorAll('[data-filter-popup-close]').forEach((closeBtn) => {
+      closeBtn.addEventListener('click', () => {
+        panel.classList.remove('is-open');
+        document.body.style.overflow = '';
+        updateBadge(panel);
+      });
+    });
+
+    panel.addEventListener('click', (e) => {
+      if (e.target === panel) {
+        panel.classList.remove('is-open');
+        document.body.style.overflow = '';
+        updateBadge(panel);
+      }
+    });
+
+    panel.querySelectorAll('input, select').forEach((el) => {
+      el.addEventListener('change', () => updateBadge(panel));
+      el.addEventListener('input', () => updateBadge(panel));
+    });
+    updateBadge(panel);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    document.querySelectorAll('.owner-filter-panel.is-open').forEach((panel) => {
+      panel.classList.remove('is-open');
+      document.body.style.overflow = '';
+      updateBadge(panel);
+    });
+  });
+}

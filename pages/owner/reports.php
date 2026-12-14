@@ -19,47 +19,71 @@ require SHARED_PATH . '/components/head.php';
 require SHARED_PATH . '/components/sidebar.php';
 ?>
 
+<!-- Mobile Filter + Export Bar -->
+<div class="d-flex d-md-none justify-content-between align-items-center gap-2 mb-3">
+    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-filter-popup-open="reportsFilterPanel">
+        <i class="bi bi-funnel" aria-hidden="true"></i>
+        <span>Filters</span>
+        <span class="badge rounded-pill bg-success ms-1 d-none" data-filter-count>0</span>
+    </button>
+    <a class="btn btn-brand-outline btn-sm-touch"
+       href="<?= BASE_URL ?>/api/finance/export_csv.php?report_type=cashflow&date_from=<?= e(date('Y-01-01')) ?>&date_to=<?= e(date('Y-12-31')) ?>"
+       id="exportCsvLinkMobile">
+        <i class="bi bi-download" aria-hidden="true"></i>
+        <span>Export CSV</span>
+    </a>
+</div>
+
 <!-- Date Filter & Period Switcher -->
-<section class="owner-section-card p-3 p-md-4 mb-4" aria-label="Report filters">
-    <div class="row g-3 align-items-end">
-        <div class="col-md-4">
-            <span class="form-label d-block">Summary View</span>
-            <div class="d-flex flex-wrap gap-2">
-                <button type="button" class="btn btn-brand btn-sm-touch" data-report-view="monthly">Monthly</button>
-                <button type="button" class="btn btn-brand-outline btn-sm-touch" data-report-view="by-package">By Package</button>
-                <button type="button" class="btn btn-brand-outline btn-sm-touch" data-report-view="per-event">Per-Event</button>
+<section class="owner-filter-panel mb-md-4" id="reportsFilterPanel" aria-label="Report filters">
+    <div class="owner-filter-dialog owner-section-card p-3 p-md-4 w-100">
+        <div class="d-flex d-md-none justify-content-between align-items-center mb-3 pb-2 border-bottom">
+            <h2 class="h5 mb-0">Filter Reports</h2>
+            <button type="button" class="btn-close" data-filter-popup-close aria-label="Close filters"></button>
+        </div>
+        <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <span class="form-label d-block">Summary View</span>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-brand btn-sm-touch" data-report-view="monthly">Monthly</button>
+                    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-report-view="by-package">By Package</button>
+                    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-report-view="per-event">Per-Event</button>
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
+                <label for="reportStartDate" class="form-label">From</label>
+                <input type="date" id="reportStartDate" class="form-control" value="<?= e(date('Y-01-01')) ?>">
+            </div>
+            <div class="col-6 col-md-2">
+                <label for="reportEndDate" class="form-label">To</label>
+                <input type="date" id="reportEndDate" class="form-control" value="<?= e(date('Y-12-31')) ?>">
+            </div>
+            <div class="col-6 col-md-2">
+                <label for="reportExportType" class="form-label">CSV Type</label>
+                <select id="reportExportType" class="form-select">
+                    <option value="cashflow">Cash Flow</option>
+                    <option value="sales">Monthly Sales</option>
+                    <option value="bookings">Bookings</option>
+                    <option value="expenses">Expenses</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <a id="exportCsvLink"
+                   class="btn btn-brand-outline btn-sm-touch w-100"
+                   href="<?= BASE_URL ?>/api/finance/export_csv.php?report_type=cashflow&date_from=<?= e(date('Y-01-01')) ?>&date_to=<?= e(date('Y-12-31')) ?>"
+                   title="Export CSV">
+                    <i class="bi bi-download" aria-hidden="true"></i>
+                    <span class="ms-1">Export CSV</span>
+                </a>
             </div>
         </div>
-        <div class="col-6 col-md-2">
-            <label for="reportStartDate" class="form-label">From</label>
-            <input type="date" id="reportStartDate" class="form-control" value="<?= e(date('Y-01-01')) ?>">
+        <div class="mt-3">
+            <label for="reportEventsSearch" class="form-label small mb-1">Search Per-Event Bookings</label>
+            <input type="search" id="reportEventsSearch" class="form-control form-control-sm" placeholder="Filter Per-Event table by reference #, customer, event type, or venue...">
         </div>
-        <div class="col-6 col-md-2">
-            <label for="reportEndDate" class="form-label">To</label>
-            <input type="date" id="reportEndDate" class="form-control" value="<?= e(date('Y-12-31')) ?>">
+        <div class="d-flex d-md-none justify-content-end gap-2 mt-3 pt-2 border-top">
+            <button type="button" class="btn btn-brand btn-sm-touch w-100" data-filter-popup-close>Apply Filters</button>
         </div>
-        <div class="col-6 col-md-2">
-            <label for="reportExportType" class="form-label">CSV Type</label>
-            <select id="reportExportType" class="form-select">
-                <option value="cashflow">Cash Flow</option>
-                <option value="sales">Monthly Sales</option>
-                <option value="bookings">Bookings</option>
-                <option value="expenses">Expenses</option>
-            </select>
-        </div>
-        <div class="col-6 col-md-2">
-            <a id="exportCsvLink"
-               class="btn btn-brand-outline btn-sm-touch w-100"
-               href="<?= BASE_URL ?>/api/finance/export_csv.php?report_type=cashflow&date_from=<?= e(date('Y-01-01')) ?>&date_to=<?= e(date('Y-12-31')) ?>"
-               title="Export CSV">
-                <i class="bi bi-download" aria-hidden="true"></i>
-                <span class="ms-1">Export CSV</span>
-            </a>
-        </div>
-    </div>
-    <div class="mt-3">
-        <label for="reportEventsSearch" class="form-label small mb-1">Search Per-Event Bookings</label>
-        <input type="search" id="reportEventsSearch" class="form-control form-control-sm" placeholder="Filter Per-Event table by reference #, customer, event type, or venue...">
     </div>
 </section>
 

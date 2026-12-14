@@ -35,12 +35,13 @@ function initBookingsListApi() {
   const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
   const formatPeso = window.MardiHelpers ? window.MardiHelpers.formatPeso : (v) => `₱${Number(v || 0).toFixed(2)}`;
   const baseUrl = window.BASE_URL || '/Mardi-s-Bites-and-Bliss';
-  const pageLimit = 20;
+  const getPageLimit = () => (window.MardiMobilePager?.isMobile() ? 5 : 20);
   let currentOffset = 0;
   let debounceTimer = null;
 
   async function loadBookings() {
     if (!window.apiFetch) return;
+    const pageLimit = getPageLimit();
     const query = searchInput.value.trim();
     const rawStatus = statusSelect.value;
     const apiStatus = rawStatus === 'all' ? '' : rawStatus;
@@ -135,19 +136,21 @@ function initBookingsListApi() {
     loadBookings();
   });
   prevBtn?.addEventListener('click', () => {
+    const pageLimit = getPageLimit();
     if (currentOffset >= pageLimit) {
       currentOffset -= pageLimit;
       loadBookings();
     }
   });
   nextBtn?.addEventListener('click', () => {
+    const pageLimit = getPageLimit();
     currentOffset += pageLimit;
     loadBookings();
   });
 
   // Manual Walk-In / Messenger Booking Builder (P0-3 / FR-08)
   const manualForm = document.getElementById('manualBookingForm');
-  const openManualBtn = document.getElementById('openManualBookingBtn');
+  const openManualBtns = document.querySelectorAll('#openManualBookingBtn, [data-open-manual-booking]');
   const itemsContainer = document.getElementById('mbItemsContainer');
   const totalPriceInput = document.getElementById('mbTotalPrice');
   let manualCatalog = null;
@@ -250,7 +253,7 @@ function initBookingsListApi() {
     recalcManualTotal();
   }
 
-  openManualBtn?.addEventListener('click', async () => {
+  openManualBtns.forEach((btn) => btn.addEventListener('click', async () => {
     if (!manualForm) return;
     manualForm.reset();
     manualForm.classList.remove('was-validated');
@@ -273,7 +276,7 @@ function initBookingsListApi() {
       }
       window.MardiUI?.showToast(err.message || 'Could not load catalog; using custom item.', 'error');
     }
-  });
+  }));
 
   document.getElementById('mbAddPackageBtn')?.addEventListener('click', async () => {
     await ensureManualCatalog().catch(() => {});
