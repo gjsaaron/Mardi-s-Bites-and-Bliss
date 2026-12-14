@@ -110,11 +110,11 @@ require SHARED_PATH . '/components/navbar.php';
                         </div>
                         <div class="col-md-6">
                             <label for="inqPax" class="form-label">Estimated Guests</label>
-                            <input type="text" id="inqPax" name="custom_pax_label" class="form-control" placeholder="e.g. 120 pax" value="Custom pax">
+                            <input type="text" id="inqPax" name="custom_pax_label" class="form-control" placeholder="Custom pax">
                         </div>
                         <div class="col-md-6">
                             <label for="inqPackageLabel" class="form-label">Package / Setup Interest</label>
-                            <input type="text" id="inqPackageLabel" name="custom_package_label" class="form-control" placeholder="e.g. Custom Grazing Table" value="Custom Grazing Table">
+                            <input type="text" id="inqPackageLabel" name="custom_package_label" class="form-control" placeholder="Custom Grazing Table">
                         </div>
                         <div class="col-12">
                             <label for="inqMessage" class="form-label">Message / Questions</label>
