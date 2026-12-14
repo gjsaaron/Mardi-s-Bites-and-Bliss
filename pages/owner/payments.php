@@ -40,16 +40,17 @@ require SHARED_PATH . '/components/sidebar.php';
                     <span class="fw-semibold small d-block">Cash Flow Summary Period</span>
                     <span class="small text-muted-brand">Filters Money In, Collectibles, Money Out &amp; Net Cashflow cards</span>
                 </div>
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-md-2">
                     <label for="cfFilterFrom" class="form-label small mb-1">From</label>
-                    <input type="date" id="cfFilterFrom" class="form-control form-control-sm" value="<?= e(date('Y-01-01')) ?>">
+                    <input type="date" id="cfFilterFrom" class="form-control form-control-sm" value="">
                 </div>
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-md-2">
                     <label for="cfFilterTo" class="form-label small mb-1">To</label>
-                    <input type="date" id="cfFilterTo" class="form-control form-control-sm" value="<?= e(date('Y-12-31')) ?>">
+                    <input type="date" id="cfFilterTo" class="form-control form-control-sm" value="">
                 </div>
-                <div class="col-12 col-md-2 d-grid">
-                    <button type="button" class="btn btn-brand-outline btn-sm-touch" id="cfAllTimeBtn">All Time</button>
+                <div class="col-12 col-md-4 d-flex gap-2">
+                    <button type="button" class="btn btn-brand btn-sm-touch flex-fill" id="cfAllTimeBtn" aria-pressed="true">All Time</button>
+                    <button type="button" class="btn btn-brand-outline btn-sm-touch flex-fill" id="cfThisYearBtn" aria-pressed="false">This Year</button>
                 </div>
             </div>
             <div class="d-flex d-md-none justify-content-end gap-2 mt-3 pt-2 border-top">
@@ -106,6 +107,13 @@ require SHARED_PATH . '/components/sidebar.php';
                 </tr>
             </tbody>
         </table>
+    </div>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3" id="payBalancesPaginationBar">
+        <div class="small text-muted-brand" id="payBalancesPaginationInfo">Showing 0 bookings</div>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-brand-outline btn-sm-touch" id="payBalancesPrevBtn" disabled>Previous</button>
+            <button type="button" class="btn btn-brand-outline btn-sm-touch" id="payBalancesNextBtn" disabled>Next</button>
+        </div>
     </div>
 </section>
 

@@ -1053,8 +1053,34 @@ async function initPaymentsAndExpensesApi() {
   const cfFromEl = document.getElementById('cfFilterFrom');
   const cfToEl = document.getElementById('cfFilterTo');
   const cfAllBtn = document.getElementById('cfAllTimeBtn');
+  const cfYearBtn = document.getElementById('cfThisYearBtn');
+
+  function getCurrentYearBounds() {
+    const year = new Date().getFullYear();
+    return { from: `${year}-01-01`, to: `${year}-12-31` };
+  }
+
+  function syncCfPresetButtons() {
+    const fromVal = cfFromEl?.value || '';
+    const toVal = cfToEl?.value || '';
+    const yr = getCurrentYearBounds();
+    const isAllTime = fromVal === '' && toVal === '';
+    const isThisYear = fromVal === yr.from && toVal === yr.to;
+
+    if (cfAllBtn) {
+      cfAllBtn.classList.toggle('btn-brand', isAllTime);
+      cfAllBtn.classList.toggle('btn-brand-outline', !isAllTime);
+      cfAllBtn.setAttribute('aria-pressed', isAllTime ? 'true' : 'false');
+    }
+    if (cfYearBtn) {
+      cfYearBtn.classList.toggle('btn-brand', isThisYear);
+      cfYearBtn.classList.toggle('btn-brand-outline', !isThisYear);
+      cfYearBtn.setAttribute('aria-pressed', isThisYear ? 'true' : 'false');
+    }
+  }
 
   async function refreshCashflowCards() {
+    syncCfPresetButtons();
     try {
       const qs = new URLSearchParams();
       if (cfFromEl?.value) qs.set('date_from', cfFromEl.value);
@@ -1081,39 +1107,81 @@ async function initPaymentsAndExpensesApi() {
     if (cfToEl) cfToEl.value = '';
     refreshCashflowCards();
   });
+  cfYearBtn?.addEventListener('click', () => {
+    const yr = getCurrentYearBounds();
+    if (cfFromEl) cfFromEl.value = yr.from;
+    if (cfToEl) cfToEl.value = yr.to;
+    refreshCashflowCards();
+  });
 
   await refreshCashflowCards();
 
   if (balancesBody) {
-    try {
-      const list = await window.apiFetch('/api/bookings/admin_list.php?limit=30&offset=0');
-      const rows = Array.isArray(list.rows) ? list.rows : [];
-      if (rows.length === 0) {
-        balancesBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted-brand py-4">No bookings found.</td></tr>';
-        document.getElementById('payBalancesMobilePager')?.classList.add('d-none');
-      } else {
-        balancesBody.innerHTML = rows.map((b) => {
-          const bal = Number(b.balance_due || 0);
-          return `
-            <tr class="pay-balance-row">
-              <td><a href="booking-details.php?booking_id=${encodeURIComponent(b.id)}" class="fw-semibold text-decoration-none">${esc(b.reference_code)}</a></td>
-              <td>
-                <div class="fw-semibold">${esc(b.event_type || '')}</div>
-                <div class="small text-muted-brand">${esc(b.client_name || '')}</div>
-              </td>
-              <td>${formatPeso(b.total_price)}</td>
-              <td>${formatPeso(b.amount_paid_total)}</td>
-              <td class="fw-semibold ${bal > 0 ? 'text-chocolate' : ''}">${formatPeso(bal)}</td>
-              <td><span class="badge rounded-pill text-bg-secondary">${esc(b.status || '')}</span></td>
-            </tr>
-          `;
-        }).join('');
-        balancesBody.dataset.mobilePage = '0';
-        window.MardiMobilePager?.apply(balancesBody, 'tr.pay-balance-row', 'payBalancesMobilePager', 5);
+    const balPrevBtn = document.getElementById('payBalancesPrevBtn');
+    const balNextBtn = document.getElementById('payBalancesNextBtn');
+    const balInfoEl = document.getElementById('payBalancesPaginationInfo');
+    const getBalLimit = () => (window.MardiMobilePager?.isMobile() ? 5 : 10);
+    let balOffset = 0;
+
+    async function loadBookingBalances() {
+      const balLimit = getBalLimit();
+      if (balPrevBtn) balPrevBtn.disabled = true;
+      if (balNextBtn) balNextBtn.disabled = true;
+      try {
+        const list = await window.apiFetch(`/api/bookings/admin_list.php?limit=${balLimit}&offset=${balOffset}`);
+        const rows = Array.isArray(list.rows) ? list.rows : [];
+        const total = Number(list.total || 0);
+        const start = total === 0 ? 0 : balOffset + 1;
+        const end = Math.min(balOffset + rows.length, total);
+
+        if (balInfoEl) {
+          balInfoEl.textContent = total === 0
+            ? 'Showing 0 bookings'
+            : `Showing ${start.toLocaleString()}–${end.toLocaleString()} of ${total.toLocaleString()} bookings`;
+        }
+        if (balPrevBtn) balPrevBtn.disabled = balOffset <= 0;
+        if (balNextBtn) balNextBtn.disabled = (balOffset + balLimit) >= total;
+
+        if (rows.length === 0) {
+          balancesBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted-brand py-4">No bookings found.</td></tr>';
+        } else {
+          balancesBody.innerHTML = rows.map((b) => {
+            const bal = Number(b.balance_due || 0);
+            return `
+              <tr class="pay-balance-row">
+                <td><a href="booking-details.php?booking_id=${encodeURIComponent(b.id)}" class="fw-semibold text-decoration-none">${esc(b.reference_code)}</a></td>
+                <td>
+                  <div class="fw-semibold">${esc(b.event_type || '')}</div>
+                  <div class="small text-muted-brand">${esc(b.client_name || '')}</div>
+                </td>
+                <td>${formatPeso(b.total_price)}</td>
+                <td>${formatPeso(b.amount_paid_total)}</td>
+                <td class="fw-semibold ${bal > 0 ? 'text-chocolate' : ''}">${formatPeso(bal)}</td>
+                <td><span class="badge rounded-pill text-bg-secondary">${esc(b.status || '')}</span></td>
+              </tr>
+            `;
+          }).join('');
+        }
+      } catch (err) {
+        if (balPrevBtn) balPrevBtn.disabled = balOffset <= 0;
+        if (balNextBtn) balNextBtn.disabled = true;
+        balancesBody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4">${esc(err.message || 'Unable to load balances.')}</td></tr>`;
       }
-    } catch (err) {
-      balancesBody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4">${esc(err.message || 'Unable to load balances.')}</td></tr>`;
     }
+
+    balPrevBtn?.addEventListener('click', () => {
+      const balLimit = getBalLimit();
+      if (balOffset >= balLimit) {
+        balOffset -= balLimit;
+        loadBookingBalances();
+      }
+    });
+    balNextBtn?.addEventListener('click', () => {
+      balOffset += getBalLimit();
+      loadBookingBalances();
+    });
+
+    await loadBookingBalances();
   }
 
   if (expensesBody) {
