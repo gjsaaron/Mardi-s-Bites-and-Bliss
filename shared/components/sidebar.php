@@ -60,7 +60,7 @@ $ownerMenuItems = [
     <!-- Main Owner Column -->
     <div class="owner-main">
         <header class="owner-topbar">
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2 flex-grow-1 owner-topbar-title">
                 <button class="btn owner-floating-hamburger d-lg-none" type="button"
                         data-bs-toggle="offcanvas" data-bs-target="#ownerSidebar" aria-controls="ownerSidebar"
                         aria-label="Open owner menu">
@@ -69,7 +69,7 @@ $ownerMenuItems = [
                 <h1 class="h4 mb-0"><?= e($topHeading) ?></h1>
             </div>
 
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-auto owner-topbar-actions">
                 <div class="dropdown">
                     <button class="btn btn-brand-outline btn-sm-touch position-relative" type="button"
                             data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
