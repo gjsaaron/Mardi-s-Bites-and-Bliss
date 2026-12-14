@@ -61,10 +61,10 @@ $ownerMenuItems = [
     <div class="owner-main">
         <header class="owner-topbar">
             <div class="d-flex align-items-center gap-2">
-                <button class="btn btn-brand-outline btn-sm-touch d-lg-none" type="button"
+                <button class="btn owner-floating-hamburger d-lg-none" type="button"
                         data-bs-toggle="offcanvas" data-bs-target="#ownerSidebar" aria-controls="ownerSidebar"
                         aria-label="Open owner menu">
-                    <i class="bi bi-list fs-5" aria-hidden="true"></i>
+                    <i class="bi bi-list fs-4" aria-hidden="true"></i>
                 </button>
                 <h1 class="h4 mb-0"><?= e($topHeading) ?></h1>
             </div>
@@ -76,9 +76,9 @@ $ownerMenuItems = [
                         <i class="bi bi-bell" aria-hidden="true"></i>
                         <span class="badge rounded-pill bg-danger ms-1 d-none" id="ownerNotifBadge">0</span>
                     </button>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm" id="ownerNotifMenu" style="min-width: 320px; max-height: 400px; overflow-y: auto;">
-                        <li><h6 class="dropdown-header">Reminders &amp; Alerts</h6></li>
-                        <li><span class="dropdown-item-text small text-muted-brand">Loading notifications...</span></li>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-lg owner-notif-menu" id="ownerNotifMenu">
+                        <li class="owner-notif-header"><span>Reminders &amp; Alerts</span></li>
+                        <li><span class="dropdown-item-text small text-muted-brand px-3 py-2">Loading notifications...</span></li>
                     </ul>
                 </div>
 

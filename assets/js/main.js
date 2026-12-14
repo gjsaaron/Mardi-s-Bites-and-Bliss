@@ -139,31 +139,38 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         const rows = Array.isArray(notifData.rows) ? notifData.rows : [];
+        const esc = window.MardiHelpers.escapeHtml;
         const headerHtml = `
-          <li class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
-            <span class="dropdown-header p-0">Reminders &amp; Alerts</span>
-            ${unreadCount > 0 ? '<button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold" id="ownerNotifMarkAllBtn">Mark all read</button>' : ''}
+          <li class="owner-notif-header">
+            <span>Reminders &amp; Alerts</span>
+            ${unreadCount > 0 ? '<button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-olive fw-semibold" id="ownerNotifMarkAllBtn">Mark all read</button>' : ''}
           </li>
         `;
 
         if (rows.length === 0) {
-          menuEl.innerHTML = `${headerHtml}<li><span class="dropdown-item-text small text-muted-brand">No unread alerts.</span></li>`;
+          menuEl.innerHTML = `${headerHtml}<li class="p-3 text-center small text-muted-brand">No unread alerts.</li>`;
         } else {
           const itemsHtml = rows.map((row) => {
-            const msg = window.MardiHelpers.escapeHtml(row.message || row.title || row.notification_type || 'Notification');
-            const isStock = String(row.notification_type || '').includes('Stock');
+            const isStock = String(row.notification_type || '').includes('Stock')
+              || String(row.notification_type || '').includes('Shortage');
             let target = isStock
               ? window.MardiHelpers.baseUrl('/pages/owner/inventory.php')
               : window.MardiHelpers.baseUrl('/pages/owner/dashboard.php');
             if (!isStock && row.related_booking_id) {
               target = window.MardiHelpers.baseUrl(`/pages/owner/booking-details.php?booking_id=${encodeURIComponent(row.related_booking_id)}`);
             }
+            const iconCls = isStock ? 'owner-notif-icon--stock' : 'owner-notif-icon--booking';
+            const iconGlyph = isStock ? 'bi-exclamation-triangle' : 'bi-calendar-event';
             return `
               <li>
-                <a class="dropdown-item py-2 text-wrap small border-bottom"
+                <a class="owner-notif-item"
                    href="${target}"
                    data-notif-id="${Number(row.id)}">
-                  ${msg}
+                  <span class="owner-notif-icon ${iconCls}" aria-hidden="true"><i class="bi ${iconGlyph}"></i></span>
+                  <span class="flex-grow-1 small">
+                    <span class="fw-semibold d-block">${esc(row.title || 'Notification')}</span>
+                    <span class="text-muted-brand d-block">${esc(row.message || row.notification_type || 'Notification')}</span>
+                  </span>
                 </a>
               </li>
             `;
@@ -171,7 +178,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           menuEl.innerHTML = `${headerHtml}${itemsHtml}`;
         }
       } catch (_) {
-        menuEl.innerHTML = '<li><h6 class="dropdown-header">Reminders &amp; Alerts</h6></li><li><span class="dropdown-item-text small text-muted-brand">Unable to load alerts.</span></li>';
+        menuEl.innerHTML = '<li class="owner-notif-header"><span>Reminders &amp; Alerts</span></li><li class="p-3 small text-muted-brand">Unable to load alerts.</li>';
       }
     }
 
@@ -220,3 +227,60 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadOwnerNotifications();
   }
 });
+
+window.MardiMobilePager = {
+  isMobile() {
+    return window.matchMedia('(max-width: 767.98px)').matches;
+  },
+  apply(container, itemSelector, pagerId, perPage = 5) {
+    if (!container) return;
+    const items = Array.from(container.querySelectorAll(itemSelector));
+    let pagerEl = document.getElementById(pagerId);
+
+    if (items.length <= perPage) {
+      items.forEach((el) => el.classList.remove('d-none'));
+      if (pagerEl) pagerEl.classList.add('d-none');
+      return;
+    }
+
+    if (!pagerEl) {
+      pagerEl = document.createElement('div');
+      pagerEl.id = pagerId;
+      pagerEl.className = 'd-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 owner-mobile-pager';
+      const anchor = container.closest('.brand-table-wrap') || container;
+      anchor.insertAdjacentElement('afterend', pagerEl);
+    }
+
+    const total = items.length;
+    const totalPages = Math.max(1, Math.ceil(total / perPage));
+    let page = Number(container.dataset.mobilePage || '0');
+    if (page >= totalPages) page = totalPages - 1;
+    if (page < 0) page = 0;
+    container.dataset.mobilePage = String(page);
+
+    const start = page * perPage;
+    const end = Math.min(start + perPage, total);
+
+    items.forEach((el, idx) => {
+      el.classList.toggle('d-none', idx < start || idx >= end);
+    });
+
+    pagerEl.classList.remove('d-none');
+    pagerEl.innerHTML = `
+      <span class="small text-muted-brand">Showing ${start + 1}–${end} of ${total}</span>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-brand-outline btn-sm" data-mp-prev ${page <= 0 ? 'disabled' : ''}>Previous</button>
+        <button type="button" class="btn btn-brand-outline btn-sm" data-mp-next ${page >= totalPages - 1 ? 'disabled' : ''}>Next</button>
+      </div>
+    `;
+
+    pagerEl.querySelector('[data-mp-prev]')?.addEventListener('click', () => {
+      container.dataset.mobilePage = String(Math.max(0, page - 1));
+      this.apply(container, itemSelector, pagerId, perPage);
+    });
+    pagerEl.querySelector('[data-mp-next]')?.addEventListener('click', () => {
+      container.dataset.mobilePage = String(Math.min(totalPages - 1, page + 1));
+      this.apply(container, itemSelector, pagerId, perPage);
+    });
+  },
+};

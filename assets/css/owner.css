@@ -44,6 +44,9 @@
 .brand-tabs {
   border-bottom: 1px solid var(--border-strong);
   gap: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .brand-tabs .nav-link {
@@ -54,6 +57,7 @@
   border-bottom: 3px solid transparent;
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   padding: 10px var(--space-2);
+  white-space: nowrap;
 }
 
 .brand-tabs .nav-link:hover {
@@ -101,6 +105,16 @@
   .owner-calendar-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .sales-chart-wrap {
+    height: 220px;
+  }
+}
+
+.brand-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .owner-calendar-cell {
@@ -157,6 +171,7 @@
 @media print {
   .owner-sidebar,
   .owner-topbar,
+  .owner-floating-hamburger,
   .no-print,
   #bdActionButtons,
   #bookingDetailTabs,

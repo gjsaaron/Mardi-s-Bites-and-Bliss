@@ -803,9 +803,17 @@ textarea:focus-visible,
   border-bottom: 1px solid var(--border-subtle);
   padding: 12px var(--space-3);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+}
+
+.owner-topbar h1 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .owner-content {
@@ -813,9 +821,48 @@ textarea:focus-visible,
   flex: 1;
 }
 
+.owner-floating-hamburger {
+  position: fixed;
+  bottom: 20px;
+  left: 18px;
+  z-index: 1040;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border-radius: 999px;
+  background-color: var(--color-olive);
+  color: var(--color-white);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 8px 24px rgba(45, 31, 20, 0.28);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform var(--transition-base), background-color var(--transition-base), box-shadow var(--transition-base);
+}
+
+.owner-floating-hamburger:hover,
+.owner-floating-hamburger:focus-visible {
+  background-color: var(--color-olive-dark);
+  color: var(--color-white);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(45, 31, 20, 0.34);
+}
+
+@media (max-width: 991.98px) {
+  .owner-content {
+    padding-bottom: 84px;
+  }
+}
+
 @media (min-width: 768px) {
   .owner-content {
     padding: var(--space-4);
+  }
+}
+
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .owner-content {
+    padding-bottom: 88px;
   }
 }
 
@@ -1002,6 +1049,72 @@ textarea:focus-visible,
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* ==========================================================================
+   Owner Topbar Notification Panel
+   ========================================================================== */
+.owner-notif-menu {
+  width: min(350px, 90vw);
+  max-height: 410px;
+  overflow-y: auto;
+  padding: 0;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  background-color: #FFFDF9;
+}
+
+.owner-notif-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  background-color: #FAF5ED;
+  border-bottom: 1px solid var(--border-subtle);
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--color-dark-brown);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.owner-notif-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(56, 39, 25, 0.06);
+  text-decoration: none;
+  color: var(--color-dark-brown);
+  transition: background-color 0.15s ease;
+}
+
+.owner-notif-item:hover {
+  background-color: #FAF5ED;
+  color: var(--color-dark-brown);
+}
+
+.owner-notif-icon {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+}
+
+.owner-notif-icon--stock {
+  background-color: #FFF3CD;
+  color: #856404;
+}
+
+.owner-notif-icon--booking {
+  background-color: var(--color-olive-light);
+  color: var(--color-olive-dark);
 }
 
 /* ==========================================================================
