@@ -1131,8 +1131,8 @@ BEGIN
              WHERE id = p_booking_id;
 
         WHEN 'reschedule' THEN
-            IF v_booking.status IN ('Completed', 'Cancelled', 'Rejected') THEN
-                RAISE EXCEPTION 'Cannot reschedule a % booking.', v_booking.status;
+            IF v_booking.status NOT IN ('Awaiting Down Payment', 'Confirmed') THEN
+                RAISE EXCEPTION 'Only Awaiting Down Payment or Confirmed bookings can be rescheduled (current: %).', v_booking.status;
             END IF;
             IF p_new_event_date IS NULL THEN
                 RAISE EXCEPTION 'new_event_date is required to reschedule.';
@@ -1178,8 +1178,8 @@ BEGIN
              WHERE id = p_booking_id;
 
         WHEN 'cancel' THEN
-            IF v_booking.status IN ('Completed', 'Cancelled', 'Rejected') THEN
-                RAISE EXCEPTION 'Cannot cancel a % booking.', v_booking.status;
+            IF v_booking.status NOT IN ('Awaiting Down Payment', 'Confirmed') THEN
+                RAISE EXCEPTION 'Only Awaiting Down Payment or Confirmed bookings can be cancelled (current: %).', v_booking.status;
             END IF;
             IF p_refund_amount IS NOT NULL AND p_refund_amount > v_booking.amount_paid_total THEN
                 RAISE EXCEPTION 'Refund amount (%) cannot exceed total amount paid (%).',
