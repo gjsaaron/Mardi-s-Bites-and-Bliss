@@ -57,6 +57,9 @@ AS $$
 DECLARE
     v_max_events      INTEGER;
     v_confirmed_count INTEGER;
+    v_prep_lead_days  INTEGER;
+    v_default_cap     INTEGER;
+    v_earliest_date   DATE;
     v_customer_id     BIGINT;
     v_booking_id      BIGINT;
     v_ref_code        VARCHAR(32);
@@ -75,6 +78,15 @@ BEGIN
     END IF;
     v_clean_email := NULLIF(LOWER(TRIM(COALESCE(p_email, ''))), '');
 
+    SELECT COALESCE(ss.prep_lead_days, 3), COALESCE(ss.default_daily_capacity, 3)
+      INTO v_prep_lead_days, v_default_cap
+      FROM site_settings ss
+     WHERE ss.id = 1;
+    v_prep_lead_days := COALESCE(v_prep_lead_days, 3);
+    v_default_cap    := COALESCE(v_default_cap, 3);
+    v_earliest_date  := (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE
+                        + CASE WHEN v_prep_lead_days > 0 THEN (v_prep_lead_days + 1) ELSE 0 END;
+
     IF TRIM(COALESCE(p_full_name, '')) = '' THEN
         RAISE EXCEPTION 'Full name is required.';
     END IF;
@@ -84,9 +96,9 @@ BEGIN
     IF p_event_date IS NULL THEN
         RAISE EXCEPTION 'Event date is required.';
     END IF;
-    IF p_event_date < ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4) THEN
-        RAISE EXCEPTION 'Bookings require at least 3 days advance prep notice. Earliest available date is %.',
-            ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4);
+    IF p_event_date < v_earliest_date THEN
+        RAISE EXCEPTION 'Bookings require at least % days advance prep notice. Earliest available date is %.',
+            v_prep_lead_days, v_earliest_date;
     END IF;
     IF TRIM(COALESCE(p_event_type, '')) = '' THEN
         RAISE EXCEPTION 'Event type is required.';
@@ -98,11 +110,7 @@ BEGIN
         RAISE EXCEPTION 'At least one package or add-on item is required.';
     END IF;
 
-    -- Check date availability & 3-day prep lead time
-    IF p_event_date < ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4) THEN
-        RAISE EXCEPTION 'Custom quotes require at least 3 days advance prep notice. Earliest available date is %.',
-            ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4);
-    END IF;
+    -- Check date availability with advisory lock
     PERFORM pg_advisory_xact_lock(hashtext('booking_date:' || p_event_date::TEXT));
 
     SELECT dc.max_events
@@ -111,7 +119,7 @@ BEGIN
      WHERE dc.calendar_date = p_event_date;
 
     IF v_max_events IS NULL THEN
-        v_max_events := 3;
+        v_max_events := v_default_cap;
     END IF;
 
     IF v_max_events = 0 THEN
@@ -331,6 +339,9 @@ AS $$
 DECLARE
     v_max_events      INTEGER;
     v_confirmed_count INTEGER;
+    v_prep_lead_days  INTEGER;
+    v_default_cap     INTEGER;
+    v_earliest_date   DATE;
     v_customer_id     BIGINT;
     v_booking_id      BIGINT;
     v_ref_code        VARCHAR(32);
@@ -344,6 +355,15 @@ BEGIN
     END IF;
     v_clean_email := NULLIF(LOWER(TRIM(COALESCE(p_email, ''))), '');
 
+    SELECT COALESCE(ss.prep_lead_days, 3), COALESCE(ss.default_daily_capacity, 3)
+      INTO v_prep_lead_days, v_default_cap
+      FROM site_settings ss
+     WHERE ss.id = 1;
+    v_prep_lead_days := COALESCE(v_prep_lead_days, 3);
+    v_default_cap    := COALESCE(v_default_cap, 3);
+    v_earliest_date  := (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE
+                        + CASE WHEN v_prep_lead_days > 0 THEN (v_prep_lead_days + 1) ELSE 0 END;
+
     IF TRIM(COALESCE(p_full_name, '')) = '' THEN
         RAISE EXCEPTION 'Full name is required.';
     END IF;
@@ -353,9 +373,9 @@ BEGIN
     IF p_event_date IS NULL THEN
         RAISE EXCEPTION 'Event date is required.';
     END IF;
-    IF p_event_date < ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4) THEN
-        RAISE EXCEPTION 'Bookings require at least 3 days advance prep notice. Earliest available date is %.',
-            ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4);
+    IF p_event_date < v_earliest_date THEN
+        RAISE EXCEPTION 'Custom quotes require at least % days advance prep notice. Earliest available date is %.',
+            v_prep_lead_days, v_earliest_date;
     END IF;
     IF TRIM(COALESCE(p_event_type, '')) = '' THEN
         RAISE EXCEPTION 'Event type is required.';
@@ -370,11 +390,7 @@ BEGIN
         RAISE EXCEPTION 'Estimated pax count/range is required.';
     END IF;
 
-    -- Check date availability & 3-day prep lead time
-    IF p_event_date < ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4) THEN
-        RAISE EXCEPTION 'Custom quotes require at least 3 days advance prep notice. Earliest available date is %.',
-            ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4);
-    END IF;
+    -- Check date availability with advisory lock
     PERFORM pg_advisory_xact_lock(hashtext('booking_date:' || p_event_date::TEXT));
 
     SELECT dc.max_events
@@ -383,7 +399,7 @@ BEGIN
      WHERE dc.calendar_date = p_event_date;
 
     IF v_max_events IS NULL THEN
-        v_max_events := 3;
+        v_max_events := v_default_cap;
     END IF;
 
     IF v_max_events = 0 THEN
@@ -2008,5 +2024,107 @@ BEGIN
     END IF;
 
     o_is_active := v_updated;
+END;
+$$;
+
+-- 20. Save Platform Site Settings (Admin ONLY)
+CREATE OR REPLACE PROCEDURE sp_save_site_settings(
+    p_business_name          TEXT,
+    p_tagline                TEXT,
+    p_contact_mobile         TEXT,
+    p_contact_email          TEXT,
+    p_payment_number         TEXT,
+    p_down_payment_rate      NUMERIC,
+    p_prep_lead_days         INTEGER,
+    p_stock_alert_min_days   INTEGER,
+    p_stock_alert_max_days   INTEGER,
+    p_default_daily_capacity INTEGER,
+    p_admin_id               BIGINT,
+    INOUT o_updated_at       TIMESTAMPTZ DEFAULT NULL
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_biz_name    TEXT := TRIM(COALESCE(p_business_name, ''));
+    v_tagline     TEXT := TRIM(COALESCE(p_tagline, ''));
+    v_mobile      TEXT := TRIM(COALESCE(p_contact_mobile, ''));
+    v_email       TEXT := LOWER(TRIM(COALESCE(p_contact_email, '')));
+    v_pay_num     TEXT := TRIM(COALESCE(p_payment_number, ''));
+BEGIN
+    IF v_biz_name = '' OR LENGTH(v_biz_name) > 160 THEN
+        RAISE EXCEPTION 'Business name is required (max 160 characters).';
+    END IF;
+    IF LENGTH(v_tagline) > 255 THEN
+        RAISE EXCEPTION 'Tagline must be at most 255 characters.';
+    END IF;
+    IF v_mobile = '' OR LENGTH(v_mobile) > 40 THEN
+        RAISE EXCEPTION 'Contact mobile is required (max 40 characters).';
+    END IF;
+    IF v_email = '' OR LENGTH(v_email) > 160 OR v_email !~* '^[^@\s]+@[^@\s]+\.[^@\s]+$' THEN
+        RAISE EXCEPTION 'A valid contact email address is required.';
+    END IF;
+    IF v_pay_num = '' OR LENGTH(v_pay_num) > 60 THEN
+        RAISE EXCEPTION 'GCash / Maya payment number is required (max 60 characters).';
+    END IF;
+    IF p_down_payment_rate IS NULL OR p_down_payment_rate < 0.10 OR p_down_payment_rate > 1.00 THEN
+        RAISE EXCEPTION 'Down payment rate must be between 0.10 and 1.00 (10%% to 100%%).';
+    END IF;
+    IF p_prep_lead_days IS NULL OR p_prep_lead_days < 0 OR p_prep_lead_days > 30 THEN
+        RAISE EXCEPTION 'Prep lead days must be between 0 and 30.';
+    END IF;
+    IF p_stock_alert_min_days IS NULL OR p_stock_alert_min_days < 1 OR p_stock_alert_min_days > 14 THEN
+        RAISE EXCEPTION 'Stock alert min days must be between 1 and 14.';
+    END IF;
+    IF p_stock_alert_max_days IS NULL OR p_stock_alert_max_days < p_stock_alert_min_days OR p_stock_alert_max_days > 30 THEN
+        RAISE EXCEPTION 'Stock alert max days must be between min days and 30.';
+    END IF;
+    IF p_default_daily_capacity IS NULL OR p_default_daily_capacity < 1 OR p_default_daily_capacity > 20 THEN
+        RAISE EXCEPTION 'Default daily capacity must be between 1 and 20.';
+    END IF;
+
+    INSERT INTO site_settings (
+        id,
+        business_name,
+        tagline,
+        contact_mobile,
+        contact_email,
+        payment_number,
+        down_payment_rate,
+        prep_lead_days,
+        stock_alert_min_days,
+        stock_alert_max_days,
+        default_daily_capacity,
+        updated_by_admin_id
+    )
+    VALUES (
+        1,
+        v_biz_name,
+        v_tagline,
+        v_mobile,
+        v_email,
+        v_pay_num,
+        ROUND(p_down_payment_rate, 2),
+        p_prep_lead_days,
+        p_stock_alert_min_days,
+        p_stock_alert_max_days,
+        p_default_daily_capacity,
+        p_admin_id
+    )
+    ON CONFLICT (id) DO UPDATE
+    SET business_name          = EXCLUDED.business_name,
+        tagline                = EXCLUDED.tagline,
+        contact_mobile         = EXCLUDED.contact_mobile,
+        contact_email          = EXCLUDED.contact_email,
+        payment_number         = EXCLUDED.payment_number,
+        down_payment_rate      = EXCLUDED.down_payment_rate,
+        prep_lead_days         = EXCLUDED.prep_lead_days,
+        stock_alert_min_days   = EXCLUDED.stock_alert_min_days,
+        stock_alert_max_days   = EXCLUDED.stock_alert_max_days,
+        default_daily_capacity = EXCLUDED.default_daily_capacity,
+        updated_by_admin_id    = EXCLUDED.updated_by_admin_id,
+        updated_at             = CURRENT_TIMESTAMP
+    RETURNING updated_at INTO o_updated_at;
 END;
 $$;

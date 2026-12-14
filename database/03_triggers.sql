@@ -31,6 +31,12 @@ CREATE TRIGGER trg_set_updated_at
     FOR EACH ROW
     EXECUTE FUNCTION trg_fn_set_updated_at();
 
+DROP TRIGGER IF EXISTS trg_set_updated_at ON site_settings;
+CREATE TRIGGER trg_set_updated_at
+    BEFORE UPDATE ON site_settings
+    FOR EACH ROW
+    EXECUTE FUNCTION trg_fn_set_updated_at();
+
 
 -- 2. Auto-maintain customers.total_bookings_count & is_repeat_customer
 CREATE OR REPLACE FUNCTION trg_fn_sync_customer_repeat_stats()
@@ -100,7 +106,11 @@ BEGIN
          WHERE dc.calendar_date = NEW.event_date;
 
         IF v_max_events IS NULL THEN
-            v_max_events := 3;
+            SELECT COALESCE(ss.default_daily_capacity, 3)
+              INTO v_max_events
+              FROM site_settings ss
+             WHERE ss.id = 1;
+            v_max_events := COALESCE(v_max_events, 3);
         END IF;
 
         IF v_max_events = 0 THEN

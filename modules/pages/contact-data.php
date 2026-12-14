@@ -3,11 +3,14 @@
  * Contact details and FAQ items for the Contact page.
  */
 
+require_once dirname(__DIR__) . '/settings/SettingsService.php';
+
 function get_contact_details(): array
 {
+    $s = SettingsService::getSettings();
     return [
-        'phone' => '+63 917 555 0148',
-        'email' => 'hello@mardisbites.ph',
+        'phone' => (string) ($s['contact_mobile'] ?? '+63 917 555 0148'),
+        'email' => (string) ($s['contact_email'] ?? 'hello@mardisbites.ph'),
         'location' => 'Quezon City, Metro Manila (Serving NCR & nearby provinces)',
         'hours' => 'Monday – Sunday, 9:00 AM – 7:00 PM',
         'instagram' => '@mardisbitesandbliss',
@@ -16,16 +19,21 @@ function get_contact_details(): array
 
 function get_contact_faqs(): array
 {
+    $s = SettingsService::getSettings();
+    $prepDays = (int) ($s['prep_lead_days'] ?? 3);
+    $dpPct = (int) ($s['down_payment_percent'] ?? 50);
+    $balPct = max(0, 100 - $dpPct);
+
     return [
         [
             'id' => 'faq-lead-time',
             'question' => 'How early should I book my grazing table?',
-            'answer' => 'We recommend booking at least 7 to 14 days in advance so we can source fresh ingredients and reserve your event date. Preparation begins 3 days prior to your celebration.',
+            'answer' => "We recommend booking as early as possible. Minimum advance prep notice is {$prepDays} day(s) prior to your celebration.",
         ],
         [
             'id' => 'faq-payment',
             'question' => 'What are the payment terms and accepted methods?',
-            'answer' => 'A 50% down payment secures your date and package. The remaining 50% balance is settled on or before your event day. We accept GCash, Maya, and Bank Transfer (BPI / BDO).',
+            'answer' => "A {$dpPct}% down payment secures your date and package. The remaining {$balPct}% balance is settled on or before your event day. We accept GCash, Maya, and Bank Transfer (BPI / BDO).",
         ],
         [
             'id' => 'faq-setup',

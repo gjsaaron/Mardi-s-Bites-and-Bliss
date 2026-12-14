@@ -99,9 +99,11 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-    v_start_date    DATE;
-    v_end_date      DATE;
-    v_earliest_date DATE := (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE + 4;
+    v_start_date     DATE;
+    v_end_date       DATE;
+    v_prep_lead_days INTEGER;
+    v_default_cap    INTEGER;
+    v_earliest_date  DATE;
 BEGIN
     IF p_year IS NULL OR p_year < 2000 OR p_year > 2100 THEN
         RAISE EXCEPTION 'Year must be between 2000 and 2100.';
@@ -109,6 +111,16 @@ BEGIN
     IF p_month IS NULL OR p_month < 1 OR p_month > 12 THEN
         RAISE EXCEPTION 'Month must be between 1 and 12.';
     END IF;
+
+    SELECT COALESCE(ss.prep_lead_days, 3), COALESCE(ss.default_daily_capacity, 3)
+      INTO v_prep_lead_days, v_default_cap
+      FROM site_settings ss
+     WHERE ss.id = 1;
+
+    v_prep_lead_days := COALESCE(v_prep_lead_days, 3);
+    v_default_cap    := COALESCE(v_default_cap, 3);
+    v_earliest_date  := (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::DATE
+                        + CASE WHEN v_prep_lead_days > 0 THEN (v_prep_lead_days + 1) ELSE 0 END;
 
     v_start_date := make_date(p_year, p_month, 1);
     v_end_date   := (v_start_date + INTERVAL '1 month - 1 day')::DATE;
@@ -127,13 +139,13 @@ BEGIN
     )
     SELECT
         days.d AS calendar_date,
-        COALESCE(dc.max_events, 3) AS max_events,
+        COALESCE(dc.max_events, v_default_cap) AS max_events,
         COALESCE(booked.cnt, 0) AS confirmed_count,
-        GREATEST(COALESCE(dc.max_events, 3) - COALESCE(booked.cnt, 0), 0) AS remaining_slots,
+        GREATEST(COALESCE(dc.max_events, v_default_cap) - COALESCE(booked.cnt, 0), 0) AS remaining_slots,
         (
             days.d >= v_earliest_date
-            AND COALESCE(dc.max_events, 3) > 0
-            AND COALESCE(booked.cnt, 0) < COALESCE(dc.max_events, 3)
+            AND COALESCE(dc.max_events, v_default_cap) > 0
+            AND COALESCE(booked.cnt, 0) < COALESCE(dc.max_events, v_default_cap)
         ) AS is_available
     FROM days
     LEFT JOIN daily_capacities dc ON dc.calendar_date = days.d
@@ -313,8 +325,9 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-    v_start_date DATE;
-    v_end_date   DATE;
+    v_start_date  DATE;
+    v_end_date    DATE;
+    v_default_cap INTEGER;
 BEGIN
     IF p_year IS NULL OR p_year < 2000 OR p_year > 2100 THEN
         RAISE EXCEPTION 'Year must be between 2000 and 2100.';
@@ -322,6 +335,12 @@ BEGIN
     IF p_month IS NULL OR p_month < 1 OR p_month > 12 THEN
         RAISE EXCEPTION 'Month must be between 1 and 12.';
     END IF;
+
+    SELECT COALESCE(ss.default_daily_capacity, 3)
+      INTO v_default_cap
+      FROM site_settings ss
+     WHERE ss.id = 1;
+    v_default_cap := COALESCE(v_default_cap, 3);
 
     v_start_date := make_date(p_year, p_month, 1);
     v_end_date   := (v_start_date + INTERVAL '1 month - 1 day')::DATE;
@@ -359,7 +378,7 @@ BEGIN
     )
     SELECT
         days.d AS calendar_date,
-        COALESCE(dc.max_events, 3) AS max_events,
+        COALESCE(dc.max_events, v_default_cap) AS max_events,
         dc.note AS capacity_note,
         COALESCE(db.confirmed_cnt, 0) AS confirmed_count,
         COALESCE(db.pending_cnt, 0) AS pending_count,
@@ -1743,4 +1762,40 @@ AS $$
         ) AS tiers
     FROM packages p
     ORDER BY p.is_active DESC, p.sort_order ASC, p.id ASC;
+$$;
+
+-- 27. Read Platform Settings (Public & Admin Safe)
+CREATE OR REPLACE FUNCTION fn_get_site_settings()
+RETURNS TABLE (
+    business_name          VARCHAR(160),
+    tagline                VARCHAR(255),
+    contact_mobile         VARCHAR(40),
+    contact_email          VARCHAR(160),
+    payment_number         VARCHAR(60),
+    down_payment_rate      NUMERIC(4,2),
+    prep_lead_days         INTEGER,
+    stock_alert_min_days   INTEGER,
+    stock_alert_max_days   INTEGER,
+    default_daily_capacity INTEGER,
+    updated_at             TIMESTAMPTZ
+)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+    SELECT
+        ss.business_name,
+        ss.tagline,
+        ss.contact_mobile,
+        ss.contact_email,
+        ss.payment_number,
+        ss.down_payment_rate,
+        ss.prep_lead_days,
+        ss.stock_alert_min_days,
+        ss.stock_alert_max_days,
+        ss.default_daily_capacity,
+        ss.updated_at
+    FROM site_settings ss
+    WHERE ss.id = 1
+    LIMIT 1;
 $$;

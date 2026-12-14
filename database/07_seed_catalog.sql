@@ -165,3 +165,32 @@ JOIN inventory_items ii ON ii.item_name IN ('Donut Wall Wax Papers', 'Cocktail N
 WHERE a.name = 'Donut Wall'
 ON CONFLICT (addon_tier_id, inventory_item_id) WHERE addon_tier_id IS NOT NULL
 DO UPDATE SET required_quantity = EXCLUDED.required_quantity;
+
+-- 9. Default Site Settings (Single-row id = 1)
+INSERT INTO site_settings (
+    id,
+    business_name,
+    tagline,
+    contact_mobile,
+    contact_email,
+    payment_number,
+    down_payment_rate,
+    prep_lead_days,
+    stock_alert_min_days,
+    stock_alert_max_days,
+    default_daily_capacity
+)
+VALUES (
+    1,
+    'Mardi''s Bites & Bliss',
+    'Artisanal Grazing Tables & Curated Spreads',
+    '+63 917 555 0148',
+    'hello@mardisbites.ph',
+    '0917 555 0148',
+    0.50,
+    3,
+    3,
+    7,
+    3
+)
+ON CONFLICT (id) DO NOTHING;

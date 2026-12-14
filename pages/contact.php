@@ -9,6 +9,10 @@ $extraJs = ['customer.js'];
 
 $contact = get_contact_details();
 $faqs = get_contact_faqs();
+$siteSettings = SettingsService::getSettings();
+$prepLeadDays = (int) ($siteSettings['prep_lead_days'] ?? 3);
+$leadOffsetDays = $prepLeadDays > 0 ? ($prepLeadDays + 1) : 0;
+$minQuoteDate = date('Y-m-d', strtotime("+{$leadOffsetDays} days"));
 
 require SHARED_PATH . '/components/head.php';
 require SHARED_PATH . '/components/navbar.php';
@@ -91,7 +95,7 @@ require SHARED_PATH . '/components/navbar.php';
                         </div>
                         <div class="col-md-6">
                             <label for="inqEventDate" class="form-label">Target Event Date</label>
-                            <input type="date" id="inqEventDate" name="event_date" class="form-control" min="<?= date('Y-m-d', strtotime('+4 days')) ?>" required>
+                            <input type="date" id="inqEventDate" name="event_date" class="form-control" min="<?= e($minQuoteDate) ?>" required>
                             <div class="invalid-feedback">Please choose a target event date.</div>
                         </div>
                         <div class="col-md-6">

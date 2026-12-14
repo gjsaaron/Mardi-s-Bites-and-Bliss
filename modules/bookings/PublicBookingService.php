@@ -8,6 +8,7 @@ require_once dirname(__DIR__, 2) . '/shared/config/config.php';
 require_once dirname(__DIR__, 2) . '/shared/config/database.php';
 require_once dirname(__DIR__, 2) . '/shared/helpers/validator.php';
 require_once dirname(__DIR__) . '/notifications/Mailer.php';
+require_once dirname(__DIR__) . '/settings/SettingsService.php';
 
 class PublicBookingService
 {
@@ -53,15 +54,19 @@ class PublicBookingService
     }
 
     /**
-     * Enforce minimum 3-day advance prep lead time in Asia/Manila (today + 4 days).
+     * Enforce minimum advance prep lead time in Asia/Manila from site_settings.
      */
     private static function assertMinimumPrepLeadTime(string $eventDate): void
     {
+        $settings = SettingsService::getSettings();
+        $prepLeadDays = max(0, (int) ($settings['prep_lead_days'] ?? 3));
+        $offsetDays = $prepLeadDays > 0 ? ($prepLeadDays + 1) : 0;
+
         $tz = new DateTimeZone('Asia/Manila');
-        $earliest = (new DateTimeImmutable('today', $tz))->modify('+4 days')->format('Y-m-d');
+        $earliest = (new DateTimeImmutable('today', $tz))->modify("+{$offsetDays} days")->format('Y-m-d');
         if ($eventDate < $earliest) {
             throw new InvalidArgumentException(
-                "Bookings require at least 3 days advance prep notice. Earliest available date is {$earliest}."
+                "Bookings require at least {$prepLeadDays} days advance prep notice. Earliest available date is {$earliest}."
             );
         }
     }

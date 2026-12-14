@@ -8,6 +8,8 @@ $extraCss = ['customer.css'];
 $extraJs = ['customer.js'];
 
 $paymentChannels = get_payment_channels();
+$trackSettings = class_exists('SettingsService') ? SettingsService::getSettings() : ['down_payment_percent' => 50];
+$trackDpPct = (int) ($trackSettings['down_payment_percent'] ?? 50);
 
 require SHARED_PATH . '/components/head.php';
 require SHARED_PATH . '/components/navbar.php';
@@ -118,7 +120,7 @@ require SHARED_PATH . '/components/navbar.php';
                                 <div class="col-md-6">
                                     <label for="receiptStage" class="form-label small">Payment Stage</label>
                                     <select id="receiptStage" class="form-select form-select-sm" required>
-                                        <option value="Down_Payment">50% Down Payment</option>
+                                        <option value="Down_Payment"><?= e((string) $trackDpPct) ?>% Down Payment</option>
                                         <option value="Full_Balance">Remaining / Full Balance</option>
                                     </select>
                                 </div>

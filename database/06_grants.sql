@@ -113,3 +113,9 @@ GRANT EXECUTE ON FUNCTION fn_get_replication_status() TO mardis_admin_role;
 GRANT EXECUTE ON FUNCTION fn_admin_list_packages() TO mardis_admin_role;
 GRANT EXECUTE ON PROCEDURE sp_admin_save_package(BIGINT, TEXT, TEXT, TEXT, BOOLEAN, JSONB, BIGINT) TO mardis_admin_role;
 GRANT EXECUTE ON PROCEDURE sp_admin_toggle_package_status(BIGINT, BOOLEAN, BOOLEAN) TO mardis_admin_role;
+
+-- 14. Configurable Platform Site Settings
+GRANT EXECUTE ON FUNCTION fn_get_site_settings() TO mardis_public_role, mardis_admin_role;
+GRANT EXECUTE ON PROCEDURE sp_save_site_settings(
+    TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, INTEGER, INTEGER, INTEGER, INTEGER, BIGINT, TIMESTAMPTZ
+) TO mardis_admin_role;

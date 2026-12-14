@@ -7,12 +7,14 @@
  * Optional variable: $currentPage (string) e.g. 'home', 'tables', 'gallery', 'about', 'contact', 'book', 'style-guide'
  */
 $activeNav = $currentPage ?? '';
+$navSiteSettings = class_exists('SettingsService') ? SettingsService::getSettings() : ['business_name' => APP_NAME];
+$navBrandName = (string) ($navSiteSettings['business_name'] ?? APP_NAME);
 ?>
 <a class="skip-link" href="#main-content">Skip to main content</a>
 <nav class="navbar navbar-expand-lg customer-navbar sticky-top" aria-label="Customer navigation">
     <div class="container position-relative">
-        <a class="brand-logo-link brand-logo-curve" href="<?= BASE_URL ?>/index.php" aria-label="<?= e(APP_NAME) ?> Home">
-            <img src="<?= ASSETS_URL ?>/images/logo.png" alt="<?= e(APP_NAME) ?>" class="brand-logo-img">
+        <a class="brand-logo-link brand-logo-curve" href="<?= BASE_URL ?>/index.php" aria-label="<?= e($navBrandName) ?> Home">
+            <img src="<?= ASSETS_URL ?>/images/logo.png" alt="<?= e($navBrandName) ?>" class="brand-logo-img">
         </a>
 
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#customerNavbar"

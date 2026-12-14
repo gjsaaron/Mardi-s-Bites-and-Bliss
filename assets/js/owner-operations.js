@@ -30,6 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initCustomersApi();
   initPaymentsAndExpensesApi();
   initSettingsHealthApi();
+  initSettingsFormApi();
   initStandardOwnerForms();
 });
 
@@ -1146,6 +1147,96 @@ async function initSettingsHealthApi() {
   } catch (err) {
     statusEl.innerHTML = `<span class="small text-danger">${esc(err.message || 'Unable to load DB health.')}</span>`;
   }
+}
+
+async function initSettingsFormApi() {
+  const form = document.getElementById('ownerSettingsForm');
+  if (!form || !window.apiFetch) return;
+
+  const bizNameEl = document.getElementById('setBizName');
+  const taglineEl = document.getElementById('setBizTagline');
+  const phoneEl = document.getElementById('setBizPhone');
+  const emailEl = document.getElementById('setBizEmail');
+  const gcashEl = document.getElementById('setGcash');
+  const dpEl = document.getElementById('setDownPayment');
+  const prepEl = document.getElementById('setPrepDays');
+  const capEl = document.getElementById('setDefaultCap');
+  const minDaysEl = document.getElementById('setStockMinDays');
+  const maxDaysEl = document.getElementById('setStockMaxDays');
+  const updatedEl = document.getElementById('settingsUpdatedAt');
+  const saveBtn = document.getElementById('saveSettingsBtn');
+
+  function applySettingsToForm(s) {
+    if (!s) return;
+    if (bizNameEl) bizNameEl.value = s.business_name || '';
+    if (taglineEl) taglineEl.value = s.tagline || '';
+    if (phoneEl) phoneEl.value = s.contact_mobile || '';
+    if (emailEl) emailEl.value = s.contact_email || '';
+    if (gcashEl) gcashEl.value = s.payment_number || '';
+    if (dpEl) dpEl.value = String(s.down_payment_percent ?? Math.round(Number(s.down_payment_rate || 0.5) * 100));
+    if (prepEl) prepEl.value = String(s.prep_lead_days ?? 3);
+    if (capEl) capEl.value = String(s.default_daily_capacity ?? 3);
+    if (minDaysEl) minDaysEl.value = String(s.stock_alert_min_days ?? 3);
+    if (maxDaysEl) maxDaysEl.value = String(s.stock_alert_max_days ?? 7);
+    if (updatedEl) {
+      updatedEl.textContent = s.updated_at ? `Last updated: ${String(s.updated_at).slice(0, 19).replace('T', ' ')}` : '';
+    }
+  }
+
+  try {
+    const live = await window.apiFetch('/api/settings/get.php');
+    applySettingsToForm(live);
+  } catch (_) {
+    // Keep server-rendered defaults if GET fails transiently
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!form.checkValidity()) {
+      form.classList.add('was-validated');
+      window.MardiUI?.showToast('Please fix the highlighted settings fields.', 'error');
+      return;
+    }
+
+    const minD = parseInt(minDaysEl?.value || '3', 10);
+    const maxD = parseInt(maxDaysEl?.value || '7', 10);
+    if (maxD < minD) {
+      maxDaysEl?.setCustomValidity('Max days must be >= min days.');
+      form.classList.add('was-validated');
+      window.MardiUI?.showToast('Stock Alert Max Days must be greater than or equal to Min Days.', 'error');
+      return;
+    }
+    maxDaysEl?.setCustomValidity('');
+
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+      const payload = {
+        business_name: bizNameEl?.value.trim() || '',
+        tagline: taglineEl?.value.trim() || '',
+        contact_mobile: phoneEl?.value.trim() || '',
+        contact_email: emailEl?.value.trim() || '',
+        payment_number: gcashEl?.value.trim() || '',
+        down_payment_percent: parseInt(dpEl?.value || '50', 10),
+        prep_lead_days: parseInt(prepEl?.value || '3', 10),
+        stock_alert_min_days: minD,
+        stock_alert_max_days: maxD,
+        default_daily_capacity: parseInt(capEl?.value || '3', 10),
+      };
+
+      const saved = await window.apiFetch('/api/settings/save.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      applySettingsToForm(saved);
+      form.classList.remove('was-validated');
+      window.MardiUI?.showToast('Platform settings saved successfully.', 'success');
+    } catch (err) {
+      window.MardiUI?.showToast(err.message || 'Failed to save settings.', 'error');
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
+    }
+  });
 }
 
 function initStandardOwnerForms() {

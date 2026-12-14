@@ -5,6 +5,7 @@ if (getAuthenticatedAdmin() === null) {
     header('Location: ' . BASE_URL . '/pages/owner/login.php');
     exit;
 }
+require_once MODULES_PATH . '/settings/SettingsService.php';
 
 $pageTitle = 'Settings';
 $ownerPageHeading = 'Settings';
@@ -13,52 +14,77 @@ $bodyClass = 'owner-body';
 $extraCss = ['owner.css'];
 $extraJs = ['owner-operations.js'];
 
+$settings = SettingsService::getSettings(true);
+
 require SHARED_PATH . '/components/head.php';
 require SHARED_PATH . '/components/sidebar.php';
 ?>
 
-<div class="row g-4">
+<form id="ownerSettingsForm" class="row g-4" novalidate>
     <div class="col-lg-6">
         <section class="owner-section-card p-3 p-md-4 h-100" aria-labelledby="settings-profile-heading">
-            <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-                <h2 id="settings-profile-heading" class="h4 mb-0">Business Profile</h2>
-                <span class="badge rounded-pill text-bg-light border text-dark">Configured Default</span>
+            <h2 id="settings-profile-heading" class="h4 mb-3">Business Profile</h2>
+            <div class="d-flex flex-column gap-3">
+                <div>
+                    <label for="setBizName" class="form-label">Business Name</label>
+                    <input type="text" id="setBizName" class="form-control" maxlength="160" value="<?= e((string) $settings['business_name']) ?>" required>
+                </div>
+                <div>
+                    <label for="setBizTagline" class="form-label">Tagline</label>
+                    <input type="text" id="setBizTagline" class="form-control" maxlength="255" value="<?= e((string) $settings['tagline']) ?>">
+                </div>
+                <div>
+                    <label for="setBizPhone" class="form-label">Contact Mobile</label>
+                    <input type="tel" id="setBizPhone" class="form-control" maxlength="40" value="<?= e((string) $settings['contact_mobile']) ?>" required>
+                </div>
+                <div>
+                    <label for="setBizEmail" class="form-label">Contact Email</label>
+                    <input type="email" id="setBizEmail" class="form-control" maxlength="160" value="<?= e((string) $settings['contact_email']) ?>" required>
+                </div>
+                <div>
+                    <label for="setGcash" class="form-label">GCash / Maya Payment Number</label>
+                    <input type="text" id="setGcash" class="form-control" maxlength="60" value="<?= e((string) $settings['payment_number']) ?>" required>
+                </div>
             </div>
-            <dl class="row small mb-0 g-2">
-                <dt class="col-sm-4 text-muted-brand">Business Name</dt>
-                <dd class="col-sm-8 mb-1 fw-semibold"><?= e(APP_NAME) ?></dd>
-                <dt class="col-sm-4 text-muted-brand">Tagline</dt>
-                <dd class="col-sm-8 mb-1"><?= e(APP_TAGLINE) ?></dd>
-                <dt class="col-sm-4 text-muted-brand">Contact Mobile</dt>
-                <dd class="col-sm-8 mb-1">+63 917 555 0148</dd>
-                <dt class="col-sm-4 text-muted-brand">Contact Email</dt>
-                <dd class="col-sm-8 mb-1">hello@mardisbites.ph</dd>
-                <dt class="col-sm-4 text-muted-brand">GCash / Maya</dt>
-                <dd class="col-sm-8 mb-0">0917 555 0148</dd>
-            </dl>
         </section>
     </div>
 
     <div class="col-lg-6">
         <section class="owner-section-card p-3 p-md-4 h-100" aria-labelledby="settings-rules-heading">
-            <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-                <h2 id="settings-rules-heading" class="h4 mb-0">Configured Platform Rules</h2>
-                <span class="badge rounded-pill text-bg-light border text-dark">Read-Only</span>
+            <h2 id="settings-rules-heading" class="h4 mb-3">Platform Operations &amp; Booking Rules</h2>
+            <div class="d-flex flex-column gap-3">
+                <div>
+                    <label for="setDownPayment" class="form-label">Down Payment Percentage (%)</label>
+                    <input type="number" id="setDownPayment" class="form-control" min="10" max="100" step="1" value="<?= e((string) $settings['down_payment_percent']) ?>" required>
+                    <div class="form-text">Stored as decimal rate (e.g. 50% &rarr; 0.50) across booking &amp; tracker calculators.</div>
+                </div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label for="setPrepDays" class="form-label">Prep Lead Notice (Days)</label>
+                        <input type="number" id="setPrepDays" class="form-control" min="0" max="30" step="1" value="<?= e((string) $settings['prep_lead_days']) ?>" required>
+                    </div>
+                    <div class="col-6">
+                        <label for="setDefaultCap" class="form-label">Default Daily Capacity</label>
+                        <input type="number" id="setDefaultCap" class="form-control" min="1" max="20" step="1" value="<?= e((string) $settings['default_daily_capacity']) ?>" required>
+                    </div>
+                </div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label for="setStockMinDays" class="form-label">Stock Alert Min (Days)</label>
+                        <input type="number" id="setStockMinDays" class="form-control" min="1" max="14" step="1" value="<?= e((string) $settings['stock_alert_min_days']) ?>" required>
+                    </div>
+                    <div class="col-6">
+                        <label for="setStockMaxDays" class="form-label">Stock Alert Max (Days)</label>
+                        <input type="number" id="setStockMaxDays" class="form-control" min="1" max="30" step="1" value="<?= e((string) $settings['stock_alert_max_days']) ?>" required>
+                    </div>
+                </div>
+                <div class="pt-1">
+                    <a class="btn btn-brand-outline btn-sm-touch" href="<?= BASE_URL ?>/pages/owner/calendar.php">
+                        <i class="bi bi-calendar3" aria-hidden="true"></i>
+                        <span>Manage Per-Date Capacity Overrides</span>
+                    </a>
+                </div>
             </div>
-            <dl class="row small mb-3 g-2">
-                <dt class="col-sm-5 text-muted-brand">Down Payment Rate</dt>
-                <dd class="col-sm-7 mb-1 fw-semibold"><?= e((string) ((int) round(DOWN_PAYMENT_RATE * 100))) ?>% of Total Price</dd>
-                <dt class="col-sm-5 text-muted-brand">Prep Lead Notice</dt>
-                <dd class="col-sm-7 mb-1">3 days minimum advance notice (+4 calendar days in Asia/Manila)</dd>
-                <dt class="col-sm-5 text-muted-brand">Stock Alert Window</dt>
-                <dd class="col-sm-7 mb-1">3&ndash;7 days ahead before event date</dd>
-                <dt class="col-sm-5 text-muted-brand">Default Daily Capacity</dt>
-                <dd class="col-sm-7 mb-0">3 confirmed events per day</dd>
-            </dl>
-            <a class="btn btn-brand-outline btn-sm-touch" href="<?= BASE_URL ?>/pages/owner/calendar.php">
-                <i class="bi bi-calendar3" aria-hidden="true"></i>
-                <span>Manage Per-Date Capacity Overrides</span>
-            </a>
         </section>
     </div>
 
@@ -68,6 +94,14 @@ require SHARED_PATH . '/components/sidebar.php';
             <div id="settingsDbHealth" class="small text-muted-brand">Checking PostgreSQL node status...</div>
         </section>
     </div>
-</div>
+
+    <div class="col-12 d-flex flex-wrap align-items-center gap-3">
+        <button type="submit" class="btn btn-brand" id="saveSettingsBtn">
+            <i class="bi bi-check2-circle" aria-hidden="true"></i>
+            <span>Save Settings</span>
+        </button>
+        <span class="small text-muted-brand" id="settingsUpdatedAt"></span>
+    </div>
+</form>
 
 <?php require SHARED_PATH . '/components/owner-footer.php'; ?>

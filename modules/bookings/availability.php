@@ -37,22 +37,28 @@ function get_unavailable_booking_dates(): array
     ];
 }
 
+require_once dirname(__DIR__) . '/settings/SettingsService.php';
+
 function get_payment_channels(): array
 {
+    $s = SettingsService::getSettings();
+    $bizName = (string) ($s['business_name'] ?? "Mardi's Bites & Bliss");
+    $payNum = (string) ($s['payment_number'] ?? '0917 555 0148');
+
     return [
         [
             'method' => 'GCash',
-            'account_name' => "Mardi's Bites & Bliss",
-            'account_number' => '0917 555 0148',
+            'account_name' => $bizName,
+            'account_number' => $payNum,
         ],
         [
             'method' => 'Maya',
-            'account_name' => "Mardi's Bites & Bliss",
-            'account_number' => '0917 555 0148',
+            'account_name' => $bizName,
+            'account_number' => $payNum,
         ],
         [
             'method' => 'Bank Transfer (BPI)',
-            'account_name' => "Mardi's Bites & Bliss Catering",
+            'account_name' => $bizName . ' Catering',
             'account_number' => '1234-5678-90',
         ],
     ];

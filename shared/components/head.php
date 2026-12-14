@@ -8,10 +8,14 @@
  * - $extraCss (array<string>): Additional stylesheet paths relative to ASSETS_URL . '/css/'.
  */
 require_once SHARED_PATH . '/helpers/format.php';
+require_once MODULES_PATH . '/settings/SettingsService.php';
+
+$siteSettings = SettingsService::getSettings();
+$brandBusinessName = (string) ($siteSettings['business_name'] ?? APP_NAME);
 
 $title = isset($pageTitle) && $pageTitle !== ''
-    ? e($pageTitle) . ' | ' . APP_NAME
-    : APP_NAME;
+    ? e($pageTitle) . ' | ' . e($brandBusinessName)
+    : e($brandBusinessName);
 $bodyClassAttr = isset($bodyClass) && $bodyClass !== '' ? ' class="' . e($bodyClass) . '"' : '';
 $additionalCss = isset($extraCss) && is_array($extraCss) ? $extraCss : [];
 ?>

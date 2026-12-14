@@ -201,3 +201,20 @@ CREATE TABLE IF NOT EXISTS notifications (
     email_sent                BOOLEAN NOT NULL DEFAULT FALSE,
     created_at                TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- 16. Site Settings (Single-row configurable platform defaults)
+CREATE TABLE IF NOT EXISTS site_settings (
+    id                     SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    business_name          VARCHAR(160) NOT NULL CHECK (LENGTH(TRIM(business_name)) > 0),
+    tagline                VARCHAR(255) NOT NULL DEFAULT '',
+    contact_mobile         VARCHAR(40) NOT NULL CHECK (LENGTH(TRIM(contact_mobile)) > 0),
+    contact_email          VARCHAR(160) NOT NULL CHECK (LENGTH(TRIM(contact_email)) > 0 AND contact_email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
+    payment_number         VARCHAR(60) NOT NULL CHECK (LENGTH(TRIM(payment_number)) > 0),
+    down_payment_rate      NUMERIC(4,2) NOT NULL DEFAULT 0.50 CHECK (down_payment_rate >= 0.10 AND down_payment_rate <= 1.00),
+    prep_lead_days         INTEGER NOT NULL DEFAULT 3 CHECK (prep_lead_days >= 0 AND prep_lead_days <= 30),
+    stock_alert_min_days   INTEGER NOT NULL DEFAULT 3 CHECK (stock_alert_min_days >= 1 AND stock_alert_min_days <= 14),
+    stock_alert_max_days   INTEGER NOT NULL DEFAULT 7 CHECK (stock_alert_max_days >= stock_alert_min_days AND stock_alert_max_days <= 30),
+    default_daily_capacity INTEGER NOT NULL DEFAULT 3 CHECK (default_daily_capacity >= 1 AND default_daily_capacity <= 20),
+    updated_by_admin_id    BIGINT REFERENCES admins(id) ON DELETE SET NULL,
+    updated_at             TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

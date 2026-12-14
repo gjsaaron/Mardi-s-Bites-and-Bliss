@@ -14,12 +14,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const unavailableMap = JSON.parse(wizard.getAttribute('data-unavailable-dates') || '{}');
   const availabilityCache = {};
   const downPaymentRate = parseFloat(wizard.getAttribute('data-down-payment-rate') || '0.5');
+  const prepLeadDays = Math.max(0, parseInt(wizard.getAttribute('data-prep-lead-days') || '3', 10) || 0);
+  const prepOffsetDays = prepLeadDays > 0 ? prepLeadDays + 1 : 0;
 
   let currentStep = 1;
   const totalSteps = 3;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const minBookableDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 4);
+  const minBookableDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + prepOffsetDays);
 
   let calendarViewDate = new Date(today.getFullYear(), today.getMonth(), 1);
   let selectedDateIso = '';
@@ -232,7 +234,7 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.classList.add('is-unavailable');
         btn.title = isPast
           ? 'Past date'
-          : (isPrepBlocked ? 'Prep lead time (3 days required)' : unavailableReason);
+          : (isPrepBlocked ? `Prep lead time (${prepLeadDays} days required)` : unavailableReason);
         btn.setAttribute('aria-label', `${formatDisplayDate(iso)} — Unavailable`);
       } else {
         btn.setAttribute('aria-label', `Select ${formatDisplayDate(iso)}`);

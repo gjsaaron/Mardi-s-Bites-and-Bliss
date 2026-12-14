@@ -15,6 +15,13 @@ $addons = get_live_catalog_addons();
 $eventTypes = get_booking_event_types();
 $unavailableDates = [];
 $paymentChannels = get_payment_channels();
+$siteSettings = SettingsService::getSettings();
+$dpRate = (float) ($siteSettings['down_payment_rate'] ?? DOWN_PAYMENT_RATE);
+$dpPct = (int) ($siteSettings['down_payment_percent'] ?? 50);
+$balPct = max(0, 100 - $dpPct);
+$prepLeadDays = (int) ($siteSettings['prep_lead_days'] ?? 3);
+$leadOffsetDays = $prepLeadDays > 0 ? ($prepLeadDays + 1) : 0;
+$earliestBookDate = date('M j, Y', strtotime("+{$leadOffsetDays} days"));
 
 $preselectedPackage = trim((string) ($_GET['package'] ?? ''));
 if ($preselectedPackage === '' && isset($packages[0])) {
@@ -37,7 +44,8 @@ require SHARED_PATH . '/components/navbar.php';
         <!-- 3-Step Booking Wizard -->
         <form id="bookingWizard"
               data-unavailable-dates="<?= e(json_encode($unavailableDates, JSON_THROW_ON_ERROR)) ?>"
-              data-down-payment-rate="<?= e((string) DOWN_PAYMENT_RATE) ?>"
+              data-down-payment-rate="<?= e((string) $dpRate) ?>"
+              data-prep-lead-days="<?= e((string) $prepLeadDays) ?>"
               novalidate>
 
             <!-- Progress Stepper -->
@@ -110,7 +118,7 @@ require SHARED_PATH . '/components/navbar.php';
                                 </label>
                                 <div class="small text-muted-brand mb-2">
                                     <i class="bi bi-info-circle me-1 text-golden" aria-hidden="true"></i>
-                                    Orders require at least <strong>3 days advance prep notice</strong> (earliest bookable date: <strong><?= date('M j, Y', strtotime('+4 days')) ?></strong>).
+                                    Orders require at least <strong><?= e((string) $prepLeadDays) ?> days advance prep notice</strong> (earliest bookable date: <strong><?= e($earliestBookDate) ?></strong>).
                                 </div>
                                 <input type="hidden" id="eventDate" name="event_date" required>
                                 <div class="booking-calendar-card">
@@ -375,18 +383,18 @@ require SHARED_PATH . '/components/navbar.php';
                                 <span id="reviewTotal">₱0</span>
                             </div>
                             <div class="d-flex justify-content-between text-chocolate fw-semibold small mb-1">
-                                <span>50% Down Payment (to reserve date)</span>
+                                <span><?= e((string) $dpPct) ?>% Down Payment (to reserve date)</span>
                                 <span id="reviewDownPayment">₱0</span>
                             </div>
                             <div class="d-flex justify-content-between text-muted-brand small">
-                                <span>50% Balance (due on event day)</span>
+                                <span><?= e((string) $balPct) ?>% Balance (due on event day)</span>
                                 <span id="reviewBalance">₱0</span>
                             </div>
                         </div>
 
                         <!-- Optional Down Payment Receipt Upload (P1-6 / FR-03) -->
                         <div class="card brand-card rounded-4 p-3 p-md-4 mb-4 border">
-                            <h3 class="h6 mb-1">Already Paid 50% Down Payment? (Optional)</h3>
+                            <h3 class="h6 mb-1">Already Paid <?= e((string) $dpPct) ?>% Down Payment? (Optional)</h3>
                             <p class="small text-muted-brand mb-3">
                                 You may attach your GCash/Maya/BPI deposit screenshot now, or upload it later using the Reference Tracker.
                             </p>
@@ -409,7 +417,7 @@ require SHARED_PATH . '/components/navbar.php';
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" id="termsConsent" required>
                             <label class="form-check-label" for="termsConsent">
-                                I understand that a 50% down payment is required to confirm my booking date, and I agree to the booking terms.
+                                I understand that a <?= e((string) $dpPct) ?>% down payment is required to confirm my booking date, and I agree to the booking terms.
                             </label>
                             <div class="invalid-feedback">Please agree to the booking terms before submitting.</div>
                         </div>
@@ -461,11 +469,11 @@ require SHARED_PATH . '/components/navbar.php';
                                 <span id="summaryTotal" class="text-chocolate">₱0</span>
                             </div>
                             <div class="d-flex justify-content-between small fw-semibold mb-1">
-                                <span>50% Down Payment</span>
+                                <span><?= e((string) $dpPct) ?>% Down Payment</span>
                                 <span id="summaryDownPayment">₱0</span>
                             </div>
                             <div class="d-flex justify-content-between small text-muted-brand">
-                                <span>50% Balance</span>
+                                <span><?= e((string) $balPct) ?>% Balance</span>
                                 <span id="summaryBalance">₱0</span>
                             </div>
                         </div>
@@ -482,7 +490,7 @@ require SHARED_PATH . '/components/navbar.php';
                     <div class="fw-bold fs-5 text-chocolate" id="mobileRunningTotal">₱0</div>
                 </div>
                 <div class="text-end">
-                    <div class="small text-muted-brand">50% Down Payment</div>
+                    <div class="small text-muted-brand"><?= e((string) $dpPct) ?>% Down Payment</div>
                     <div class="fw-semibold" id="mobileDownPayment">₱0</div>
                 </div>
             </div>
@@ -509,7 +517,7 @@ require SHARED_PATH . '/components/navbar.php';
                     <div class="card brand-card-warm rounded-4 p-4 h-100">
                         <h3 class="h5 mb-2">Payment Instructions</h3>
                         <p class="small text-muted-brand mb-3">
-                            To lock in your date, please send your <strong>50% down payment (<span id="confirmDownPayment">₱0</span>)</strong> via any of the channels below:
+                            To lock in your date, please send your <strong><?= e((string) $dpPct) ?>% down payment (<span id="confirmDownPayment">₱0</span>)</strong> via any of the channels below:
                         </p>
                         <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
                             <?php foreach ($paymentChannels as $channel): ?>

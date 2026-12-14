@@ -101,3 +101,13 @@
 | :--- | :--- | :--- | :--- | :--- |
 | NFR-05 | `GET` | `/api/system/health.php` | *(none — `mardis_public_role`, no auth)* | `{ server_addr, server_port, database_name, is_in_recovery, node_role, server_time, ledger_row_count }` |
 | NFR-05 | `GET` | `/api/system/replication.php` | *(none — `mardis_admin_role`, session auth)* | `{ standbys: [{ application_name, client_addr, state, sync_state, sent_lsn, write_lsn, flush_lsn, replay_lsn, replay_lag_ms }], count }` |
+
+
+---
+
+## H. Configurable Platform Settings (`site_settings`)
+
+| Role | Method | Endpoint | Inputs | Success `data` |
+| :--- | :--- | :--- | :--- | :--- |
+| Public (`mardis_public_role`) | `GET` | `/api/settings/get.php` | *(none)* | `{ business_name, tagline, contact_mobile, contact_email, payment_number, down_payment_rate, down_payment_percent, prep_lead_days, stock_alert_min_days, stock_alert_max_days, default_daily_capacity, updated_at }` |
+| Admin (`mardis_admin_role`) | `POST` | `/api/settings/save.php` | `JSON`: `business_name`, `tagline`, `contact_mobile`, `contact_email`, `payment_number`, `down_payment_rate` (`0.10`–`1.00`, or `down_payment_percent` `10`–`100`), `prep_lead_days` (`0`–`30`), `stock_alert_min_days` (`1`–`14`), `stock_alert_max_days` (`min`–`30`), `default_daily_capacity` (`1`–`20`) | Updated settings object `{ business_name, tagline, contact_mobile, contact_email, payment_number, down_payment_rate, down_payment_percent, prep_lead_days, stock_alert_min_days, stock_alert_max_days, default_daily_capacity, updated_at }` |
