@@ -45,6 +45,71 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   loadLiveCalendar(viewYear, viewMonth);
+
+  // Override Daily Capacity / Block Date Modal (P0-7 / FR-07)
+  const capModalEl = document.getElementById('setCapacityModal');
+  const capForm = document.getElementById('setCapacityForm');
+  const capDateEl = document.getElementById('capDate');
+  const capMaxEl = document.getElementById('capMaxEvents');
+  const capNoteEl = document.getElementById('capNote');
+
+  document.getElementById('openCapacityModalBtn')?.addEventListener('click', () => {
+    if (capDateEl && !capDateEl.value) capDateEl.value = toLocalIso(new Date());
+    if (capMaxEl) capMaxEl.value = '3';
+    if (capNoteEl) capNoteEl.value = '';
+  });
+
+  document.addEventListener('click', (e) => {
+    const capBtn = e.target.closest('[data-edit-capacity-date]');
+    if (!capBtn) return;
+    if (capDateEl) capDateEl.value = capBtn.getAttribute('data-edit-capacity-date') || toLocalIso(new Date());
+    if (capMaxEl) capMaxEl.value = capBtn.getAttribute('data-cap-max') ?? '3';
+    if (capNoteEl) capNoteEl.value = capBtn.getAttribute('data-cap-note') || '';
+    if (capModalEl && typeof bootstrap !== 'undefined') {
+      bootstrap.Modal.getOrCreateInstance(capModalEl).show();
+    }
+  });
+
+  capForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!capForm.checkValidity()) {
+      capForm.classList.add('was-validated');
+      window.MardiUI?.showToast('Select a valid date and max events (>= 0).', 'error');
+      return;
+    }
+
+    const calendarDate = capDateEl?.value || '';
+    const maxEvents = parseInt(capMaxEl?.value ?? '3', 10);
+    const note = capNoteEl?.value.trim() || null;
+
+    if (!calendarDate || Number.isNaN(maxEvents) || maxEvents < 0) {
+      window.MardiUI?.showToast('max_events must be 0 or greater.', 'error');
+      return;
+    }
+
+    const saveBtn = document.getElementById('saveCapacityBtn');
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+      await window.apiFetch('/api/catalog/set_capacity.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ calendar_date: calendarDate, max_events: maxEvents, note }),
+      });
+      if (capModalEl && typeof bootstrap !== 'undefined') {
+        bootstrap.Modal.getOrCreateInstance(capModalEl).hide();
+      }
+      capForm.classList.remove('was-validated');
+      window.MardiUI?.showToast(
+        maxEvents === 0 ? `${calendarDate} blocked.` : `Capacity for ${calendarDate} updated to ${maxEvents}.`,
+        'success'
+      );
+      await loadLiveCalendar(viewYear, viewMonth);
+    } catch (err) {
+      window.MardiUI?.showToast(err.message || 'Unable to update daily capacity.', 'error');
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
+    }
+  });
 });
 
 function toLocalIso(dateObj) {
@@ -156,11 +221,17 @@ async function loadLiveCalendar(year, month) {
 
         return `
           <div class="owner-calendar-cell ${isToday ? 'is-today' : ''} ${isFullOrBlocked ? 'has-conflict' : ''}">
-            <div class="d-flex justify-content-between align-items-center small fw-bold">
-              <span>${dayNum}</span>
-              ${isToday
-                ? '<span class="badge rounded-pill text-bg-success">Today</span>'
-                : `<span class="text-muted-brand fw-normal" style="font-size:0.7rem;">${esc(slotLabel)}</span>`}
+            <div class="d-flex justify-content-between align-items-center small fw-bold gap-1">
+              <span>${dayNum}${isToday ? ' <span class="badge rounded-pill text-bg-success ms-1">Today</span>' : ''}</span>
+              <button type="button"
+                      class="btn btn-link btn-sm p-0 text-decoration-none text-muted-brand fw-normal"
+                      style="font-size:0.7rem;"
+                      data-edit-capacity-date="${esc(d.date)}"
+                      data-cap-max="${maxEv}"
+                      data-cap-note="${esc(d.capacity_note || '')}"
+                      title="Override capacity or block ${esc(d.date)}">
+                ${esc(slotLabel)}
+              </button>
             </div>
             ${eventPills}
             ${prepPills}

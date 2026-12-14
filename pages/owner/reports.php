@@ -120,4 +120,46 @@ require SHARED_PATH . '/components/sidebar.php';
     </div>
 </section>
 
+<!-- Historical Excel (.xlsx) Importer (P0-5 / FR-21) -->
+<section id="excelImporterSection" class="owner-section-card p-3 p-md-4 mt-4" aria-labelledby="excel-import-heading">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div>
+            <h2 id="excel-import-heading" class="h4 mb-1">Historical Excel Import (.xlsx)</h2>
+            <p class="small text-muted-brand mb-0">
+                Supports both the <code>Mardis.xlsx</code> GRAZING tab layout and standard 3-tab (Bookings, Stock, Expenses) workbooks (max 10 MB).
+            </p>
+        </div>
+    </div>
+
+    <form id="excelPreviewForm" class="row g-2 align-items-end mt-1" novalidate>
+        <div class="col-md-8">
+            <label for="excelImportFile" class="form-label small mb-1">Choose Excel Workbook (.xlsx)</label>
+            <input type="file" id="excelImportFile" class="form-control" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+        </div>
+        <div class="col-md-4 d-grid">
+            <button type="submit" class="btn btn-brand" id="excelPreviewBtn">
+                <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>
+                <span>Upload &amp; Preview</span>
+            </button>
+        </div>
+    </form>
+
+    <div id="excelCommitResult" class="alert alert-success mt-3 mb-0 small d-none"></div>
+
+    <div id="excelPreviewPanel" class="mt-4 d-none">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div id="excelPreviewSummary" class="d-flex flex-wrap gap-2"></div>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-brand-outline btn-sm-touch" id="excelResetBtn">Clear Preview</button>
+                <button type="button" class="btn btn-brand-olive btn-sm-touch" id="excelCommitBtn">
+                    <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                    <span>Confirm &amp; Commit Import</span>
+                </button>
+            </div>
+        </div>
+        <div id="excelErrorsBox" class="alert alert-warning small d-none"></div>
+        <div id="excelPreviewTables" class="d-flex flex-column gap-3"></div>
+    </div>
+</section>
+
 <?php require SHARED_PATH . '/components/owner-footer.php'; ?>

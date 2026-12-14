@@ -3,11 +3,13 @@
  */
 
 let ownerReportsChartInstance = null;
+let refreshReportsFn = null;
 
 document.addEventListener('DOMContentLoaded', () => {
   initReportsChart();
   initReportTabs();
   initReportFiltersAndExport();
+  initExcelImporter();
 });
 
 function initReportsChart() {
@@ -163,6 +165,8 @@ function initReportFiltersAndExport() {
     }
   }
 
+  refreshReportsFn = refreshReports;
+
   if (startInput && endInput) {
     startInput.addEventListener('change', () => {
       syncExportHref();
@@ -175,4 +179,194 @@ function initReportFiltersAndExport() {
     syncExportHref();
     refreshReports();
   }
+}
+
+function initExcelImporter() {
+  const previewForm = document.getElementById('excelPreviewForm');
+  const fileInput = document.getElementById('excelImportFile');
+  const previewBtn = document.getElementById('excelPreviewBtn');
+  const previewPanel = document.getElementById('excelPreviewPanel');
+  const summaryEl = document.getElementById('excelPreviewSummary');
+  const errorsBox = document.getElementById('excelErrorsBox');
+  const tablesEl = document.getElementById('excelPreviewTables');
+  const commitBtn = document.getElementById('excelCommitBtn');
+  const resetBtn = document.getElementById('excelResetBtn');
+  const resultEl = document.getElementById('excelCommitResult');
+
+  if (!previewForm || !fileInput || !window.apiFetch) return;
+
+  const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
+  const formatPeso = window.MardiHelpers ? window.MardiHelpers.formatPeso : (v) => `₱${Number(v || 0).toFixed(2)}`;
+  let stagedImportToken = '';
+
+  function clearPreview() {
+    stagedImportToken = '';
+    previewPanel?.classList.add('d-none');
+    if (summaryEl) summaryEl.innerHTML = '';
+    if (errorsBox) {
+      errorsBox.innerHTML = '';
+      errorsBox.classList.add('d-none');
+    }
+    if (tablesEl) tablesEl.innerHTML = '';
+    previewForm.reset();
+  }
+
+  resetBtn?.addEventListener('click', clearPreview);
+
+  previewForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) {
+      window.MardiUI?.showToast('Please select a .xlsx file first.', 'error');
+      return;
+    }
+
+    const fd = new FormData();
+    fd.append('excel_file', file);
+
+    if (previewBtn) previewBtn.disabled = true;
+    resultEl?.classList.add('d-none');
+
+    try {
+      const data = await window.apiFetch('/api/import/excel_preview.php', {
+        method: 'POST',
+        body: fd,
+      });
+
+      stagedImportToken = data.import_token || '';
+      const s = data.summary || {};
+      const bValid = Number(s.bookings_valid || 0);
+      const stValid = Number(s.stock_valid || 0);
+      const expValid = Number(s.expenses_valid || 0);
+      const errCount = Number(s.error_count || 0);
+
+      if (summaryEl) {
+        summaryEl.innerHTML = `
+          <span class="badge rounded-pill text-bg-success">Bookings: ${bValid}</span>
+          <span class="badge rounded-pill text-bg-primary">Stock: ${stValid}</span>
+          <span class="badge rounded-pill text-bg-secondary">Expenses: ${expValid}</span>
+          <span class="badge rounded-pill ${errCount > 0 ? 'text-bg-warning text-dark' : 'text-bg-light border text-dark'}">Warnings/Errors: ${errCount}</span>
+        `;
+      }
+
+      const errs = Array.isArray(data.errors) ? data.errors : [];
+      if (errorsBox) {
+        if (errs.length > 0) {
+          errorsBox.innerHTML = `<strong>Skipped / Invalid Rows (${errs.length}):</strong><ul class="mb-0 mt-1 ps-3">${errs.map((er) => `<li>${esc(er)}</li>`).join('')}</ul>`;
+          errorsBox.classList.remove('d-none');
+        } else {
+          errorsBox.classList.add('d-none');
+          errorsBox.innerHTML = '';
+        }
+      }
+
+      const pr = data.preview_rows || {};
+      const blocks = [];
+      if (Array.isArray(pr.bookings) && pr.bookings.length > 0) {
+        blocks.push(`
+          <div>
+            <h3 class="h6 mb-2">Bookings Sample (first ${pr.bookings.length} of ${bValid})</h3>
+            <div class="brand-table-wrap">
+              <table class="table table-sm table-striped brand-table mb-0">
+                <thead><tr><th>Date</th><th>Client</th><th>Event</th><th>Package / Pax</th><th>Total</th><th>Paid</th></tr></thead>
+                <tbody>${pr.bookings.map((r) => `
+                  <tr>
+                    <td>${esc(r.event_date || '')}</td>
+                    <td>${esc(r.full_name || '')}</td>
+                    <td>${esc(r.event_type || '')}</td>
+                    <td>${esc(r.package_label || '')} ${r.pax_label ? `(${esc(r.pax_label)})` : ''}</td>
+                    <td>${formatPeso(r.total_price || 0)}</td>
+                    <td>${formatPeso(r.paid_amount || 0)}</td>
+                  </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `);
+      }
+      if (Array.isArray(pr.stock) && pr.stock.length > 0) {
+        blocks.push(`
+          <div>
+            <h3 class="h6 mb-2">Stock Sample (first ${pr.stock.length} of ${stValid})</h3>
+            <div class="brand-table-wrap">
+              <table class="table table-sm table-striped brand-table mb-0">
+                <thead><tr><th>Item</th><th>Category</th><th>Qty</th><th>Unit</th><th>Reorder</th></tr></thead>
+                <tbody>${pr.stock.map((r) => `
+                  <tr>
+                    <td>${esc(r.item_name || '')}</td>
+                    <td>${esc(r.category || '')}</td>
+                    <td>${Number(r.quantity || 0)}</td>
+                    <td>${esc(r.unit_of_measure || '')}</td>
+                    <td>${Number(r.reorder_threshold || 0)}</td>
+                  </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `);
+      }
+      if (Array.isArray(pr.expenses) && pr.expenses.length > 0) {
+        blocks.push(`
+          <div>
+            <h3 class="h6 mb-2">Expenses Sample (first ${pr.expenses.length} of ${expValid})</h3>
+            <div class="brand-table-wrap">
+              <table class="table table-sm table-striped brand-table mb-0">
+                <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th></tr></thead>
+                <tbody>${pr.expenses.map((r) => `
+                  <tr>
+                    <td>${esc(r.transaction_date || '')}</td>
+                    <td>${esc(r.category || '')}</td>
+                    <td>${esc(r.description || '')}</td>
+                    <td>${formatPeso(r.amount || 0)}</td>
+                  </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `);
+      }
+      if (tablesEl) {
+        tablesEl.innerHTML = blocks.length > 0
+          ? blocks.join('')
+          : '<p class="small text-muted-brand mb-0">No valid rows parsed to preview.</p>';
+      }
+
+      if (commitBtn) {
+        commitBtn.disabled = !stagedImportToken || (bValid + stValid + expValid === 0);
+      }
+      previewPanel?.classList.remove('d-none');
+      window.MardiUI?.showToast('Workbook parsed. Review preview before committing.', 'success');
+    } catch (err) {
+      window.MardiUI?.showToast(err.message || 'Failed to preview Excel file.', 'error');
+    } finally {
+      if (previewBtn) previewBtn.disabled = false;
+    }
+  });
+
+  commitBtn?.addEventListener('click', async () => {
+    if (!stagedImportToken) {
+      window.MardiUI?.showToast('No staged import token. Upload and preview a file first.', 'error');
+      return;
+    }
+    commitBtn.disabled = true;
+    try {
+      const res = await window.apiFetch('/api/import/excel_commit.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ import_token: stagedImportToken }),
+      });
+
+      const msg = `Committed: ${Number(res.imported_bookings || 0)} bookings (${Number(res.skipped_duplicates || 0)} duplicates skipped), ${Number(res.imported_customers || 0)} customers, ${Number(res.imported_stock || 0)} stock items, ${Number(res.imported_expenses || 0)} expenses.`;
+      if (resultEl) {
+        resultEl.textContent = msg;
+        resultEl.classList.remove('d-none');
+      }
+      clearPreview();
+      window.MardiUI?.showToast('Historical import committed successfully.', 'success');
+      if (typeof refreshReportsFn === 'function') await refreshReportsFn();
+    } catch (err) {
+      commitBtn.disabled = false;
+      window.MardiUI?.showToast(err.message || 'Failed to commit historical import.', 'error');
+    }
+  });
 }

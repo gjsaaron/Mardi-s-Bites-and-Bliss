@@ -7,9 +7,25 @@ document.addEventListener('DOMContentLoaded', () => {
   initBookingDetailApi();
 });
 
+function toLocalIsoBookingDate(offsetDays = 0) {
+  const dt = new Date();
+  dt.setHours(0, 0, 0, 0);
+  dt.setDate(dt.getDate() + offsetDays);
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const d = String(dt.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function initBookingsListApi() {
   const searchInput = document.getElementById('bookingsSearchInput');
   const statusSelect = document.getElementById('bookingsStatusFilter');
+  const dateFromInput = document.getElementById('bookingsDateFrom');
+  const dateToInput = document.getElementById('bookingsDateTo');
+  const resetBtn = document.getElementById('bookingsResetFiltersBtn');
+  const prevBtn = document.getElementById('bookingsPrevBtn');
+  const nextBtn = document.getElementById('bookingsNextBtn');
+  const paginationInfo = document.getElementById('bookingsPaginationInfo');
   const tableBody = document.getElementById('bookingsTableBody');
   const emptyState = document.getElementById('bookingsEmptyState');
   const tableWrap = document.getElementById('bookingsTableWrap');
@@ -19,6 +35,8 @@ function initBookingsListApi() {
   const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
   const formatPeso = window.MardiHelpers ? window.MardiHelpers.formatPeso : (v) => `₱${Number(v || 0).toFixed(2)}`;
   const baseUrl = window.BASE_URL || '/Mardi-s-Bites-and-Bliss';
+  const pageLimit = 20;
+  let currentOffset = 0;
   let debounceTimer = null;
 
   async function loadBookings() {
@@ -26,17 +44,30 @@ function initBookingsListApi() {
     const query = searchInput.value.trim();
     const rawStatus = statusSelect.value;
     const apiStatus = rawStatus === 'all' ? '' : rawStatus;
+    const dateFrom = dateFromInput ? dateFromInput.value : '';
+    const dateTo = dateToInput ? dateToInput.value : '';
 
     const qs = new URLSearchParams({
       search: query,
       status: apiStatus,
-      limit: '50',
-      offset: '0',
+      limit: String(pageLimit),
+      offset: String(currentOffset),
     });
+    if (dateFrom) qs.set('date_from', dateFrom);
+    if (dateTo) qs.set('date_to', dateTo);
 
     try {
       const data = await window.apiFetch(`/api/bookings/admin_list.php?${qs.toString()}`);
       const rows = Array.isArray(data.rows) ? data.rows : [];
+      const total = Number(data.total || 0);
+
+      const start = total === 0 ? 0 : currentOffset + 1;
+      const end = Math.min(currentOffset + rows.length, total);
+      if (paginationInfo) {
+        paginationInfo.textContent = `Showing ${start}–${end} of ${total} bookings`;
+      }
+      if (prevBtn) prevBtn.disabled = currentOffset <= 0;
+      if (nextBtn) nextBtn.disabled = (currentOffset + pageLimit) >= total;
 
       if (rows.length === 0) {
         tableBody.innerHTML = '';
@@ -84,9 +115,257 @@ function initBookingsListApi() {
 
   searchInput.addEventListener('input', () => {
     clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(loadBookings, 250);
+    debounceTimer = setTimeout(() => {
+      currentOffset = 0;
+      loadBookings();
+    }, 250);
   });
-  statusSelect.addEventListener('change', loadBookings);
+  [statusSelect, dateFromInput, dateToInput].forEach((el) => {
+    el?.addEventListener('change', () => {
+      currentOffset = 0;
+      loadBookings();
+    });
+  });
+  resetBtn?.addEventListener('click', () => {
+    searchInput.value = '';
+    statusSelect.value = 'all';
+    if (dateFromInput) dateFromInput.value = '';
+    if (dateToInput) dateToInput.value = '';
+    currentOffset = 0;
+    loadBookings();
+  });
+  prevBtn?.addEventListener('click', () => {
+    if (currentOffset >= pageLimit) {
+      currentOffset -= pageLimit;
+      loadBookings();
+    }
+  });
+  nextBtn?.addEventListener('click', () => {
+    currentOffset += pageLimit;
+    loadBookings();
+  });
+
+  // Manual Walk-In / Messenger Booking Builder (P0-3 / FR-08)
+  const manualForm = document.getElementById('manualBookingForm');
+  const openManualBtn = document.getElementById('openManualBookingBtn');
+  const itemsContainer = document.getElementById('mbItemsContainer');
+  const totalPriceInput = document.getElementById('mbTotalPrice');
+  let manualCatalog = null;
+
+  async function ensureManualCatalog() {
+    if (manualCatalog) return manualCatalog;
+    const [adminPkgs, pubCat] = await Promise.all([
+      window.apiFetch('/api/catalog/admin_packages.php'),
+      window.apiFetch('/api/catalog/packages.php'),
+    ]);
+    const packageTiers = [];
+    (Array.isArray(adminPkgs.packages) ? adminPkgs.packages : []).forEach((pkg) => {
+      (Array.isArray(pkg.tiers) ? pkg.tiers : []).forEach((tier) => {
+        packageTiers.push({
+          id: Number(tier.id),
+          label: `${pkg.name} (${tier.pax_count} pax) — ${formatPeso(tier.price)}`,
+          price: Number(tier.price || 0),
+        });
+      });
+    });
+    const addonTiers = [];
+    (Array.isArray(pubCat.addons) ? pubCat.addons : []).forEach((addon) => {
+      (Array.isArray(addon.tiers) ? addon.tiers : []).forEach((tier) => {
+        addonTiers.push({
+          id: Number(tier.id),
+          label: `${addon.name} (${tier.pax_label}) — ${formatPeso(tier.price)}`,
+          price: Number(tier.price || 0),
+        });
+      });
+    });
+    manualCatalog = { packageTiers, addonTiers };
+    return manualCatalog;
+  }
+
+  function recalcManualTotal() {
+    if (!itemsContainer || !totalPriceInput) return;
+    let sum = 0;
+    itemsContainer.querySelectorAll('.mb-item-row').forEach((row) => {
+      const kind = row.getAttribute('data-mb-kind');
+      const qty = Math.max(1, parseInt(row.querySelector('.mb-item-qty')?.value || '1', 10) || 1);
+      if (kind === 'Custom') {
+        const unitPrice = Math.max(0, parseFloat(row.querySelector('.mb-custom-price')?.value || '0') || 0);
+        sum += qty * unitPrice;
+      } else {
+        const sel = row.querySelector('.mb-tier-select');
+        const opt = sel && sel.selectedOptions ? sel.selectedOptions[0] : null;
+        const unitPrice = opt ? parseFloat(opt.getAttribute('data-price') || '0') : 0;
+        sum += qty * unitPrice;
+      }
+    });
+    totalPriceInput.value = sum.toFixed(2);
+  }
+
+  function addManualItemRow(kind) {
+    if (!itemsContainer) return;
+    const row = document.createElement('div');
+    row.className = 'row g-2 align-items-center mb-item-row bg-white p-2 rounded border';
+    row.setAttribute('data-mb-kind', kind);
+
+    if (kind === 'Package' || kind === 'Addon') {
+      const list = kind === 'Package' ? (manualCatalog?.packageTiers || []) : (manualCatalog?.addonTiers || []);
+      const optionsHtml = list.length > 0
+        ? list.map((t) => `<option value="${t.id}" data-price="${t.price}">${esc(t.label)}</option>`).join('')
+        : '<option value="" data-price="0">No tiers available</option>';
+
+      row.innerHTML = `
+        <div class="col-12 col-md-7">
+          <label class="form-label small mb-1">${kind === 'Package' ? 'Package Tier' : 'Add-on Tier'}</label>
+          <select class="form-select form-select-sm mb-tier-select" required>${optionsHtml}</select>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Qty</label>
+          <input type="number" class="form-control form-control-sm mb-item-qty" min="1" max="500" value="1" required>
+        </div>
+        <div class="col-6 col-md-2 d-grid pt-md-4">
+          <button type="button" class="btn btn-outline-danger btn-sm mb-remove-item" aria-label="Remove item">Remove</button>
+        </div>
+      `;
+    } else {
+      row.innerHTML = `
+        <div class="col-12 col-md-5">
+          <label class="form-label small mb-1">Custom Item Label</label>
+          <input type="text" class="form-control form-control-sm mb-custom-label" maxlength="180" placeholder="e.g. Custom 120 pax Set" required>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Unit Price (₱)</label>
+          <input type="number" class="form-control form-control-sm mb-custom-price" min="0" step="0.01" value="0" required>
+        </div>
+        <div class="col-4 col-md-2">
+          <label class="form-label small mb-1">Qty</label>
+          <input type="number" class="form-control form-control-sm mb-item-qty" min="1" max="500" value="1" required>
+        </div>
+        <div class="col-2 col-md-2 d-grid pt-4">
+          <button type="button" class="btn btn-outline-danger btn-sm mb-remove-item" aria-label="Remove item">&times;</button>
+        </div>
+      `;
+    }
+
+    itemsContainer.appendChild(row);
+    recalcManualTotal();
+  }
+
+  openManualBtn?.addEventListener('click', async () => {
+    if (!manualForm) return;
+    manualForm.reset();
+    manualForm.classList.remove('was-validated');
+    const dateEl = document.getElementById('mbEventDate');
+    if (dateEl) dateEl.value = toLocalIsoBookingDate(0);
+    const statusEl = document.getElementById('mbStatus');
+    if (statusEl) statusEl.value = 'Confirmed';
+    if (itemsContainer) itemsContainer.innerHTML = '<p class="small text-muted-brand mb-0">Loading catalog tiers...</p>';
+
+    try {
+      await ensureManualCatalog();
+      if (itemsContainer) {
+        itemsContainer.innerHTML = '';
+        addManualItemRow(manualCatalog.packageTiers.length > 0 ? 'Package' : 'Custom');
+      }
+    } catch (err) {
+      if (itemsContainer) {
+        itemsContainer.innerHTML = '';
+        addManualItemRow('Custom');
+      }
+      window.MardiUI?.showToast(err.message || 'Could not load catalog; using custom item.', 'error');
+    }
+  });
+
+  document.getElementById('mbAddPackageBtn')?.addEventListener('click', async () => {
+    await ensureManualCatalog().catch(() => {});
+    addManualItemRow('Package');
+  });
+  document.getElementById('mbAddAddonBtn')?.addEventListener('click', async () => {
+    await ensureManualCatalog().catch(() => {});
+    addManualItemRow('Addon');
+  });
+  document.getElementById('mbAddCustomBtn')?.addEventListener('click', () => addManualItemRow('Custom'));
+
+  itemsContainer?.addEventListener('click', (e) => {
+    const rm = e.target.closest('.mb-remove-item');
+    if (!rm) return;
+    if (itemsContainer.querySelectorAll('.mb-item-row').length <= 1) {
+      window.MardiUI?.showToast('At least one booking item is required.', 'error');
+      return;
+    }
+    rm.closest('.mb-item-row')?.remove();
+    recalcManualTotal();
+  });
+  itemsContainer?.addEventListener('change', recalcManualTotal);
+  itemsContainer?.addEventListener('input', recalcManualTotal);
+
+  manualForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!manualForm.checkValidity()) {
+      manualForm.classList.add('was-validated');
+      window.MardiUI?.showToast('Please complete all required booking fields.', 'error');
+      return;
+    }
+
+    const items = [];
+    itemsContainer?.querySelectorAll('.mb-item-row').forEach((row) => {
+      const kind = row.getAttribute('data-mb-kind');
+      const qty = parseInt(row.querySelector('.mb-item-qty')?.value || '1', 10);
+      if (kind === 'Package') {
+        const tierId = parseInt(row.querySelector('.mb-tier-select')?.value || '0', 10);
+        if (tierId > 0) items.push({ item_type: 'Package', package_tier_id: tierId, quantity: qty });
+      } else if (kind === 'Addon') {
+        const tierId = parseInt(row.querySelector('.mb-tier-select')?.value || '0', 10);
+        if (tierId > 0) items.push({ item_type: 'Addon', addon_tier_id: tierId, quantity: qty });
+      } else {
+        const label = row.querySelector('.mb-custom-label')?.value.trim() || '';
+        const unitPrice = parseFloat(row.querySelector('.mb-custom-price')?.value || '0') || 0;
+        if (label) items.push({ item_type: 'Custom', custom_label: label, quantity: qty, unit_price: unitPrice });
+      }
+    });
+
+    if (items.length === 0) {
+      window.MardiUI?.showToast('Add at least one valid package, add-on, or custom item.', 'error');
+      return;
+    }
+
+    const submitBtn = document.getElementById('mbSubmitBtn');
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const payload = {
+        full_name: document.getElementById('mbFullName').value.trim(),
+        phone: document.getElementById('mbPhone').value.trim(),
+        email: document.getElementById('mbEmail').value.trim() || null,
+        event_type: document.getElementById('mbEventType').value.trim(),
+        event_date: document.getElementById('mbEventDate').value,
+        event_time: document.getElementById('mbEventTime').value || null,
+        event_location: document.getElementById('mbEventLocation').value.trim(),
+        items,
+        special_requests: document.getElementById('mbSpecialRequests').value.trim() || null,
+        promo_notes: document.getElementById('mbPromoNotes').value.trim() || null,
+        total_price: parseFloat(totalPriceInput?.value || '0') || 0,
+        down_payment_verified: parseFloat(document.getElementById('mbDpVerified')?.value || '0') || 0,
+        status: document.getElementById('mbStatus').value,
+      };
+
+      const created = await window.apiFetch('/api/bookings/manual_create.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const modalEl = document.getElementById('manualBookingModal');
+      if (modalEl && typeof bootstrap !== 'undefined') {
+        bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+      }
+      window.MardiUI?.showToast(`Manual booking ${created.reference_code} created.`, 'success');
+      currentOffset = 0;
+      await loadBookings();
+    } catch (err) {
+      window.MardiUI?.showToast(err.message || 'Failed to create manual booking.', 'error');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
 
   loadBookings();
 }
@@ -107,11 +386,13 @@ function initBookingDetailApi() {
   const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
   const formatPeso = window.MardiHelpers ? window.MardiHelpers.formatPeso : (v) => `₱${Number(v || 0).toFixed(2)}`;
   const baseUrl = window.BASE_URL || '/Mardi-s-Bites-and-Bliss';
+  let currentBooking = null;
 
   async function loadDetail() {
     try {
       const detail = await window.apiFetch(`/api/bookings/detail.php?booking_id=${bookingId}`);
       const b = detail.booking || detail;
+      currentBooking = b;
       const cust = detail.customer || {};
       const clientName = cust.full_name || b.client_name || b.customer_name || '';
       const clientPhone = cust.phone_normalized || cust.phone_raw || b.phone_normalized || '';
@@ -128,17 +409,47 @@ function initBookingDetailApi() {
       document.getElementById('bdSpecialRequests').textContent = b.special_requests || 'None';
       document.getElementById('bdPromoNotes').textContent = b.promo_notes || 'None';
 
+      const status = String(b.status || '');
+      const total = Number(b.total_price || 0);
+      const paid = Number(b.amount_paid_total || 0);
+      const balanceDue = Number(b.balance_due ?? Math.max(0, total - paid));
+      const isFullyPaid = Boolean(b.is_fully_paid) || (total > 0 && balanceDue <= 0);
+      const closed = ['Completed', 'Cancelled', 'Rejected'].includes(status);
+
+      const approveBtn = document.getElementById('btnApproveBooking');
+      if (approveBtn) approveBtn.classList.toggle('d-none', status !== 'Pending Review');
+
+      const setQuoteBtn = document.getElementById('btnSetQuote');
+      if (setQuoteBtn) setQuoteBtn.classList.toggle('d-none', !['Pending Review', 'Quote Sent'].includes(status));
+
+      const reschedBtn = document.getElementById('btnRescheduleBooking');
+      if (reschedBtn) reschedBtn.classList.toggle('d-none', closed);
+
+      const completeBtn = document.getElementById('btnCompleteBooking');
+      if (completeBtn) completeBtn.classList.toggle('d-none', status !== 'Confirmed');
+
+      const rejectBtn = document.getElementById('btnRejectBooking');
+      if (rejectBtn) rejectBtn.classList.toggle('d-none', closed);
+
+      const cancelBtn = document.getElementById('btnCancelBooking');
+      if (cancelBtn) cancelBtn.classList.toggle('d-none', closed);
+
       const dpBtn = document.getElementById('btnMarkDpPaid');
       if (dpBtn) {
-        const total = Number(b.total_price || 0);
-        const paid = Number(b.amount_paid_total || 0);
         const dpTarget = Math.round(total * 50) / 100;
         const dpNeeded = Math.max(0, dpTarget - paid);
-        const closed = ['Completed', 'Cancelled', 'Rejected'].includes(String(b.status || ''));
         const hideDp = total <= 0 || dpNeeded <= 0 || closed;
         dpBtn.classList.toggle('d-none', hideDp);
         dpBtn.disabled = hideDp;
         dpBtn.setAttribute('data-dp-needed', dpNeeded.toFixed(2));
+      }
+
+      const fullPaidBtn = document.getElementById('btnMarkFullyPaid');
+      if (fullPaidBtn) {
+        const hideFull = closed || isFullyPaid || total <= 0 || balanceDue <= 0;
+        fullPaidBtn.classList.toggle('d-none', hideFull);
+        fullPaidBtn.disabled = hideFull;
+        fullPaidBtn.setAttribute('data-balance-due', balanceDue.toFixed(2));
       }
 
       const itemsList = document.getElementById('bdItemsList');
@@ -208,8 +519,15 @@ function initBookingDetailApi() {
                     <span>Open Full Size</span>
                   </a>
                   ${st === 'Pending' ? `
-                    <button type="button" class="btn btn-brand-olive btn-sm-touch" data-proof-verify="${p.id}" data-proof-amount="${Number(p.amount_claimed || 0)}">Verify Payment</button>
-                    <button type="button" class="btn btn-brand-danger btn-sm-touch" data-proof-reject="${p.id}">Reject</button>
+                    <button type="button" class="btn btn-brand-olive btn-sm-touch"
+                            data-proof-verify="${p.id}"
+                            data-proof-amount="${Number(p.amount_claimed || 0)}"
+                            data-proof-stage="${esc(p.payment_stage || 'Payment')}">
+                      Verify Payment
+                    </button>
+                    <button type="button" class="btn btn-brand-danger btn-sm-touch" data-proof-reject="${p.id}">
+                      Reject
+                    </button>
                   ` : ''}
                 </div>
               </div>
@@ -284,26 +602,143 @@ function initBookingDetailApi() {
         runUpdate({ action }, `50% down payment (${formatPeso(dpNeeded)}) recorded.`);
         return;
       }
+      if (action === 'mark_fully_paid') {
+        const bal = parseFloat(actionBtn.getAttribute('data-balance-due') || '0');
+        if (bal <= 0 || !window.confirm(`Record final balance payment of ${formatPeso(bal)} and mark this booking fully paid?`)) {
+          return;
+        }
+        runUpdate({ action }, 'Booking marked as fully paid.');
+        return;
+      }
+      if (action === 'reject') {
+        if (!window.confirm('Reject this booking request? This cannot be undone.')) {
+          return;
+        }
+        runUpdate({ action }, 'Booking rejected.');
+        return;
+      }
       runUpdate({ action }, `Booking updated (${action}).`);
       return;
     }
 
     const verifyBtn = e.target.closest('[data-proof-verify]');
     if (verifyBtn) {
-      runUpdate({
-        action: 'verify_payment',
-        proof_id: parseInt(verifyBtn.getAttribute('data-proof-verify'), 10),
-        verified_amount: parseFloat(verifyBtn.getAttribute('data-proof-amount') || '0'),
-      }, 'Payment proof verified.');
+      const proofId = verifyBtn.getAttribute('data-proof-verify') || '';
+      const claimed = Number(verifyBtn.getAttribute('data-proof-amount') || 0);
+      const stage = verifyBtn.getAttribute('data-proof-stage') || 'Payment';
+      const proofEl = document.getElementById('verifyProofId');
+      const stageEl = document.getElementById('verifyProofStageLabel');
+      const amtEl = document.getElementById('verifyAmountInput');
+      if (proofEl) proofEl.value = proofId;
+      if (stageEl) stageEl.textContent = `Stage: ${stage.replace('_', ' ')} (Claimed: ${formatPeso(claimed)})`;
+      if (amtEl) amtEl.value = claimed > 0 ? claimed.toFixed(2) : '';
+      const modalEl = document.getElementById('verifyPaymentModal');
+      if (modalEl && typeof bootstrap !== 'undefined') {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      }
       return;
     }
 
     const rejectBtn = e.target.closest('[data-proof-reject]');
     if (rejectBtn) {
-      runUpdate({
-        action: 'reject_payment',
-        proof_id: parseInt(rejectBtn.getAttribute('data-proof-reject'), 10),
-      }, 'Payment proof rejected.');
+      const proofEl = document.getElementById('rejectProofId');
+      const reasonEl = document.getElementById('rejectReasonInput');
+      if (proofEl) proofEl.value = rejectBtn.getAttribute('data-proof-reject') || '';
+      if (reasonEl) reasonEl.value = '';
+      const modalEl = document.getElementById('rejectPaymentModal');
+      if (modalEl && typeof bootstrap !== 'undefined') {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      }
+    }
+  });
+
+  // Pre-fill Set Custom Quote Modal when opened
+  document.getElementById('setQuoteModal')?.addEventListener('show.bs.modal', () => {
+    const priceEl = document.getElementById('quoteTotalPrice');
+    const notesEl = document.getElementById('quotePromoNotes');
+    if (priceEl) {
+      const curPrice = Number(currentBooking?.total_price || 0);
+      priceEl.value = curPrice > 0 ? curPrice.toFixed(2) : '';
+    }
+    if (notesEl) {
+      notesEl.value = currentBooking?.promo_notes || '';
+    }
+  });
+
+  document.getElementById('setQuoteForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const price = parseFloat(document.getElementById('quoteTotalPrice')?.value || '0');
+    const promoNotes = document.getElementById('quotePromoNotes')?.value.trim() || null;
+    if (!price || price <= 0) {
+      window.MardiUI?.showToast('Total price must be greater than zero.', 'error');
+      return;
+    }
+    await runUpdate(
+      { action: 'set_quote', total_price: price, promo_notes: promoNotes },
+      'Custom quote saved and status moved to Quote Sent.'
+    );
+    const modalEl = document.getElementById('setQuoteModal');
+    if (modalEl && typeof bootstrap !== 'undefined') {
+      bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+    }
+  });
+
+  document.getElementById('verifyPaymentForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const proofId = parseInt(document.getElementById('verifyProofId')?.value || '0', 10);
+    const verifiedAmt = parseFloat(document.getElementById('verifyAmountInput')?.value || '0');
+    if (!proofId || !verifiedAmt || verifiedAmt <= 0) {
+      window.MardiUI?.showToast('Verified amount must be greater than zero.', 'error');
+      return;
+    }
+    await runUpdate(
+      { action: 'verify_payment', proof_id: proofId, verified_amount: verifiedAmt },
+      'Payment proof verified.'
+    );
+    const modalEl = document.getElementById('verifyPaymentModal');
+    if (modalEl && typeof bootstrap !== 'undefined') {
+      bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+    }
+  });
+
+  document.getElementById('rejectPaymentForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const proofId = parseInt(document.getElementById('rejectProofId')?.value || '0', 10);
+    const reason = document.getElementById('rejectReasonInput')?.value.trim() || '';
+    if (!proofId || !reason) {
+      window.MardiUI?.showToast('Please enter a rejection reason.', 'error');
+      return;
+    }
+    await runUpdate(
+      { action: 'reject_payment', proof_id: proofId, rejection_reason: reason },
+      'Payment proof rejected.'
+    );
+    const modalEl = document.getElementById('rejectPaymentModal');
+    if (modalEl && typeof bootstrap !== 'undefined') {
+      bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+    }
+  });
+
+  document.getElementById('cancelBookingModal')?.addEventListener('show.bs.modal', () => {
+    const refundEl = document.getElementById('cancelRefundAmount');
+    if (refundEl) refundEl.value = '0';
+  });
+
+  document.getElementById('cancelBookingForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const refundRaw = parseFloat(document.getElementById('cancelRefundAmount')?.value || '0');
+    const refundAmt = Number.isFinite(refundRaw) && refundRaw >= 0 ? refundRaw : 0;
+    if (refundRaw < 0) {
+      window.MardiUI?.showToast('Refund amount cannot be negative.', 'error');
+      return;
+    }
+    await runUpdate(
+      { action: 'cancel', refund_amount: refundAmt },
+      refundAmt > 0 ? `Booking cancelled and ${formatPeso(refundAmt)} refund logged.` : 'Booking cancelled.'
+    );
+    const modalEl = document.getElementById('cancelBookingModal');
+    if (modalEl && typeof bootstrap !== 'undefined') {
+      bootstrap.Modal.getOrCreateInstance(modalEl).hide();
     }
   });
 

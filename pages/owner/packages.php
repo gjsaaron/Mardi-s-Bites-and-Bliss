@@ -99,4 +99,41 @@ require SHARED_PATH . '/components/sidebar.php';
     </div>
 </div>
 
+<!-- Tier Consumable Recipe Mappings Modal -->
+<div class="modal fade brand-modal" id="tierMappingsModal" tabindex="-1" aria-labelledby="tierMappingsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <form id="tierMappingsForm" novalidate>
+                <input type="hidden" id="mapPackageTierId" value="">
+                <input type="hidden" id="mapAddonTierId" value="">
+                <div class="modal-header">
+                    <div>
+                        <h2 class="modal-title h5 mb-0" id="tierMappingsModalLabel">Consumable Recipe Mapping</h2>
+                        <div class="small text-muted-brand" id="tierMappingsSubtitle">—</div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body d-flex flex-column gap-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <p class="small text-muted-brand mb-0">
+                            Specify required consumable quantities per booking unit. Used for 3–7 day shortage alerts and Event Prep Sheets.
+                        </p>
+                        <button type="button" class="btn btn-brand-outline btn-sm-touch" id="addMappingRowBtn">
+                            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                            <span>Add Consumable</span>
+                        </button>
+                    </div>
+                    <div id="tierMappingsRows" class="d-flex flex-column gap-2">
+                        <p class="small text-muted-brand mb-0">Loading mappings...</p>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-brand btn-sm-touch" id="saveTierMappingsBtn">Save Recipe Mappings</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <?php require SHARED_PATH . '/components/owner-footer.php'; ?>

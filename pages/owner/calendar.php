@@ -37,10 +37,14 @@ require SHARED_PATH . '/components/sidebar.php';
         <button type="button" class="btn btn-brand-outline btn-sm-touch" data-cal-view="day" aria-pressed="false">Day</button>
     </div>
 
-    <div class="d-flex flex-wrap gap-3 small">
+    <div class="d-flex flex-wrap align-items-center gap-3 small">
         <span><span class="cal-pill cal-pill--event d-inline-block px-2">Event Day</span></span>
         <span><span class="cal-pill cal-pill--prep d-inline-block px-2">Prep Starts (-3d)</span></span>
         <span><span class="cal-pill cal-pill--conflict d-inline-block px-2">Full / Blocked</span></span>
+        <button type="button" class="btn btn-brand-outline btn-sm-touch" id="openCapacityModalBtn" data-bs-toggle="modal" data-bs-target="#setCapacityModal">
+            <i class="bi bi-sliders2" aria-hidden="true"></i>
+            <span>Override Capacity / Block Date</span>
+        </button>
     </div>
 </div>
 
@@ -85,5 +89,38 @@ require SHARED_PATH . '/components/sidebar.php';
         <p class="text-muted-brand mb-0">Loading today&rsquo;s schedule...</p>
     </div>
 </section>
+
+<!-- Override Daily Event Capacity / Block Date Modal (P0-7 / FR-07) -->
+<div class="modal fade brand-modal" id="setCapacityModal" tabindex="-1" aria-labelledby="setCapacityModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="setCapacityForm" novalidate>
+                <div class="modal-header">
+                    <h2 class="modal-title h5 mb-0" id="setCapacityModalLabel">Daily Event Capacity / Block Date</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body d-flex flex-column gap-3">
+                    <div>
+                        <label for="capDate" class="form-label">Calendar Date</label>
+                        <input type="date" id="capDate" class="form-control" required>
+                    </div>
+                    <div>
+                        <label for="capMaxEvents" class="form-label">Max Confirmed Events</label>
+                        <input type="number" id="capMaxEvents" class="form-control" min="0" max="50" value="3" required>
+                        <div class="form-text">Set to <code>0</code> to block this date completely (default is 3/day).</div>
+                    </div>
+                    <div>
+                        <label for="capNote" class="form-label">Reason / Note (Optional)</label>
+                        <input type="text" id="capNote" class="form-control" maxlength="255" placeholder="e.g. Holiday Block / VIP Exclusive">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-brand btn-sm-touch" id="saveCapacityBtn">Save Capacity</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 
 <?php require SHARED_PATH . '/components/owner-footer.php'; ?>

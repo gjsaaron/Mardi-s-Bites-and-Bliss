@@ -266,7 +266,15 @@ async function initPackagesCatalogApi() {
           pkgGrid.innerHTML = packages.map((pkg) => {
             const activeTiers = (pkg.tiers || []).filter((t) => t.is_active !== false);
             const tiersHtml = activeTiers.map((t) =>
-              `<span class="badge rounded-pill text-bg-light border text-dark">${t.pax_count} pax &mdash; ${formatPeso(t.price)}</span>`
+              `<div class="d-inline-flex align-items-center gap-1 badge rounded-pill text-bg-light border text-dark py-1 px-2">
+                 <span>${t.pax_count} pax &mdash; ${formatPeso(t.price)}</span>
+                 <button type="button" class="btn btn-link btn-sm p-0 ms-1 text-chocolate text-decoration-none fw-semibold"
+                         data-map-package-tier-id="${t.id}"
+                         data-map-tier-label="${esc(pkg.name)} (${t.pax_count} pax)"
+                         title="Configure consumables for this tier">
+                   Recipe
+                 </button>
+               </div>`
             ).join(' ');
             const statusBadge = pkg.is_active
               ? '<span class="badge rounded-pill text-bg-success">Active</span>'
@@ -302,7 +310,17 @@ async function initPackagesCatalogApi() {
         } else {
           addonGrid.innerHTML = addons.map((addon) => {
             const tiersHtml = (addon.tiers || []).map((t) =>
-              `<div class="d-flex justify-content-between small border-top pt-1 mt-1"><span>${esc(t.pax_label)}</span><strong class="text-chocolate">${formatPeso(t.price)}</strong></div>`
+              `<div class="d-flex justify-content-between align-items-center small border-top pt-1 mt-1 gap-2">
+                 <span>${esc(t.pax_label)}</span>
+                 <div class="d-flex align-items-center gap-2">
+                   <strong class="text-chocolate">${formatPeso(t.price)}</strong>
+                   <button type="button" class="btn btn-brand-outline btn-sm py-0 px-2"
+                           data-map-addon-tier-id="${t.id}"
+                           data-map-tier-label="${esc(addon.name)} (${esc(t.pax_label)})">
+                     Recipe
+                   </button>
+                 </div>
+               </div>`
             ).join('');
             return `
               <div class="col-md-6">
@@ -433,6 +451,184 @@ async function initPackagesCatalogApi() {
       await loadPackages();
     } catch (err) {
       window.MardiUI?.showToast(err.message || 'Failed to save package.', 'error');
+    }
+  });
+
+  // Tier Consumable Recipe Mapping Modal (P0-4 / FR-14)
+  let inventoryCatalog = [];
+  const mappingsModalEl = document.getElementById('tierMappingsModal');
+  const mappingsRowsEl = document.getElementById('tierMappingsRows');
+  const mappingsForm = document.getElementById('tierMappingsForm');
+
+  function renderMappingRow(selectedItemId = '', reqQty = '1') {
+    if (!mappingsRowsEl) return;
+    const emptyHint = mappingsRowsEl.querySelector('.mapping-empty-hint');
+    if (emptyHint) emptyHint.remove();
+
+    const optionsHtml = inventoryCatalog.map((it) => {
+      const sel = Number(it.id) === Number(selectedItemId) ? 'selected' : '';
+      return `<option value="${it.id}" data-unit="${esc(it.unit_of_measure)}" data-stock="${Number(it.current_stock || 0)}" ${sel}>
+        ${esc(it.item_name)} (On hand: ${Number(it.current_stock || 0)} ${esc(it.unit_of_measure)})
+      </option>`;
+    }).join('');
+
+    const matched = inventoryCatalog.find((it) => Number(it.id) === Number(selectedItemId)) || inventoryCatalog[0];
+    const unitLabel = matched ? matched.unit_of_measure : 'unit';
+
+    const row = document.createElement('div');
+    row.className = 'row g-2 align-items-center p-2 rounded border bg-light mapping-item-row';
+    row.innerHTML = `
+      <div class="col-12 col-md-6">
+        <select class="form-select form-select-sm map-item-select" required>
+          <option value="">Select consumable...</option>
+          ${optionsHtml}
+        </select>
+      </div>
+      <div class="col-7 col-md-4">
+        <div class="input-group input-group-sm">
+          <input type="number" class="form-control map-req-qty" min="0.01" step="0.01" value="${esc(reqQty)}" required>
+          <span class="input-group-text map-unit-label">${esc(unitLabel)}</span>
+        </div>
+      </div>
+      <div class="col-5 col-md-2 d-grid">
+        <button type="button" class="btn btn-outline-danger btn-sm map-row-remove">Remove</button>
+      </div>
+    `;
+    mappingsRowsEl.appendChild(row);
+  }
+
+  async function openTierMappings(packageTierId, addonTierId, tierLabel) {
+    if (!mappingsModalEl || !mappingsRowsEl) return;
+    document.getElementById('mapPackageTierId').value = packageTierId ? String(packageTierId) : '';
+    document.getElementById('mapAddonTierId').value = addonTierId ? String(addonTierId) : '';
+    const subEl = document.getElementById('tierMappingsSubtitle');
+    if (subEl) subEl.textContent = tierLabel || 'Selected Tier';
+    mappingsRowsEl.innerHTML = '<p class="small text-muted-brand mb-0">Loading consumable mappings...</p>';
+
+    if (typeof bootstrap !== 'undefined') {
+      bootstrap.Modal.getOrCreateInstance(mappingsModalEl).show();
+    }
+
+    try {
+      const qs = packageTierId
+        ? `package_tier_id=${encodeURIComponent(packageTierId)}`
+        : `addon_tier_id=${encodeURIComponent(addonTierId)}`;
+      const [invRes, mapRes] = await Promise.all([
+        window.apiFetch('/api/inventory/list.php?limit=100&offset=0'),
+        window.apiFetch(`/api/inventory/mappings.php?${qs}`),
+      ]);
+      inventoryCatalog = Array.isArray(invRes.rows) ? invRes.rows : [];
+      const mappings = Array.isArray(mapRes.mappings) ? mapRes.mappings : [];
+
+      mappingsRowsEl.innerHTML = '';
+      if (mappings.length === 0) {
+        mappingsRowsEl.innerHTML = '<p class="small text-muted-brand mb-0 mapping-empty-hint">No consumables mapped to this tier yet. Click "Add Consumable" to assign items.</p>';
+      } else {
+        mappings.forEach((m) => renderMappingRow(m.inventory_item_id, m.required_quantity));
+      }
+    } catch (err) {
+      mappingsRowsEl.innerHTML = `<p class="small text-danger mb-0">${esc(err.message || 'Unable to load consumable mappings.')}</p>`;
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    const pkgMapBtn = e.target.closest('[data-map-package-tier-id]');
+    if (pkgMapBtn) {
+      openTierMappings(
+        Number(pkgMapBtn.getAttribute('data-map-package-tier-id') || '0'),
+        null,
+        pkgMapBtn.getAttribute('data-map-tier-label') || ''
+      );
+      return;
+    }
+    const addonMapBtn = e.target.closest('[data-map-addon-tier-id]');
+    if (addonMapBtn) {
+      openTierMappings(
+        null,
+        Number(addonMapBtn.getAttribute('data-map-addon-tier-id') || '0'),
+        addonMapBtn.getAttribute('data-map-tier-label') || ''
+      );
+    }
+  });
+
+  document.getElementById('addMappingRowBtn')?.addEventListener('click', () => {
+    if (inventoryCatalog.length === 0) {
+      window.MardiUI?.showToast('No active inventory items found. Add items in Inventory first.', 'error');
+      return;
+    }
+    renderMappingRow('', '1');
+  });
+
+  mappingsRowsEl?.addEventListener('change', (e) => {
+    const sel = e.target.closest('.map-item-select');
+    if (!sel) return;
+    const row = sel.closest('.mapping-item-row');
+    const unitEl = row?.querySelector('.map-unit-label');
+    const opt = sel.selectedOptions && sel.selectedOptions[0];
+    if (unitEl && opt) {
+      unitEl.textContent = opt.getAttribute('data-unit') || 'unit';
+    }
+  });
+
+  mappingsRowsEl?.addEventListener('click', (e) => {
+    const rm = e.target.closest('.map-row-remove');
+    if (!rm) return;
+    rm.closest('.mapping-item-row')?.remove();
+    if (mappingsRowsEl.querySelectorAll('.mapping-item-row').length === 0) {
+      mappingsRowsEl.innerHTML = '<p class="small text-muted-brand mb-0 mapping-empty-hint">All mappings cleared. Click "Save Recipe Mappings" to confirm or "Add Consumable".</p>';
+    }
+  });
+
+  mappingsForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pkgTierId = parseInt(document.getElementById('mapPackageTierId')?.value || '0', 10) || null;
+    const addonTierId = parseInt(document.getElementById('mapAddonTierId')?.value || '0', 10) || null;
+
+    const mappings = [];
+    const seenIds = new Set();
+    let invalid = false;
+
+    mappingsRowsEl?.querySelectorAll('.mapping-item-row').forEach((row) => {
+      const itemId = parseInt(row.querySelector('.map-item-select')?.value || '0', 10);
+      const qty = parseFloat(row.querySelector('.map-req-qty')?.value || '0');
+      if (!itemId || !qty || qty <= 0) {
+        invalid = true;
+        return;
+      }
+      if (seenIds.has(itemId)) {
+        invalid = 'duplicate';
+        return;
+      }
+      seenIds.add(itemId);
+      mappings.push({ inventory_item_id: itemId, required_quantity: qty });
+    });
+
+    if (invalid === 'duplicate') {
+      window.MardiUI?.showToast('Each consumable can only be listed once per tier.', 'error');
+      return;
+    }
+    if (invalid) {
+      window.MardiUI?.showToast('Select a valid consumable and quantity > 0 for every row.', 'error');
+      return;
+    }
+
+    const saveBtn = document.getElementById('saveTierMappingsBtn');
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+      const payload = pkgTierId ? { package_tier_id: pkgTierId, mappings } : { addon_tier_id: addonTierId, mappings };
+      const res = await window.apiFetch('/api/inventory/mappings_save.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (mappingsModalEl && typeof bootstrap !== 'undefined') {
+        bootstrap.Modal.getOrCreateInstance(mappingsModalEl).hide();
+      }
+      window.MardiUI?.showToast(`Saved ${Number(res.saved_count || 0)} consumable mapping(s).`, 'success');
+    } catch (err) {
+      window.MardiUI?.showToast(err.message || 'Failed to save consumable mappings.', 'error');
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
     }
   });
 }
@@ -729,7 +925,6 @@ function initStandardOwnerForms() {
     { id: 'restockForm', modalId: 'restockModal', toast: 'Inventory stock adjusted.' },
     { id: 'addInventoryItemForm', modalId: 'addInventoryItemModal', toast: 'Inventory item saved.' },
     { id: 'addExpenseForm', modalId: 'addExpenseModal', toast: 'Expense saved.' },
-    { id: 'ownerSettingsForm', modalId: null, toast: 'Settings saved successfully.' },
   ];
 
   configs.forEach((cfg) => {
