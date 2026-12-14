@@ -479,6 +479,7 @@ function initBookingDetailApi() {
       const isPendingOrQuote = ['Pending Review', 'Quote Sent'].includes(status);
       const isAwaitingDp = status === 'Awaiting Down Payment';
       const isConfirmed = status === 'Confirmed';
+      const isTerminal = ['Completed', 'Cancelled', 'Rejected'].includes(status);
 
       const approveBtn = document.getElementById('btnApproveBooking');
       if (approveBtn) {
@@ -488,16 +489,28 @@ function initBookingDetailApi() {
       }
 
       const setQuoteBtn = document.getElementById('btnSetQuote');
-      if (setQuoteBtn) setQuoteBtn.classList.toggle('d-none', !isPendingOrQuote);
+      if (setQuoteBtn) {
+        setQuoteBtn.classList.toggle('d-none', !isPendingOrQuote);
+        setQuoteBtn.disabled = !isPendingOrQuote;
+      }
 
       const rejectBtn = document.getElementById('btnRejectBooking');
-      if (rejectBtn) rejectBtn.classList.toggle('d-none', !isPendingOrQuote);
+      if (rejectBtn) {
+        rejectBtn.classList.toggle('d-none', !isPendingOrQuote);
+        rejectBtn.disabled = !isPendingOrQuote;
+      }
 
       const reschedBtn = document.getElementById('btnRescheduleBooking');
-      if (reschedBtn) reschedBtn.classList.toggle('d-none', !(isAwaitingDp || isConfirmed));
+      if (reschedBtn) {
+        reschedBtn.classList.toggle('d-none', isTerminal);
+        reschedBtn.disabled = isTerminal;
+      }
 
       const cancelBtn = document.getElementById('btnCancelBooking');
-      if (cancelBtn) cancelBtn.classList.toggle('d-none', !(isAwaitingDp || isConfirmed));
+      if (cancelBtn) {
+        cancelBtn.classList.toggle('d-none', isTerminal);
+        cancelBtn.disabled = isTerminal;
+      }
 
       const completeBtn = document.getElementById('btnCompleteBooking');
       if (completeBtn) {
