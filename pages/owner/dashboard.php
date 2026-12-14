@@ -7,7 +7,6 @@ if (getAuthenticatedAdmin() === null) {
 }
 require_once SHARED_PATH . '/components/badges.php';
 require_once SHARED_PATH . '/components/states.php';
-require_once MODULES_PATH . '/owner/data.php';
 
 $pageTitle = 'Owner Dashboard';
 $ownerPageHeading = 'Dashboard';
@@ -16,22 +15,6 @@ $bodyClass = 'owner-body';
 $extraCss = ['owner.css'];
 $includeChartJs = true;
 $extraJs = ['owner-dashboard.js'];
-
-$allBookings = get_owner_bookings();
-$prepTasks = get_preparation_tasks();
-$lowStockAlerts = get_low_stock_alerts();
-$salesChartData = get_sales_chart_data();
-
-$todayTs = strtotime('today');
-$weekEndTs = strtotime('+7 days');
-
-$weeklyEvents = array_filter($allBookings, function (array $b) use ($todayTs, $weekEndTs): bool {
-    $ts = strtotime($b['event_date']);
-    return $ts !== false && $ts >= $todayTs && $ts <= $weekEndTs && $b['status'] !== 'cancelled';
-});
-
-$pendingRequests = array_filter($allBookings, fn(array $b): bool => in_array($b['status'], ['pending', 'for-follow-up'], true));
-$unpaidBookings = array_filter($allBookings, fn(array $b): bool => ($b['total_amount'] - $b['paid_amount']) > 0 && $b['status'] !== 'cancelled');
 
 require SHARED_PATH . '/components/head.php';
 require SHARED_PATH . '/components/sidebar.php';
@@ -192,7 +175,7 @@ require SHARED_PATH . '/components/sidebar.php';
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <div>
                 <h2 id="dash-sales-heading" class="h4 mb-1">Monthly Sales Overview</h2>
-                <p class="small text-muted-brand mb-0">Gross grazing table bookings revenue (July &ndash; December)</p>
+                <p class="small text-muted-brand mb-0">Gross grazing table bookings revenue (Year-to-Date)</p>
             </div>
             <a class="btn btn-brand-outline btn-sm-touch" href="<?= BASE_URL ?>/pages/owner/reports.php">
                 <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
@@ -202,8 +185,7 @@ require SHARED_PATH . '/components/sidebar.php';
         <div class="sales-chart-wrap">
             <canvas id="ownerSalesChart"
                     aria-label="Monthly sales chart in Philippine Pesos"
-                    role="img"
-                    data-chart="<?= e(json_encode($salesChartData, JSON_THROW_ON_ERROR)) ?>"></canvas>
+                    role="img"></canvas>
         </div>
     </div>
 </section>

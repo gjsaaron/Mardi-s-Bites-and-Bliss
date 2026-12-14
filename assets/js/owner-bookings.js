@@ -402,12 +402,58 @@ function initBookingDetailApi() {
       document.getElementById('bdStatusBadge').textContent = b.status || '—';
       document.getElementById('bdEventTitle').textContent = b.event_type || 'Booking Details';
       document.getElementById('bdClient').textContent = [clientName, clientPhone, clientEmail].filter(Boolean).join(' · ') || '—';
+      const repeatBadge = document.getElementById('bdRepeatBadge');
+      if (repeatBadge) {
+        const count = Number(cust.total_bookings_count || 0);
+        const isRepeat = Boolean(cust.is_repeat_customer);
+        repeatBadge.classList.toggle('d-none', !isRepeat);
+        if (isRepeat) {
+          repeatBadge.textContent = count > 0 ? `Repeat Customer (${count} bookings)` : 'Repeat Customer';
+        }
+      }
+
       document.getElementById('bdDateTime').textContent = `${b.event_date || ''} ${b.event_time ? `· ${b.event_time}` : ''}`;
       document.getElementById('bdVenue').textContent = b.event_location || '—';
       document.getElementById('bdFinancials').textContent = `${formatPeso(b.total_price)} / Paid ${formatPeso(b.amount_paid_total)}`;
+      const verifiedDpEl = document.getElementById('bdVerifiedDp');
+      if (verifiedDpEl) verifiedDpEl.textContent = formatPeso(b.down_payment_verified || 0);
       document.getElementById('bdBalance').textContent = formatPeso(b.balance_due);
       document.getElementById('bdSpecialRequests').textContent = b.special_requests || 'None';
       document.getElementById('bdPromoNotes').textContent = b.promo_notes || 'None';
+
+      const pinnedReqEl = document.getElementById('bdPinnedRequests');
+      const pinnedPromoEl = document.getElementById('bdPinnedPromo');
+      if (pinnedReqEl) {
+        pinnedReqEl.textContent = b.special_requests || 'No special dietary or styling requests.';
+      }
+      if (pinnedPromoEl) {
+        if (b.promo_notes) {
+          pinnedPromoEl.textContent = `Internal / Promo Note: ${b.promo_notes}`;
+          pinnedPromoEl.classList.remove('d-none');
+        } else {
+          pinnedPromoEl.textContent = '';
+          pinnedPromoEl.classList.add('d-none');
+        }
+      }
+
+      const compAlert = document.getElementById('bdCompetingAlert');
+      const compList = document.getElementById('bdCompetingList');
+      const competing = Array.isArray(detail.competing_inquiries) ? detail.competing_inquiries : [];
+      if (compAlert && compList) {
+        if (competing.length === 0) {
+          compAlert.classList.add('d-none');
+          compList.innerHTML = '';
+        } else {
+          compAlert.classList.remove('d-none');
+          compList.innerHTML = competing.map((c) => `
+            <div>
+              <a href="${baseUrl}/pages/owner/booking-details.php?booking_id=${encodeURIComponent(c.id)}" class="fw-semibold text-decoration-none">
+                ${esc(c.reference_code || `#${c.id}`)}
+              </a> &middot; ${esc(c.client_name || '')} (${esc(c.status || '')})
+            </div>
+          `).join('');
+        }
+      }
 
       const status = String(b.status || '');
       const total = Number(b.total_price || 0);
@@ -544,20 +590,85 @@ function initBookingDetailApi() {
       const prep = await window.apiFetch(`/api/bookings/prep_sheet.php?booking_id=${bookingId}`);
       const prepEl = document.getElementById('bdPrepSheet');
       if (prepEl) {
+        const items = Array.isArray(prep.items) ? prep.items : [];
         const reqs = Array.isArray(prep.required_consumables) ? prep.required_consumables : [];
-        prepEl.innerHTML = reqs.length === 0
+
+        const headerHtml = `
+          <div class="p-3 rounded border bg-white mb-3 small">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+              <strong class="fs-6">${esc(prep.reference_code || '')} — ${esc(prep.event_type || 'Event')}</strong>
+              <span class="badge rounded-pill text-bg-secondary">${esc(prep.status || '')}</span>
+            </div>
+            <div><strong>Client:</strong> ${esc(prep.client_name || '')} (${esc(prep.phone_normalized || prep.phone_raw || '')})</div>
+            <div><strong>Schedule:</strong> ${esc(prep.event_date || '')} ${prep.event_time ? `at ${esc(prep.event_time)}` : ''} &middot; <strong>Venue:</strong> ${esc(prep.event_location || '')}</div>
+          </div>
+          <div class="p-3 rounded border border-warning-subtle bg-light mb-3 small">
+            <div class="fw-semibold text-chocolate mb-1">Pinned Customizations &amp; Dietary Notes</div>
+            <div>${esc(prep.special_requests || 'None recorded.')}</div>
+            ${prep.promo_notes ? `<div class="mt-1 text-muted-brand"><strong>Internal Notes:</strong> ${esc(prep.promo_notes)}</div>` : ''}
+          </div>
+        `;
+
+        const inclusionsHtml = items.length === 0
+          ? ''
+          : `<div class="mb-3">
+               <h4 class="h6 mb-2">Package &amp; Add-on Inclusions</h4>
+               <div class="d-flex flex-column gap-2">
+                 ${items.map((it) => `
+                   <div class="p-2 px-3 rounded border bg-white small">
+                     <div class="fw-semibold">${esc(it.label || '')} &times; ${Number(it.quantity || 1)}</div>
+                     ${it.inclusions_text ? `<div class="text-muted-brand mt-1">${esc(it.inclusions_text)}</div>` : ''}
+                   </div>
+                 `).join('')}
+               </div>
+             </div>`;
+
+        const consHtml = reqs.length === 0
           ? '<p class="small text-muted-brand mb-0">No mapped consumables for this booking.</p>'
-          : reqs.map((c) => `
-              <div class="d-flex justify-content-between py-2 border-bottom small">
-                <span class="fw-semibold">${esc(c.item_name)}</span>
-                <span>${Number(c.total_required_qty || c.required_quantity || 0)} ${esc(c.unit_of_measure || '')}</span>
-              </div>
-            `).join('');
+          : `<h4 class="h6 mb-2">Required Consumables vs. Current Stock</h4>
+             <div class="brand-table-wrap">
+               <table class="table table-sm table-striped brand-table mb-0">
+                 <thead>
+                   <tr>
+                     <th>Consumable</th>
+                     <th>Required Qty</th>
+                     <th>On Hand</th>
+                     <th>Status</th>
+                   </tr>
+                 </thead>
+                 <tbody>
+                   ${reqs.map((c) => {
+                     const reqQty = Number(c.total_required_qty || c.required_quantity || 0);
+                     const onHand = Number(c.current_stock ?? 0);
+                     const short = onHand < reqQty;
+                     const unit = esc(c.unit_of_measure || '');
+                     return `
+                       <tr>
+                         <td class="fw-semibold">${esc(c.item_name)}</td>
+                         <td>${reqQty} ${unit}</td>
+                         <td>${onHand} ${unit}</td>
+                         <td>
+                           <span class="badge rounded-pill ${short ? 'text-bg-danger' : 'text-bg-success'}">
+                             ${short ? `Short ${(reqQty - onHand).toFixed(2).replace(/\.00$/, '')}` : 'Ready'}
+                           </span>
+                         </td>
+                       </tr>
+                     `;
+                   }).join('')}
+                 </tbody>
+               </table>
+             </div>`;
+
+        prepEl.innerHTML = `${headerHtml}${inclusionsHtml}${consHtml}`;
       }
     } catch (_) {
       // Ignore prep sheet errors
     }
   }
+
+  document.getElementById('btnPrintPrepSheet')?.addEventListener('click', () => {
+    window.print();
+  });
 
   async function runUpdate(payload, successMsg) {
     try {

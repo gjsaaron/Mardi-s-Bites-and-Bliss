@@ -49,11 +49,21 @@ async function apiFetch(path, options = {}) {
     try {
       payload = await res.json();
     } catch (err) {
-      throw new Error(`Request failed (${res.status})`);
+      const parseErr = new Error(`Request failed (${res.status})`);
+      parseErr.status = res.status;
+      if (res.status === 401 && document.querySelector('.owner-shell') && !String(path).includes('/api/auth/login.php')) {
+        window.location.href = `${baseUrl}/pages/owner/login.php`;
+      }
+      throw parseErr;
     }
 
     if (!res.ok || !payload || !payload.success) {
-      throw new Error((payload && payload.error) || `Request failed (${res.status})`);
+      const apiErr = new Error((payload && payload.error) || `Request failed (${res.status})`);
+      apiErr.status = res.status;
+      if (res.status === 401 && document.querySelector('.owner-shell') && !String(path).includes('/api/auth/login.php')) {
+        window.location.href = `${baseUrl}/pages/owner/login.php`;
+      }
+      throw apiErr;
     }
     return payload.data;
   } finally {
@@ -113,35 +123,100 @@ document.addEventListener('DOMContentLoaded', async () => {
     return;
   }
 
-  // Load topbar unread notifications
+  // Load topbar unread notifications (P1-1 / FR-18)
   const badgeEl = document.getElementById('ownerNotifBadge');
   const menuEl = document.getElementById('ownerNotifMenu');
   if (badgeEl && menuEl) {
-    try {
-      const notifData = await apiFetch('/api/notifications/list.php?unread_only=1&limit=5&offset=0');
-      const unreadCount = Number(notifData.unread_count || 0);
-      if (unreadCount > 0) {
-        badgeEl.textContent = String(unreadCount);
-        badgeEl.classList.remove('d-none');
-      } else {
-        badgeEl.classList.add('d-none');
+    async function loadOwnerNotifications() {
+      try {
+        const notifData = await apiFetch('/api/notifications/list.php?unread_only=1&limit=15&offset=0');
+        const unreadCount = Number(notifData.unread_count || 0);
+        if (unreadCount > 0) {
+          badgeEl.textContent = String(unreadCount);
+          badgeEl.classList.remove('d-none');
+        } else {
+          badgeEl.classList.add('d-none');
+        }
+
+        const rows = Array.isArray(notifData.rows) ? notifData.rows : [];
+        const headerHtml = `
+          <li class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
+            <span class="dropdown-header p-0">Reminders &amp; Alerts</span>
+            ${unreadCount > 0 ? '<button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold" id="ownerNotifMarkAllBtn">Mark all read</button>' : ''}
+          </li>
+        `;
+
+        if (rows.length === 0) {
+          menuEl.innerHTML = `${headerHtml}<li><span class="dropdown-item-text small text-muted-brand">No unread alerts.</span></li>`;
+        } else {
+          const itemsHtml = rows.map((row) => {
+            const msg = window.MardiHelpers.escapeHtml(row.message || row.title || row.notification_type || 'Notification');
+            const isStock = String(row.notification_type || '').includes('Stock');
+            let target = isStock
+              ? window.MardiHelpers.baseUrl('/pages/owner/inventory.php')
+              : window.MardiHelpers.baseUrl('/pages/owner/dashboard.php');
+            if (!isStock && row.related_booking_id) {
+              target = window.MardiHelpers.baseUrl(`/pages/owner/booking-details.php?booking_id=${encodeURIComponent(row.related_booking_id)}`);
+            }
+            return `
+              <li>
+                <a class="dropdown-item py-2 text-wrap small border-bottom"
+                   href="${target}"
+                   data-notif-id="${Number(row.id)}">
+                  ${msg}
+                </a>
+              </li>
+            `;
+          }).join('');
+          menuEl.innerHTML = `${headerHtml}${itemsHtml}`;
+        }
+      } catch (_) {
+        menuEl.innerHTML = '<li><h6 class="dropdown-header">Reminders &amp; Alerts</h6></li><li><span class="dropdown-item-text small text-muted-brand">Unable to load alerts.</span></li>';
+      }
+    }
+
+    menuEl.addEventListener('click', async (e) => {
+      const markAllBtn = e.target.closest('#ownerNotifMarkAllBtn');
+      if (markAllBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        markAllBtn.disabled = true;
+        try {
+          await apiFetch('/api/notifications/mark_read.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mark_all: true }),
+          });
+          await loadOwnerNotifications();
+          window.MardiUI?.showToast('All notifications marked as read.', 'success');
+        } catch (err) {
+          window.MardiUI?.showToast(err.message || 'Unable to mark notifications read.', 'error');
+        } finally {
+          markAllBtn.disabled = false;
+        }
+        return;
       }
 
-      const rows = Array.isArray(notifData.rows) ? notifData.rows : [];
-      if (rows.length === 0) {
-        menuEl.innerHTML = '<li><h6 class="dropdown-header">Reminders &amp; Alerts</h6></li><li><span class="dropdown-item-text small text-muted-brand">No unread alerts.</span></li>';
-      } else {
-        const itemsHtml = rows.map((row) => {
-          const msg = window.MardiHelpers.escapeHtml(row.message || row.title || row.notification_type || 'Notification');
-          const target = String(row.notification_type || '').includes('Stock')
-            ? window.MardiHelpers.baseUrl('/pages/owner/inventory.php')
-            : window.MardiHelpers.baseUrl('/pages/owner/dashboard.php');
-          return `<li><a class="dropdown-item py-2 text-wrap small" href="${target}">${msg}</a></li>`;
-        }).join('');
-        menuEl.innerHTML = `<li><h6 class="dropdown-header">Reminders &amp; Alerts</h6></li>${itemsHtml}`;
+      const notifLink = e.target.closest('a[data-notif-id]');
+      if (notifLink) {
+        e.preventDefault();
+        const notifId = parseInt(notifLink.getAttribute('data-notif-id') || '0', 10);
+        const targetHref = notifLink.getAttribute('href') || window.MardiHelpers.baseUrl('/pages/owner/dashboard.php');
+        if (notifId > 0) {
+          try {
+            await apiFetch('/api/notifications/mark_read.php', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ notification_id: notifId }),
+            });
+          } catch (_) {
+            // Navigate even if mark_read fails silently
+          }
+        }
+        window.location.href = targetHref;
       }
-    } catch (_) {
-      menuEl.innerHTML = '<li><h6 class="dropdown-header">Reminders &amp; Alerts</h6></li><li><span class="dropdown-item-text small text-muted-brand">Unable to load alerts.</span></li>';
-    }
+    });
+
+    await loadOwnerNotifications();
   }
 });

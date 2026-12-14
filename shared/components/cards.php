@@ -35,10 +35,20 @@ function get_live_catalog_packages(): array
                 ? array_values(array_filter(array_map('trim', preg_split('/[\r\n,;]+/', $inclusionsRaw))))
                 : ['Curated artisanal grazing spread', 'Table styling & serving utensils'];
 
+            $pkgName = (string) $pkg['name'];
+            $lowerName = strtolower($pkgName);
+            if (str_contains($lowerName, 'street') || str_contains($lowerName, 'kakanin')) {
+                $derivedCategory = 'Filipino Favorites';
+            } elseif (str_contains($lowerName, 'charcuterie') || str_contains($lowerName, 'cheese')) {
+                $derivedCategory = 'Charcuterie';
+            } else {
+                $derivedCategory = 'Signature Grazing Sets';
+            }
+
             $mapped[] = [
                 'id'           => (string) $pkg['id'],
-                'name'         => (string) $pkg['name'],
-                'category'     => 'Signature',
+                'name'         => $pkgName,
+                'category'     => $derivedCategory,
                 'price'        => $startingPrice,
                 'min_guests'   => $minGuests,
                 'max_guests'   => $maxGuests,

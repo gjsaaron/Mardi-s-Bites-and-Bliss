@@ -22,7 +22,7 @@ require SHARED_PATH . '/components/sidebar.php';
 <!-- Date Filter & Period Switcher -->
 <section class="owner-section-card p-3 p-md-4 mb-4" aria-label="Report filters">
     <div class="row g-3 align-items-end">
-        <div class="col-md-5">
+        <div class="col-md-4">
             <span class="form-label d-block">Summary View</span>
             <div class="d-flex flex-wrap gap-2">
                 <button type="button" class="btn btn-brand btn-sm-touch" data-report-view="monthly">Monthly</button>
@@ -30,23 +30,36 @@ require SHARED_PATH . '/components/sidebar.php';
                 <button type="button" class="btn btn-brand-outline btn-sm-touch" data-report-view="per-event">Per-Event</button>
             </div>
         </div>
-        <div class="col-6 col-md-3">
+        <div class="col-6 col-md-2">
             <label for="reportStartDate" class="form-label">From</label>
             <input type="date" id="reportStartDate" class="form-control" value="<?= e(date('Y-01-01')) ?>">
         </div>
-        <div class="col-6 col-md-3">
+        <div class="col-6 col-md-2">
             <label for="reportEndDate" class="form-label">To</label>
             <input type="date" id="reportEndDate" class="form-control" value="<?= e(date('Y-12-31')) ?>">
         </div>
-        <div class="col-12 col-md-1 text-md-end">
+        <div class="col-6 col-md-2">
+            <label for="reportExportType" class="form-label">CSV Type</label>
+            <select id="reportExportType" class="form-select">
+                <option value="cashflow">Cash Flow</option>
+                <option value="sales">Monthly Sales</option>
+                <option value="bookings">Bookings</option>
+                <option value="expenses">Expenses</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
             <a id="exportCsvLink"
                class="btn btn-brand-outline btn-sm-touch w-100"
                href="<?= BASE_URL ?>/api/finance/export_csv.php?report_type=cashflow&date_from=<?= e(date('Y-01-01')) ?>&date_to=<?= e(date('Y-12-31')) ?>"
-               title="Export Cashflow CSV">
+               title="Export CSV">
                 <i class="bi bi-download" aria-hidden="true"></i>
-                <span class="d-md-none ms-1">Export CSV</span>
+                <span class="ms-1">Export CSV</span>
             </a>
         </div>
+    </div>
+    <div class="mt-3">
+        <label for="reportEventsSearch" class="form-label small mb-1">Search Per-Event Bookings</label>
+        <input type="search" id="reportEventsSearch" class="form-control form-control-sm" placeholder="Filter Per-Event table by reference #, customer, event type, or venue...">
     </div>
 </section>
 

@@ -61,6 +61,15 @@ require SHARED_PATH . '/components/sidebar.php';
             </button>
         </div>
     </div>
+    <div class="owner-calendar-grid d-none d-md-grid mb-2 small fw-semibold text-muted-brand text-center" aria-hidden="true">
+        <div>Sun</div>
+        <div>Mon</div>
+        <div>Tue</div>
+        <div>Wed</div>
+        <div>Thu</div>
+        <div>Fri</div>
+        <div>Sat</div>
+    </div>
     <div class="owner-calendar-grid" id="calMonthGrid">
         <?php for ($day = 1; $day <= $daysInMonth; $day++): ?>
             <div class="owner-calendar-cell">

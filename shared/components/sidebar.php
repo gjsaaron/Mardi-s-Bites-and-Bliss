@@ -76,7 +76,7 @@ $ownerMenuItems = [
                         <i class="bi bi-bell" aria-hidden="true"></i>
                         <span class="badge rounded-pill bg-danger ms-1 d-none" id="ownerNotifBadge">0</span>
                     </button>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm" id="ownerNotifMenu">
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm" id="ownerNotifMenu" style="min-width: 320px; max-height: 400px; overflow-y: auto;">
                         <li><h6 class="dropdown-header">Reminders &amp; Alerts</h6></li>
                         <li><span class="dropdown-item-text small text-muted-brand">Loading notifications...</span></li>
                     </ul>

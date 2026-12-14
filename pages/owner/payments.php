@@ -18,30 +18,51 @@ require SHARED_PATH . '/components/head.php';
 require SHARED_PATH . '/components/sidebar.php';
 ?>
 
-<!-- Summary Cards -->
-<section class="row g-3 mb-4" aria-label="Financial summary">
-    <div class="col-6 col-lg-3">
-        <div class="owner-section-card p-3 h-100">
-            <div class="small text-muted-brand">Money In (Collected)</div>
-            <div class="fs-4 fw-bold text-olive" id="payCollected">₱0.00</div>
+<!-- Cash Flow Summary Period & Cards (P1-2 / FR-20) -->
+<section class="mb-4" aria-label="Financial summary">
+    <div class="owner-section-card p-3 mb-3">
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-4">
+                <span class="fw-semibold small d-block">Cash Flow Summary Period</span>
+                <span class="small text-muted-brand">Filters Money In, Collectibles, Money Out &amp; Net Cashflow cards</span>
+            </div>
+            <div class="col-6 col-md-3">
+                <label for="cfFilterFrom" class="form-label small mb-1">From</label>
+                <input type="date" id="cfFilterFrom" class="form-control form-control-sm" value="<?= e(date('Y-01-01')) ?>">
+            </div>
+            <div class="col-6 col-md-3">
+                <label for="cfFilterTo" class="form-label small mb-1">To</label>
+                <input type="date" id="cfFilterTo" class="form-control form-control-sm" value="<?= e(date('Y-12-31')) ?>">
+            </div>
+            <div class="col-12 col-md-2 d-grid">
+                <button type="button" class="btn btn-brand-outline btn-sm-touch" id="cfAllTimeBtn">All Time</button>
+            </div>
         </div>
     </div>
-    <div class="col-6 col-lg-3">
-        <div class="owner-section-card p-3 h-100">
-            <div class="small text-muted-brand">Collectibles Due</div>
-            <div class="fs-4 fw-bold text-chocolate" id="payBalances">₱0.00</div>
+    <div class="row g-3">
+        <div class="col-6 col-lg-3">
+            <div class="owner-section-card p-3 h-100">
+                <div class="small text-muted-brand">Money In (Collected)</div>
+                <div class="fs-4 fw-bold text-olive" id="payCollected">₱0.00</div>
+            </div>
         </div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="owner-section-card p-3 h-100">
-            <div class="small text-muted-brand">Money Out (Expenses)</div>
-            <div class="fs-4 fw-bold" id="payExpenses">₱0.00</div>
+        <div class="col-6 col-lg-3">
+            <div class="owner-section-card p-3 h-100">
+                <div class="small text-muted-brand">Collectibles Due</div>
+                <div class="fs-4 fw-bold text-chocolate" id="payBalances">₱0.00</div>
+            </div>
         </div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="owner-section-card p-3 h-100">
-            <div class="small text-muted-brand">Net Cashflow</div>
-            <div class="fs-4 fw-bold text-olive" id="payNet">₱0.00</div>
+        <div class="col-6 col-lg-3">
+            <div class="owner-section-card p-3 h-100">
+                <div class="small text-muted-brand">Money Out (Expenses)</div>
+                <div class="fs-4 fw-bold" id="payExpenses">₱0.00</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="owner-section-card p-3 h-100">
+                <div class="small text-muted-brand">Net Cashflow</div>
+                <div class="fs-4 fw-bold text-olive" id="payNet">₱0.00</div>
+            </div>
         </div>
     </div>
 </section>
@@ -70,30 +91,38 @@ require SHARED_PATH . '/components/sidebar.php';
     </div>
 </section>
 
-<!-- Expenses Log + Add Expense Button -->
+<!-- Transactions Ledger (Revenues & Expenses) + Add Expense Button (P1-3 / FR-19) -->
 <section aria-labelledby="pay-expenses-heading">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h2 id="pay-expenses-heading" class="h4 mb-0">Recent Expenses</h2>
+        <h2 id="pay-expenses-heading" class="h4 mb-0">Transactions Ledger (Revenues &amp; Expenses)</h2>
         <button type="button" class="btn btn-brand btn-sm-touch" id="openAddExpenseBtn" data-bs-toggle="modal" data-bs-target="#addExpenseModal">
             <i class="bi bi-plus-lg" aria-hidden="true"></i>
             <span>Add Expense</span>
         </button>
     </div>
 
-    <!-- Expense Filters -->
+    <!-- Ledger Filters -->
     <div class="owner-section-card p-3 mb-3">
-        <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Expense date presets">
+        <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Ledger date presets">
             <button type="button" class="btn btn-brand btn-sm-touch" data-exp-preset="all">All</button>
             <button type="button" class="btn btn-brand-outline btn-sm-touch" data-exp-preset="week">This Week</button>
             <button type="button" class="btn btn-brand-outline btn-sm-touch" data-exp-preset="7d">Last 7 Days</button>
             <button type="button" class="btn btn-brand-outline btn-sm-touch" data-exp-preset="month">This Month</button>
         </div>
         <div class="row g-2 align-items-end">
-            <div class="col-6 col-md-3">
+            <div class="col-6 col-md-2">
+                <label for="expFilterType" class="form-label small mb-1">Type</label>
+                <select id="expFilterType" class="form-select form-select-sm">
+                    <option value="">All (In &amp; Out)</option>
+                    <option value="Money_Out" selected>Money Out (Expenses)</option>
+                    <option value="Money_In">Money In (Revenues)</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
                 <label for="expFilterFrom" class="form-label small mb-1">From</label>
                 <input type="date" id="expFilterFrom" class="form-control form-control-sm">
             </div>
-            <div class="col-6 col-md-3">
+            <div class="col-6 col-md-2">
                 <label for="expFilterTo" class="form-label small mb-1">To</label>
                 <input type="date" id="expFilterTo" class="form-control form-control-sm">
             </div>
@@ -101,6 +130,8 @@ require SHARED_PATH . '/components/sidebar.php';
                 <label for="expFilterCategory" class="form-label small mb-1">Category</label>
                 <select id="expFilterCategory" class="form-select form-select-sm">
                     <option value="">All Categories</option>
+                    <option value="Down Payment">Down Payment</option>
+                    <option value="Final Balance">Final Balance</option>
                     <option value="Ingredients">Ingredients</option>
                     <option value="Packaging">Packaging</option>
                     <option value="Florals">Florals</option>
@@ -113,9 +144,9 @@ require SHARED_PATH . '/components/sidebar.php';
                     <option value="Customer Refund">Customer Refund</option>
                 </select>
             </div>
-            <div class="col-6 col-md-3">
+            <div class="col-12 col-md-3">
                 <label for="expFilterSearch" class="form-label small mb-1">Search</label>
-                <input type="search" id="expFilterSearch" class="form-control form-control-sm" placeholder="Description or category...">
+                <input type="search" id="expFilterSearch" class="form-control form-control-sm" placeholder="Description, category, or ref #...">
             </div>
         </div>
     </div>
@@ -125,15 +156,16 @@ require SHARED_PATH . '/components/sidebar.php';
             <thead>
                 <tr>
                     <th>Date</th>
+                    <th>Type</th>
                     <th>Category</th>
-                    <th>Description</th>
+                    <th>Description / Reference</th>
                     <th>Amount</th>
                     <th>Actions</th>
                 </tr>
             </thead>
             <tbody id="payExpensesBody">
                 <tr>
-                    <td colspan="5" class="text-center text-muted-brand py-4">Loading expenses...</td>
+                    <td colspan="6" class="text-center text-muted-brand py-4">Loading ledger...</td>
                 </tr>
             </tbody>
         </table>

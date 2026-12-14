@@ -77,7 +77,7 @@ require SHARED_PATH . '/components/navbar.php';
                         </span>
                         <h1 class="h2 mb-2"><?= e($package['name']) ?></h1>
                         <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-                            <span class="fs-3 fw-bold text-chocolate"><?= e(format_peso($package['price'])) ?></span>
+                            <span class="fs-3 fw-bold text-chocolate">From <?= e(format_peso($package['price'])) ?></span>
                             <span class="text-muted-brand small">
                                 <i class="bi bi-people me-1" aria-hidden="true"></i>
                                 <?= e(format_guest_range((int) $package['min_guests'], (int) $package['max_guests'])) ?>
@@ -88,6 +88,20 @@ require SHARED_PATH . '/components/navbar.php';
                             </span>
                         </div>
                         <p class="text-muted-brand mb-4"><?= e($package['summary']) ?></p>
+
+                        <?php if (!empty($package['tiers'])): ?>
+                            <h2 class="h5 mb-2">Pax Pricing Tiers</h2>
+                            <div class="row g-2 mb-4">
+                                <?php foreach ($package['tiers'] as $tier): ?>
+                                    <div class="col-6 col-sm-3">
+                                        <div class="p-2 px-3 rounded-3 border bg-white text-center">
+                                            <div class="small text-muted-brand"><?= e((string) $tier['pax_count']) ?> pax</div>
+                                            <div class="fw-bold text-chocolate"><?= e(format_peso((float) $tier['price'])) ?></div>
+                                        </div>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
 
                         <h2 class="h5 mb-3">What&rsquo;s Included</h2>
                         <ul class="list-unstyled inclusion-list mb-4">
@@ -118,13 +132,23 @@ require SHARED_PATH . '/components/navbar.php';
                 <p class="text-muted-brand mb-4">Enhance your grazing table during Step 2 of booking.</p>
                 <div class="row g-3">
                     <?php foreach ($addons as $addon): ?>
-                        <div class="col-md-6 col-lg-3">
-                            <div class="card brand-card rounded-4 shadow-sm p-3 h-100">
+                        <div class="col-md-6">
+                            <div class="card brand-card rounded-4 shadow-sm p-3 h-100 d-flex flex-column">
                                 <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                                     <h3 class="h6 mb-0"><?= e($addon['name']) ?></h3>
-                                    <span class="fw-semibold text-chocolate small"><?= e(format_peso($addon['price'])) ?></span>
+                                    <span class="fw-semibold text-chocolate small">From <?= e(format_peso($addon['price'])) ?></span>
                                 </div>
-                                <p class="small text-muted-brand mb-0"><?= e($addon['description']) ?></p>
+                                <p class="small text-muted-brand mb-3"><?= e($addon['description']) ?></p>
+                                <?php if (!empty($addon['tiers'])): ?>
+                                    <div class="mt-auto d-flex flex-column gap-1 border-top pt-2">
+                                        <?php foreach ($addon['tiers'] as $tier): ?>
+                                            <div class="d-flex justify-content-between small">
+                                                <span><?= e((string) $tier['pax_label']) ?></span>
+                                                <strong class="text-chocolate"><?= e(format_peso((float) $tier['price'])) ?></strong>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                <?php endif; ?>
                             </div>
                         </div>
                     <?php endforeach; ?>

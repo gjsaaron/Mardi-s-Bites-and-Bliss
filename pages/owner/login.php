@@ -22,10 +22,15 @@ require SHARED_PATH . '/components/head.php';
 
                     <div id="ownerLoginError" class="alert alert-danger py-2 px-3 small d-none" role="alert"></div>
 
-                    <form id="ownerLoginForm" action="<?= BASE_URL ?>/pages/owner/dashboard.php" method="post" class="d-flex flex-column gap-3">
+                    <noscript>
+                        <div class="alert alert-warning py-2 px-3 small" role="alert">
+                            JavaScript is required to sign in to the Owner Portal.
+                        </div>
+                    </noscript>
+                    <form id="ownerLoginForm" action="" method="post" class="d-flex flex-column gap-3">
                         <div>
                             <label for="ownerEmail" class="form-label">Email Address</label>
-                            <input type="email" id="ownerEmail" name="email" class="form-control" value="admin@mardisbites.com" autocomplete="username" required>
+                            <input type="email" id="ownerEmail" name="email" class="form-control" placeholder="admin@mardisbites.com" autocomplete="username" required>
                         </div>
                         <div>
                             <label for="ownerPassword" class="form-label">Password</label>

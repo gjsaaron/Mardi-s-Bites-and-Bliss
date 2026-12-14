@@ -49,6 +49,7 @@ function initReportsChart() {
 function initReportTabs() {
   const buttons = document.querySelectorAll('[data-report-view]');
   const panels = document.querySelectorAll('[data-report-panel]');
+  const exportTypeEl = document.getElementById('reportExportType');
   if (buttons.length === 0) return;
 
   buttons.forEach((btn) => {
@@ -62,6 +63,10 @@ function initReportTabs() {
       panels.forEach((panel) => {
         panel.classList.toggle('d-none', panel.getAttribute('data-report-panel') !== target);
       });
+      if (exportTypeEl) {
+        exportTypeEl.value = target === 'per-event' ? 'bookings' : (target === 'monthly' || target === 'by-package' ? 'sales' : 'cashflow');
+        exportTypeEl.dispatchEvent(new Event('change'));
+      }
     });
   });
 }
@@ -69,15 +74,19 @@ function initReportTabs() {
 function initReportFiltersAndExport() {
   const startInput = document.getElementById('reportStartDate');
   const endInput = document.getElementById('reportEndDate');
+  const exportTypeEl = document.getElementById('reportExportType');
+  const eventsSearchEl = document.getElementById('reportEventsSearch');
   const exportLink = document.getElementById('exportCsvLink');
   const baseUrl = window.BASE_URL || '/Mardi-s-Bites-and-Bliss';
   const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
   const formatPeso = window.MardiHelpers ? window.MardiHelpers.formatPeso : (v) => `₱${Number(v || 0).toFixed(2)}`;
+  let searchTimer = null;
 
   function syncExportHref() {
     if (!exportLink || !startInput || !endInput) return;
+    const reportType = exportTypeEl ? exportTypeEl.value : 'cashflow';
     const qs = new URLSearchParams({
-      report_type: 'cashflow',
+      report_type: reportType,
       date_from: startInput.value,
       date_to: endInput.value,
     });
@@ -145,6 +154,7 @@ function initReportFiltersAndExport() {
           limit: '50',
           offset: '0',
         });
+        if (eventsSearchEl?.value.trim()) qs.set('search', eventsSearchEl.value.trim());
         const list = await window.apiFetch(`/api/bookings/admin_list.php?${qs.toString()}`);
         const rows = Array.isArray(list.rows) ? list.rows : [];
         eventsBody.innerHTML = rows.length === 0
@@ -175,6 +185,11 @@ function initReportFiltersAndExport() {
     endInput.addEventListener('change', () => {
       syncExportHref();
       refreshReports();
+    });
+    exportTypeEl?.addEventListener('change', syncExportHref);
+    eventsSearchEl?.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(refreshReports, 300);
     });
     syncExportHref();
     refreshReports();

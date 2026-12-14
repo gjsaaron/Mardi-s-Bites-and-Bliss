@@ -211,21 +211,26 @@ require SHARED_PATH . '/components/navbar.php';
                         <h3 class="h6 mb-3">Optional Add-ons</h3>
                         <div class="d-flex flex-column gap-2 mb-4" id="bookingAddonsContainer">
                             <?php foreach ($addons as $addon): ?>
-                                <label class="addon-toggle-row d-flex justify-content-between align-items-center gap-3">
-                                    <div class="form-check mb-0">
-                                        <input class="form-check-input"
-                                               type="checkbox"
-                                               name="addons[]"
-                                               value="<?= e($addon['id']) ?>"
-                                               data-addon-name="<?= e($addon['name']) ?>"
-                                               data-addon-price="<?= e((string) $addon['price']) ?>">
-                                        <span class="form-check-label">
-                                            <span class="fw-semibold d-block"><?= e($addon['name']) ?></span>
-                                            <span class="small text-muted-brand"><?= e($addon['description']) ?></span>
-                                        </span>
-                                    </div>
-                                    <span class="fw-semibold text-chocolate text-nowrap">+<?= e(format_peso($addon['price'])) ?></span>
-                                </label>
+                                <?php $addonTiers = !empty($addon['tiers']) ? $addon['tiers'] : [['id' => $addon['id'], 'pax_label' => '', 'price' => $addon['price']]]; ?>
+                                <?php foreach ($addonTiers as $tier): ?>
+                                    <?php $tierLabel = $tier['pax_label'] !== '' ? ($addon['name'] . ' (' . $tier['pax_label'] . ')') : $addon['name']; ?>
+                                    <label class="addon-toggle-row d-flex justify-content-between align-items-center gap-3">
+                                        <div class="form-check mb-0">
+                                            <input class="form-check-input"
+                                                   type="checkbox"
+                                                   name="addons[]"
+                                                   value="<?= e((string) $tier['id']) ?>"
+                                                   data-addon-tier-id="<?= e((string) $tier['id']) ?>"
+                                                   data-addon-name="<?= e($tierLabel) ?>"
+                                                   data-addon-price="<?= e((string) $tier['price']) ?>">
+                                            <span class="form-check-label">
+                                                <span class="fw-semibold d-block"><?= e($tierLabel) ?></span>
+                                                <span class="small text-muted-brand"><?= e($addon['description']) ?></span>
+                                            </span>
+                                        </div>
+                                        <span class="fw-semibold text-chocolate text-nowrap">+<?= e(format_peso((float) $tier['price'])) ?></span>
+                                    </label>
+                                <?php endforeach; ?>
                             <?php endforeach; ?>
                         </div>
 
@@ -233,15 +238,81 @@ require SHARED_PATH . '/components/navbar.php';
                             <div class="col-12">
                                 <span class="form-label d-block">Dietary Preferences &amp; Allergies</span>
                                 <div class="d-flex flex-wrap gap-3">
-                                    <div class="form-check">
+                                    <!-- Optional Down Payment Receipt Upload (P1-6 / FR-03) -->
+                        <div class="card brand-card rounded-4 p-3 p-md-4 mb-4 border">
+                            <h3 class="h6 mb-1">Already Paid 50% Down Payment? (Optional)</h3>
+                            <p class="small text-muted-brand mb-3">
+                                You may attach your GCash/Maya/BPI deposit screenshot now, or upload it later using the Reference Tracker.
+                            </p>
+                            <div class="row g-2">
+                                <div class="col-md-5">
+                                    <label for="bookingReceiptFile" class="form-label small mb-1">Receipt Image (JPG/PNG/WEBP)</label>
+                                    <input type="file" id="bookingReceiptFile" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp">
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="bookingAmountClaimed" class="form-label small mb-1">Amount Paid (₱)</label>
+                                    <input type="number" step="0.01" min="1" id="bookingAmountClaimed" class="form-control form-control-sm" placeholder="0.00">
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="bookingReceiptRef" class="form-label small mb-1">Payment Reference #</label>
+                                    <input type="text" id="bookingReceiptRef" class="form-control form-control-sm" maxlength="120" placeholder="e.g. GCASH-123456">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-check">
                                         <input class="form-check-input" type="checkbox" id="allergyPorkFree" name="allergies[]" value="Pork-free">
                                         <label class="form-check-label" for="allergyPorkFree">Pork-free</label>
                                     </div>
-                                    <div class="form-check">
+                                    <!-- Optional Down Payment Receipt Upload (P1-6 / FR-03) -->
+                        <div class="card brand-card rounded-4 p-3 p-md-4 mb-4 border">
+                            <h3 class="h6 mb-1">Already Paid 50% Down Payment? (Optional)</h3>
+                            <p class="small text-muted-brand mb-3">
+                                You may attach your GCash/Maya/BPI deposit screenshot now, or upload it later using the Reference Tracker.
+                            </p>
+                            <div class="row g-2">
+                                <div class="col-md-5">
+                                    <label for="bookingReceiptFile" class="form-label small mb-1">Receipt Image (JPG/PNG/WEBP)</label>
+                                    <input type="file" id="bookingReceiptFile" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp">
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="bookingAmountClaimed" class="form-label small mb-1">Amount Paid (₱)</label>
+                                    <input type="number" step="0.01" min="1" id="bookingAmountClaimed" class="form-control form-control-sm" placeholder="0.00">
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="bookingReceiptRef" class="form-label small mb-1">Payment Reference #</label>
+                                    <input type="text" id="bookingReceiptRef" class="form-control form-control-sm" maxlength="120" placeholder="e.g. GCASH-123456">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-check">
                                         <input class="form-check-input" type="checkbox" id="allergyNutFree" name="allergies[]" value="Nut-free">
                                         <label class="form-check-label" for="allergyNutFree">Nut-free</label>
                                     </div>
-                                    <div class="form-check">
+                                    <!-- Optional Down Payment Receipt Upload (P1-6 / FR-03) -->
+                        <div class="card brand-card rounded-4 p-3 p-md-4 mb-4 border">
+                            <h3 class="h6 mb-1">Already Paid 50% Down Payment? (Optional)</h3>
+                            <p class="small text-muted-brand mb-3">
+                                You may attach your GCash/Maya/BPI deposit screenshot now, or upload it later using the Reference Tracker.
+                            </p>
+                            <div class="row g-2">
+                                <div class="col-md-5">
+                                    <label for="bookingReceiptFile" class="form-label small mb-1">Receipt Image (JPG/PNG/WEBP)</label>
+                                    <input type="file" id="bookingReceiptFile" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp">
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="bookingAmountClaimed" class="form-label small mb-1">Amount Paid (₱)</label>
+                                    <input type="number" step="0.01" min="1" id="bookingAmountClaimed" class="form-control form-control-sm" placeholder="0.00">
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="bookingReceiptRef" class="form-label small mb-1">Payment Reference #</label>
+                                    <input type="text" id="bookingReceiptRef" class="form-control form-control-sm" maxlength="120" placeholder="e.g. GCASH-123456">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-check">
                                         <input class="form-check-input" type="checkbox" id="allergyVegetarian" name="allergies[]" value="Vegetarian-friendly">
                                         <label class="form-check-label" for="allergyVegetarian">Vegetarian-friendly</label>
                                     </div>
@@ -310,6 +381,28 @@ require SHARED_PATH . '/components/navbar.php';
                             <div class="d-flex justify-content-between text-muted-brand small">
                                 <span>50% Balance (due on event day)</span>
                                 <span id="reviewBalance">₱0</span>
+                            </div>
+                        </div>
+
+                        <!-- Optional Down Payment Receipt Upload (P1-6 / FR-03) -->
+                        <div class="card brand-card rounded-4 p-3 p-md-4 mb-4 border">
+                            <h3 class="h6 mb-1">Already Paid 50% Down Payment? (Optional)</h3>
+                            <p class="small text-muted-brand mb-3">
+                                You may attach your GCash/Maya/BPI deposit screenshot now, or upload it later using the Reference Tracker.
+                            </p>
+                            <div class="row g-2">
+                                <div class="col-md-5">
+                                    <label for="bookingReceiptFile" class="form-label small mb-1">Receipt Image (JPG/PNG/WEBP)</label>
+                                    <input type="file" id="bookingReceiptFile" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp">
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="bookingAmountClaimed" class="form-label small mb-1">Amount Paid (₱)</label>
+                                    <input type="number" step="0.01" min="1" id="bookingAmountClaimed" class="form-control form-control-sm" placeholder="0.00">
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="bookingReceiptRef" class="form-label small mb-1">Payment Reference #</label>
+                                    <input type="text" id="bookingReceiptRef" class="form-control form-control-sm" maxlength="120" placeholder="e.g. GCASH-123456">
+                                </div>
                             </div>
                         </div>
 

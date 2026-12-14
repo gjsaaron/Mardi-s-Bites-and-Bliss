@@ -184,7 +184,12 @@ async function loadLiveCalendar(year, month) {
     }
 
     if (monthGrid) {
-      monthGrid.innerHTML = days.map((d) => {
+      const firstDayOffset = new Date(year, month - 1, 1).getDay();
+      const spacerCells = Array.from({ length: firstDayOffset }, () =>
+        '<div class="owner-calendar-cell d-none d-md-flex opacity-50" aria-hidden="true"></div>'
+      ).join('');
+
+      monthGrid.innerHTML = spacerCells + days.map((d) => {
         const dayNum = parseInt(String(d.date || '').split('-')[2] || '0', 10);
         const isToday = d.date === todayIso;
         const events = Array.isArray(d.events) ? d.events : [];

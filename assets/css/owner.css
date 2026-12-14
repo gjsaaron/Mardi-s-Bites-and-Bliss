@@ -158,3 +158,34 @@
 .stock-progress .progress-bar {
   width: var(--stock-pct, 0%);
 }
+
+@media print {
+  .owner-sidebar,
+  .owner-topbar,
+  .no-print,
+  #bdActionButtons,
+  #bookingDetailTabs,
+  .modal {
+    display: none !important;
+  }
+  .owner-main,
+  .owner-content,
+  #bookingDetailContent > .col-lg-8 {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  #bookingDetailContent > .col-lg-4 {
+    display: none !important;
+  }
+  #tab-prep {
+    display: block !important;
+    opacity: 1 !important;
+  }
+  #tab-menu,
+  #tab-notes,
+  #tab-payments {
+    display: none !important;
+  }
+}

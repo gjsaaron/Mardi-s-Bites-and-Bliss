@@ -46,18 +46,35 @@ require SHARED_PATH . '/components/sidebar.php';
             </div>
             <h2 class="h4 mb-3" id="bdEventTitle">Booking Details</h2>
 
-            <ul class="list-unstyled small d-flex flex-column gap-2 mb-4">
-                <li><i class="bi bi-person me-2 text-golden" aria-hidden="true"></i><strong>Client:</strong> <span id="bdClient">—</span></li>
+            <ul class="list-unstyled small d-flex flex-column gap-2 mb-3">
+                <li>
+                    <i class="bi bi-person me-2 text-golden" aria-hidden="true"></i><strong>Client:</strong> <span id="bdClient">—</span>
+                    <span id="bdRepeatBadge" class="badge rounded-pill text-bg-success ms-1 d-none">Repeat Customer</span>
+                </li>
                 <li><i class="bi bi-calendar-event me-2 text-golden" aria-hidden="true"></i><strong>Date &amp; Time:</strong> <span id="bdDateTime">—</span></li>
                 <li><i class="bi bi-geo-alt me-2 text-golden" aria-hidden="true"></i><strong>Venue:</strong> <span id="bdVenue">—</span></li>
                 <li><i class="bi bi-cash-stack me-2 text-olive" aria-hidden="true"></i><strong>Total / Paid:</strong> <span id="bdFinancials">—</span></li>
+                <li><i class="bi bi-shield-check me-2 text-olive" aria-hidden="true"></i><strong>Verified DP:</strong> <span id="bdVerifiedDp">₱0.00</span></li>
                 <li><i class="bi bi-exclamation-circle me-2 text-chocolate" aria-hidden="true"></i><strong>Balance Due:</strong> <span id="bdBalance" class="fw-bold">—</span></li>
             </ul>
+
+            <div id="bdCompetingAlert" class="alert alert-warning py-2 px-3 small mb-3 d-none" role="alert">
+                <div class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Same-Date Competing Inquiries</div>
+                <div id="bdCompetingList" class="d-flex flex-column gap-1"></div>
+            </div>
+
+            <div id="bdPinnedNotesCard" class="p-3 rounded-3 border border-warning-subtle bg-light small mb-3">
+                <div class="fw-semibold text-chocolate mb-1">
+                    <i class="bi bi-pin-angle-fill me-1" aria-hidden="true"></i>Pinned Customizations &amp; Requests
+                </div>
+                <div id="bdPinnedRequests" class="mb-1">None</div>
+                <div id="bdPinnedPromo" class="text-muted-brand d-none"></div>
+            </div>
 
             <div class="d-grid gap-2" id="bdActionButtons">
                 <button type="button" class="btn btn-brand-olive btn-sm-touch" id="btnApproveBooking" data-booking-action="approve">
                     <i class="bi bi-check2-circle" aria-hidden="true"></i>
-                    <span>Approve / Confirm</span>
+                    <span>Approve (Await DP)</span>
                 </button>
                 <button type="button" class="btn btn-brand btn-sm-touch d-none" id="btnSetQuote" data-bs-toggle="modal" data-bs-target="#setQuoteModal">
                     <i class="bi bi-tag" aria-hidden="true"></i>
@@ -131,6 +148,13 @@ require SHARED_PATH . '/components/sidebar.php';
                     </div>
                 </div>
                 <div class="tab-pane fade" id="tab-prep" role="tabpanel">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 no-print">
+                        <h3 class="h6 mb-0">Event Prep Sheet &amp; Consumables Checklist</h3>
+                        <button type="button" class="btn btn-brand-outline btn-sm-touch" id="btnPrintPrepSheet">
+                            <i class="bi bi-printer" aria-hidden="true"></i>
+                            <span>Print Prep Sheet</span>
+                        </button>
+                    </div>
                     <div id="bdPrepSheet">
                         <p class="small text-muted-brand mb-0">Loading prep sheet...</p>
                     </div>

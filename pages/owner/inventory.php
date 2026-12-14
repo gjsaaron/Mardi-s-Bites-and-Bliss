@@ -52,9 +52,15 @@ require SHARED_PATH . '/components/sidebar.php';
             </button>
         </div>
     </div>
-    <div class="form-check form-switch mt-3">
-        <input class="form-check-input" type="checkbox" id="inventoryIncludeInactive">
-        <label class="form-check-label small" for="inventoryIncludeInactive">Show inactive items</label>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+        <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" id="inventoryIncludeInactive">
+            <label class="form-check-label small" for="inventoryIncludeInactive">Show inactive items</label>
+        </div>
+        <button type="button" class="btn btn-brand-outline btn-sm-touch" id="openAllLogsBtn">
+            <i class="bi bi-clock-history" aria-hidden="true"></i>
+            <span>View Stock Audit Logs</span>
+        </button>
     </div>
 </section>
 
@@ -173,6 +179,48 @@ require SHARED_PATH . '/components/sidebar.php';
                     <button type="submit" class="btn btn-brand btn-sm-touch">Save Item</button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<!-- Inventory Stock Audit Logs Modal (P1-5 / FR-13) -->
+<div class="modal fade brand-modal" id="inventoryLogsModal" tabindex="-1" aria-labelledby="inventoryLogsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5 mb-0" id="inventoryLogsModalLabel">Inventory Stock Audit Logs</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="brand-table-wrap">
+                    <table class="table table-sm table-striped brand-table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Item</th>
+                                <th>Type</th>
+                                <th>Delta</th>
+                                <th>Resulting</th>
+                                <th>Admin</th>
+                                <th>Remarks</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventoryLogsBody">
+                            <tr><td colspan="7" class="text-center text-muted-brand py-4">Loading logs...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+                    <div class="small text-muted-brand" id="logsPaginationInfo">Showing 0 logs</div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-brand-outline btn-sm-touch" id="logsPrevBtn" disabled>Previous</button>
+                        <button type="button" class="btn btn-brand-outline btn-sm-touch" id="logsNextBtn" disabled>Next</button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-brand btn-sm-touch" data-bs-dismiss="modal">Close</button>
+            </div>
         </div>
     </div>
 </div>
