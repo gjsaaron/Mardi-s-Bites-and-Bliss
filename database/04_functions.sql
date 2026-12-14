@@ -1856,3 +1856,43 @@ BEGIN
     ORDER BY b.event_date ASC, b.id ASC;
 END;
 $$;
+
+-- 29. Admin: List All Optional Add-ons (Active + Inactive) with Tiers
+CREATE OR REPLACE FUNCTION fn_admin_list_addons()
+RETURNS TABLE (
+    id          BIGINT,
+    name        VARCHAR(120),
+    description TEXT,
+    is_active   BOOLEAN,
+    sort_order  INTEGER,
+    tiers       JSONB
+)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+    SELECT
+        a.id,
+        a.name,
+        a.description,
+        a.is_active,
+        a.sort_order,
+        COALESCE(
+            (
+                SELECT jsonb_agg(
+                    jsonb_build_object(
+                        'id', at.id,
+                        'pax_label', at.pax_label,
+                        'price', at.price,
+                        'is_active', at.is_active
+                    )
+                    ORDER BY at.is_active DESC, at.price ASC, at.id ASC
+                )
+                FROM addon_tiers at
+                WHERE at.addon_id = a.id
+            ),
+            '[]'::JSONB
+        ) AS tiers
+    FROM addons a
+    ORDER BY a.is_active DESC, a.sort_order ASC, a.id ASC;
+$$;

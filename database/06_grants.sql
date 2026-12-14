@@ -123,3 +123,8 @@ GRANT EXECUTE ON PROCEDURE sp_save_site_settings(
 -- 15. Unpaid Down-Payment Auto-Reminders (mardis_admin_role ONLY)
 GRANT EXECUTE ON FUNCTION fn_get_unpaid_dp_reminders(INTEGER) TO mardis_admin_role;
 GRANT EXECUTE ON PROCEDURE sp_mark_dp_reminder_sent(INTEGER) TO mardis_admin_role;
+
+-- 16. Admin Optional Add-on Management (mardis_admin_role ONLY)
+GRANT EXECUTE ON FUNCTION fn_admin_list_addons() TO mardis_admin_role;
+GRANT EXECUTE ON PROCEDURE sp_admin_save_addon(BIGINT, TEXT, TEXT, BOOLEAN, JSONB, BIGINT) TO mardis_admin_role;
+GRANT EXECUTE ON PROCEDURE sp_admin_toggle_addon_status(BIGINT, BOOLEAN, BOOLEAN) TO mardis_admin_role;

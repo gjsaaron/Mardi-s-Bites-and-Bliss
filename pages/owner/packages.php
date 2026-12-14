@@ -19,11 +19,15 @@ require SHARED_PATH . '/components/sidebar.php';
 ?>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-    <p class="text-muted-brand mb-0">Manage grazing table packages, pax tiers, and active catalog visibility.</p>
+    <p class="text-muted-brand mb-0">Manage grazing table packages, optional add-ons, pricing tiers, and active catalog visibility.</p>
     <div class="d-flex flex-wrap gap-2">
         <button type="button" class="btn btn-brand btn-sm-touch" id="openAddPackageBtn" data-bs-toggle="modal" data-bs-target="#packageFormModal">
             <i class="bi bi-plus-lg" aria-hidden="true"></i>
             <span>Add Package</span>
+        </button>
+        <button type="button" class="btn btn-brand-olive btn-sm-touch" id="openAddAddonBtn" data-bs-toggle="modal" data-bs-target="#addonFormModal">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            <span>Add Add-on</span>
         </button>
         <a class="btn btn-brand-outline btn-sm-touch" href="<?= BASE_URL ?>/pages/grazing-tables.php" target="_blank">
             <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
@@ -93,6 +97,53 @@ require SHARED_PATH . '/components/sidebar.php';
                 <div class="modal-footer">
                     <button type="button" class="btn btn-brand-outline btn-sm-touch" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-brand btn-sm-touch">Save Package</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add / Edit Optional Add-on Modal -->
+<div class="modal fade brand-modal" id="addonFormModal" tabindex="-1" aria-labelledby="addonFormModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <form id="addonSaveForm" novalidate>
+                <input type="hidden" id="addonEditId" value="">
+                <div class="modal-header">
+                    <h2 class="modal-title h5 mb-0" id="addonFormModalLabel">Add Optional Add-on</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body d-flex flex-column gap-3">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-md-8">
+                            <label for="addonName" class="form-label">Add-on Name</label>
+                            <input type="text" id="addonName" class="form-control" maxlength="120" placeholder="e.g. Donut Wall" required>
+                        </div>
+                        <div class="col-md-4 pt-md-4">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="addonIsActive" checked>
+                                <label class="form-check-label" for="addonIsActive">Active in Public Catalog</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="addonDesc" class="form-label">Description</label>
+                        <input type="text" id="addonDesc" class="form-control" maxlength="1000" placeholder="Short description shown on the booking form">
+                    </div>
+                    <div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="form-label mb-0">Pricing Tiers (Option / Pax Label &amp; Price)</label>
+                            <button type="button" class="btn btn-brand-outline btn-sm-touch" id="addAddonTierBtn">
+                                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                                <span>Add Tier</span>
+                            </button>
+                        </div>
+                        <div id="addonTiersContainer" class="d-flex flex-column gap-2"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-brand btn-sm-touch" id="saveAddonBtn">Save Add-on</button>
                 </div>
             </form>
         </div>

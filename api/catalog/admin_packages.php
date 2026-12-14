@@ -12,7 +12,11 @@ requireAdminAuth();
 
 try {
     $packages = CatalogService::getAdminPackages();
-    jsonSuccess(['packages' => $packages], 'Admin packages loaded.');
+    $addons = CatalogService::getAdminAddons();
+    jsonSuccess([
+        'packages' => $packages,
+        'addons'   => $addons,
+    ], 'Admin catalog loaded.');
 } catch (Throwable $e) {
     jsonError($e->getMessage(), 500);
 }

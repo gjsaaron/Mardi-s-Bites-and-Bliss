@@ -2150,3 +2150,131 @@ BEGIN
     END IF;
 END;
 $$;
+
+
+-- 23. Create or Update Optional Add-on and Sync Add-on Tiers
+CREATE OR REPLACE PROCEDURE sp_admin_save_addon(
+    p_id              BIGINT,
+    p_name            TEXT,
+    p_description     TEXT,
+    p_is_active       BOOLEAN,
+    p_tiers_json      JSONB,
+    INOUT o_addon_id  BIGINT DEFAULT NULL
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_name         TEXT := TRIM(COALESCE(p_name, ''));
+    v_desc         TEXT := TRIM(COALESCE(p_description, ''));
+    v_active       BOOLEAN := COALESCE(p_is_active, TRUE);
+    v_addon_id     BIGINT;
+    v_tier         JSONB;
+    v_pax_label    TEXT;
+    v_price        NUMERIC(12,2);
+    v_kept_labels  TEXT[] := ARRAY[]::TEXT[];
+    v_kept_lower   TEXT[] := ARRAY[]::TEXT[];
+BEGIN
+    IF v_name = '' THEN
+        RAISE EXCEPTION 'Add-on name is required.';
+    END IF;
+    IF LENGTH(v_name) > 120 THEN
+        RAISE EXCEPTION 'Add-on name must not exceed 120 characters.';
+    END IF;
+    IF LENGTH(v_desc) > 1000 THEN
+        RAISE EXCEPTION 'Add-on description must not exceed 1000 characters.';
+    END IF;
+    IF p_tiers_json IS NULL OR jsonb_typeof(p_tiers_json) <> 'array' OR jsonb_array_length(p_tiers_json) = 0 THEN
+        RAISE EXCEPTION 'At least one pricing tier is required.';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM addons a
+        WHERE LOWER(a.name) = LOWER(v_name)
+          AND (p_id IS NULL OR a.id <> p_id)
+    ) THEN
+        RAISE EXCEPTION 'An add-on named "%" already exists.', v_name;
+    END IF;
+
+    IF p_id IS NULL THEN
+        INSERT INTO addons (name, description, is_active)
+        VALUES (v_name, v_desc, v_active)
+        RETURNING id INTO v_addon_id;
+    ELSE
+        UPDATE addons
+           SET name        = v_name,
+               description = v_desc,
+               is_active   = v_active
+         WHERE id = p_id
+        RETURNING id INTO v_addon_id;
+
+        IF v_addon_id IS NULL THEN
+            RAISE EXCEPTION 'Add-on ID % not found.', p_id;
+        END IF;
+    END IF;
+
+    FOR v_tier IN SELECT * FROM jsonb_array_elements(p_tiers_json)
+    LOOP
+        v_pax_label := TRIM(COALESCE(v_tier->>'pax_label', ''));
+        v_price     := COALESCE((v_tier->>'price')::NUMERIC(12,2), -1);
+
+        IF v_pax_label = '' THEN
+            RAISE EXCEPTION 'Each tier requires a non-empty option / pax label.';
+        END IF;
+        IF LENGTH(v_pax_label) > 80 THEN
+            RAISE EXCEPTION 'Tier option / pax label must not exceed 80 characters.';
+        END IF;
+        IF LOWER(v_pax_label) = ANY(v_kept_lower) THEN
+            RAISE EXCEPTION 'Duplicate tier option "%". Each tier option must be unique.', v_pax_label;
+        END IF;
+        IF v_price < 0 THEN
+            RAISE EXCEPTION 'Tier price cannot be negative.';
+        END IF;
+
+        v_kept_labels := array_append(v_kept_labels, v_pax_label);
+        v_kept_lower  := array_append(v_kept_lower, LOWER(v_pax_label));
+
+        INSERT INTO addon_tiers (addon_id, pax_label, price, is_active)
+        VALUES (v_addon_id, v_pax_label, v_price, TRUE)
+        ON CONFLICT (addon_id, pax_label) DO UPDATE
+        SET price     = EXCLUDED.price,
+            is_active = TRUE;
+    END LOOP;
+
+    -- Deactivate tiers removed from the submitted list (preserves FK history on booking_items)
+    UPDATE addon_tiers
+       SET is_active = FALSE
+     WHERE addon_id = v_addon_id
+       AND NOT (pax_label = ANY(v_kept_labels));
+
+    o_addon_id := v_addon_id;
+END;
+$$;
+
+
+-- 24. Toggle Optional Add-on Active Status
+CREATE OR REPLACE PROCEDURE sp_admin_toggle_addon_status(
+    p_id              BIGINT,
+    p_is_active       BOOLEAN,
+    INOUT o_is_active BOOLEAN DEFAULT NULL
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_updated BOOLEAN;
+BEGIN
+    UPDATE addons
+       SET is_active = COALESCE(p_is_active, NOT is_active)
+     WHERE id = p_id
+    RETURNING is_active INTO v_updated;
+
+    IF v_updated IS NULL THEN
+        RAISE EXCEPTION 'Add-on ID % not found.', p_id;
+    END IF;
+
+    o_is_active := v_updated;
+END;
+$$;

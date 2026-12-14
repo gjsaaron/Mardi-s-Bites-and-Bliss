@@ -330,6 +330,7 @@ async function initPackagesCatalogApi() {
   const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
   const formatPeso = window.MardiHelpers ? window.MardiHelpers.formatPeso : (v) => `₱${Number(v || 0).toFixed(2)}`;
   let adminPackagesById = {};
+  let adminAddonsById = {};
 
   function addTierRow(pax = '', price = '') {
     const container = document.getElementById('pkgTiersContainer');
@@ -350,16 +351,34 @@ async function initPackagesCatalogApi() {
     container.appendChild(row);
   }
 
+  function addAddonTierRow(paxLabel = '', price = '') {
+    const container = document.getElementById('addonTiersContainer');
+    if (!container) return;
+    const row = document.createElement('div');
+    row.className = 'row g-2 align-items-center addon-tier-row';
+    row.innerHTML = `
+      <div class="col-6">
+        <input type="text" class="form-control form-control-sm addon-tier-label" maxlength="80" placeholder="e.g. 50-70 pax or Standard Event Rental" value="${esc(paxLabel)}" required>
+      </div>
+      <div class="col-4">
+        <input type="number" class="form-control form-control-sm addon-tier-price" min="0" step="0.01" placeholder="Price (₱)" value="${esc(price)}" required>
+      </div>
+      <div class="col-2 d-grid">
+        <button type="button" class="btn btn-outline-danger btn-sm addon-tier-remove" aria-label="Remove tier">&times;</button>
+      </div>
+    `;
+    container.appendChild(row);
+  }
+
   async function loadPackages() {
     try {
-      const [adminPkgsRes, publicCat] = await Promise.all([
-        window.apiFetch('/api/catalog/admin_packages.php'),
-        window.apiFetch('/api/catalog/packages.php'),
-      ]);
-      const packages = Array.isArray(adminPkgsRes.packages) ? adminPkgsRes.packages : [];
-      const addons = Array.isArray(publicCat.addons) ? publicCat.addons : [];
+      const adminCatRes = await window.apiFetch('/api/catalog/admin_packages.php');
+      const packages = Array.isArray(adminCatRes.packages) ? adminCatRes.packages : [];
+      const addons = Array.isArray(adminCatRes.addons) ? adminCatRes.addons : [];
       adminPackagesById = {};
       packages.forEach((p) => { adminPackagesById[p.id] = p; });
+      adminAddonsById = {};
+      addons.forEach((a) => { adminAddonsById[a.id] = a; });
 
       if (pkgGrid) {
         if (packages.length === 0) {
@@ -408,10 +427,11 @@ async function initPackagesCatalogApi() {
 
       if (addonGrid) {
         if (addons.length === 0) {
-          addonGrid.innerHTML = '<div class="col-12"><p class="small text-muted-brand mb-0">No active add-ons found.</p></div>';
+          addonGrid.innerHTML = '<div class="col-12"><p class="small text-muted-brand mb-0">No optional add-ons found.</p></div>';
         } else {
           addonGrid.innerHTML = addons.map((addon) => {
-            const tiersHtml = (addon.tiers || []).map((t) =>
+            const activeTiers = (addon.tiers || []).filter((t) => t.is_active !== false);
+            const tiersHtml = activeTiers.map((t) =>
               `<div class="d-flex justify-content-between align-items-center small border-top pt-1 mt-1 gap-2">
                  <span>${esc(t.pax_label)}</span>
                  <div class="d-flex align-items-center gap-2">
@@ -424,12 +444,26 @@ async function initPackagesCatalogApi() {
                  </div>
                </div>`
             ).join('');
+            const statusBadge = addon.is_active
+              ? '<span class="badge rounded-pill text-bg-success">Active</span>'
+              : '<span class="badge rounded-pill text-bg-secondary">Inactive</span>';
             return `
               <div class="col-md-6">
-                <article class="owner-section-card owner-package-card p-3 h-100 d-flex flex-column">
-                  <h3 class="h6 mb-1">${esc(addon.name)}</h3>
+                <article class="owner-section-card owner-package-card p-3 h-100 d-flex flex-column ${!addon.is_active ? 'opacity-75' : ''}">
+                  <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                    <h3 class="h6 mb-0">${esc(addon.name)}</h3>
+                    ${statusBadge}
+                  </div>
                   <p class="small text-muted-brand mb-2">${esc(addon.description || '')}</p>
-                  <div class="mt-auto">${tiersHtml}</div>
+                  <div class="mb-3">${tiersHtml || '<p class="small text-muted-brand mb-0">No active tiers.</p>'}</div>
+                  <div class="mt-auto d-flex flex-wrap gap-2 pt-2 border-top">
+                    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-edit-addon-id="${addon.id}">
+                      Edit Add-on
+                    </button>
+                    <button type="button" class="btn btn-brand-outline btn-sm-touch" data-toggle-addon-id="${addon.id}" data-next-active="${addon.is_active ? '0' : '1'}">
+                      ${addon.is_active ? 'Deactivate' : 'Activate'}
+                    </button>
+                  </div>
                 </article>
               </div>
             `;
@@ -553,6 +587,130 @@ async function initPackagesCatalogApi() {
       await loadPackages();
     } catch (err) {
       window.MardiUI?.showToast(err.message || 'Failed to save package.', 'error');
+    }
+  });
+
+  // Optional Add-ons Create / Edit / Toggle Handlers
+  document.getElementById('openAddAddonBtn')?.addEventListener('click', () => {
+    const form = document.getElementById('addonSaveForm');
+    form?.reset();
+    form?.classList.remove('was-validated');
+    document.getElementById('addonEditId').value = '';
+    document.getElementById('addonFormModalLabel').textContent = 'Add Optional Add-on';
+    document.getElementById('addonIsActive').checked = true;
+    const container = document.getElementById('addonTiersContainer');
+    if (container) container.innerHTML = '';
+    addAddonTierRow('Standard Event Rental', 3000);
+  });
+
+  document.getElementById('addAddonTierBtn')?.addEventListener('click', () => addAddonTierRow('', ''));
+  document.getElementById('addonTiersContainer')?.addEventListener('click', (e) => {
+    const rm = e.target.closest('.addon-tier-remove');
+    if (!rm) return;
+    const rows = document.querySelectorAll('#addonTiersContainer .addon-tier-row');
+    if (rows.length <= 1) {
+      window.MardiUI?.showToast('At least one pricing tier is required.', 'error');
+      return;
+    }
+    rm.closest('.addon-tier-row')?.remove();
+  });
+
+  addonGrid?.addEventListener('click', async (e) => {
+    const editBtn = e.target.closest('[data-edit-addon-id]');
+    if (editBtn) {
+      const id = Number(editBtn.getAttribute('data-edit-addon-id') || '0');
+      const addon = adminAddonsById[id];
+      if (!addon) return;
+
+      document.getElementById('addonEditId').value = String(addon.id);
+      document.getElementById('addonFormModalLabel').textContent = `Edit ${addon.name}`;
+      document.getElementById('addonName').value = addon.name || '';
+      document.getElementById('addonDesc').value = addon.description || '';
+      document.getElementById('addonIsActive').checked = addon.is_active !== false;
+
+      const container = document.getElementById('addonTiersContainer');
+      if (container) container.innerHTML = '';
+      const activeTiers = (addon.tiers || []).filter((t) => t.is_active !== false);
+      if (activeTiers.length > 0) {
+        activeTiers.forEach((t) => addAddonTierRow(t.pax_label, t.price));
+      } else {
+        addAddonTierRow('Standard Event Rental', 0);
+      }
+
+      const modalEl = document.getElementById('addonFormModal');
+      if (modalEl && typeof bootstrap !== 'undefined') {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      }
+      return;
+    }
+
+    const toggleBtn = e.target.closest('[data-toggle-addon-id]');
+    if (toggleBtn) {
+      const id = Number(toggleBtn.getAttribute('data-toggle-addon-id') || '0');
+      const nextActive = toggleBtn.getAttribute('data-next-active') === '1';
+      try {
+        await window.apiFetch('/api/catalog/toggle_addon.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ addon_id: id, is_active: nextActive }),
+        });
+        window.MardiUI?.showToast(`Add-on ${nextActive ? 'activated' : 'deactivated'}.`, 'success');
+        await loadPackages();
+      } catch (err) {
+        window.MardiUI?.showToast(err.message || 'Unable to update add-on status.', 'error');
+      }
+    }
+  });
+
+  const addonForm = document.getElementById('addonSaveForm');
+  addonForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!addonForm.checkValidity()) {
+      addonForm.classList.add('was-validated');
+      window.MardiUI?.showToast('Please complete all required add-on fields.', 'error');
+      return;
+    }
+
+    const tiers = Array.from(document.querySelectorAll('#addonTiersContainer .addon-tier-row')).map((row) => ({
+      pax_label: row.querySelector('.addon-tier-label')?.value.trim() || '',
+      price: parseFloat(row.querySelector('.addon-tier-price')?.value || '0'),
+    }));
+
+    const seen = new Set();
+    for (const t of tiers) {
+      if (!t.pax_label) {
+        window.MardiUI?.showToast('Each pricing tier requires an option / pax label.', 'error');
+        return;
+      }
+      const key = t.pax_label.toLowerCase();
+      if (seen.has(key)) {
+        window.MardiUI?.showToast(`Duplicate tier option "${t.pax_label}".`, 'error');
+        return;
+      }
+      seen.add(key);
+    }
+
+    const editId = document.getElementById('addonEditId').value;
+    try {
+      await window.apiFetch('/api/catalog/save_addon.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: editId ? parseInt(editId, 10) : null,
+          name: document.getElementById('addonName').value.trim(),
+          description: document.getElementById('addonDesc').value.trim(),
+          is_active: document.getElementById('addonIsActive').checked,
+          tiers,
+        }),
+      });
+      const modalEl = document.getElementById('addonFormModal');
+      if (modalEl && typeof bootstrap !== 'undefined') {
+        bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+      }
+      window.MardiUI?.showToast('Add-on saved successfully.', 'success');
+      await loadPackages();
+    } catch (err) {
+      window.MardiUI?.showToast(err.message || 'Failed to save add-on.', 'error');
     }
   });
 

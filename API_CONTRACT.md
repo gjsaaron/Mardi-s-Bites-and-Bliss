@@ -49,9 +49,11 @@
 | :--- | :--- | :--- | :--- | :--- |
 | FR-07 | `GET` | `/api/bookings/calendar.php` | `?year=2026&month=12` | `{ days: [{ date, max_events, capacity_note, confirmed_count, pending_count, events: [...] }] }` |
 | FR-07 | `POST` | `/api/catalog/set_capacity.php` | `JSON`: `calendar_date`, `max_events` (`0` = blocked), `note` (opt) | `{ calendar_date, max_events, note }` |
-| FR-07 | `GET` | `/api/catalog/admin_packages.php` | *(none)* | `{ packages: [{ id, name, description, inclusions_text, is_active, sort_order, tiers: [...] }] }` |
+| FR-07 | `GET` | `/api/catalog/admin_packages.php` | *(none)* | `{ packages: [{ id, name, description, inclusions_text, is_active, sort_order, tiers: [...] }], addons: [{ id, name, description, is_active, sort_order, tiers: [{ id, pax_label, price, is_active }] }] }` |
 | FR-07 | `POST` | `/api/catalog/save_package.php` | `JSON`: `id` (null to create, int to update), `name`, `description`, `inclusions_text`, `is_active`, `tiers: [{ pax_count, price }]` | `{ package_id }` |
 | FR-07 | `POST` | `/api/catalog/toggle_package.php` | `JSON`: `package_id`, `is_active` (opt) | `{ package_id, is_active }` |
+| FR-07 | `POST` | `/api/catalog/save_addon.php` | `JSON`: `id` (null to create, int to update), `name`, `description`, `is_active`, `tiers: [{ pax_label, price }]` | `{ addon_id }` |
+| FR-07 | `POST` | `/api/catalog/toggle_addon.php` | `JSON`: `addon_id`, `is_active` (opt) | `{ addon_id, is_active }` |
 | FR-09 | `GET` | `/api/bookings/admin_list.php` | `?status=&date_from=&date_to=&search=&limit=20&offset=0` | `{ rows: [...], total }` |
 | FR-09 | `GET` | `/api/bookings/detail.php` | `?booking_id=42` | Full booking record + customer profile + line items + payment proofs + competing same-date inquiries |
 | FR-09/NFR-04 | `GET` | `/api/bookings/receipt_image.php` | `?proof_id=15` | Streams verified image bytes (`image/jpeg`, `image/png`, `image/webp`) |
