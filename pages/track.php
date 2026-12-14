@@ -78,11 +78,12 @@ require SHARED_PATH . '/components/navbar.php';
                             : ASSETS_URL . '/images/payment-qr-placeholder.svg';
                         ?>
                         <div class="text-center p-2 rounded bg-white border">
-                            <img src="<?= e($primaryQr) ?>"
+                            <img id="trackerPrimaryQrImg"
+                                 src="<?= e($primaryQr) ?>"
                                  alt="Payment QR Code"
                                  class="img-fluid rounded"
                                  style="max-width: 145px;">
-                            <div class="small fw-semibold text-chocolate mt-1">Scan to Pay via <?= e($paymentChannels[0]['method'] ?? 'GCash / Maya') ?></div>
+                            <div id="trackerPrimaryQrLabel" class="small fw-semibold text-chocolate mt-1">Scan to Pay via <?= e($paymentChannels[0]['method'] ?? 'GCash / Maya') ?></div>
                         </div>
                     </div>
                 </div>
@@ -196,5 +197,30 @@ require SHARED_PATH . '/components/navbar.php';
         </section>
     </div>
 </main>
+
+<!-- Payment Channel QR Preview Modal -->
+<div class="modal fade brand-modal" id="trackerQrModal" tabindex="-1" aria-labelledby="trackerQrModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2 class="modal-title h5 mb-0" id="trackerQrModalTitle">Scan to Pay</h2>
+                    <div class="small text-muted-brand mt-1" id="trackerQrModalAccount"></div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center p-4">
+                <img id="trackerQrModalImg"
+                     src="<?= e($primaryQr) ?>"
+                     alt="Payment Channel QR Code"
+                     class="img-fluid rounded border bg-white p-2"
+                     style="max-height: 360px;">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-brand btn-sm-touch" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 <?php require SHARED_PATH . '/components/footer.php'; ?>

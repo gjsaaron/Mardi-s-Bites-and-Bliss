@@ -2,13 +2,18 @@
 /**
  * Shared customer footer markup.
  */
+require_once MODULES_PATH . '/settings/SettingsService.php';
+$footerSettings = SettingsService::getSettings();
+$footerBrandName = (string) ($footerSettings['business_name'] ?? APP_NAME);
+$footerPhone = (string) ($footerSettings['contact_mobile'] ?? '+63 917 555 0148');
+$footerEmail = (string) ($footerSettings['contact_email'] ?? 'hello@mardisbites.ph');
 ?>
 <footer class="customer-footer">
     <div class="container">
         <div class="row g-4">
             <div class="col-lg-4">
-                <a class="brand-logo-link mb-3" href="<?= BASE_URL ?>/index.php" aria-label="<?= e(APP_NAME) ?> Home">
-                    <img src="<?= ASSETS_URL ?>/images/logo.png" alt="<?= e(APP_NAME) ?>" class="brand-logo-img">
+                <a class="brand-logo-link mb-3" href="<?= BASE_URL ?>/index.php" aria-label="<?= e($footerBrandName) ?> Home">
+                    <img src="<?= ASSETS_URL ?>/images/logo.png" alt="<?= e($footerBrandName) ?>" class="brand-logo-img">
                 </a>
                 <p class="text-muted-brand mb-0">
                     Handcrafted grazing tables and artisanal platters for weddings, birthdays, corporate events, and intimate gatherings across Metro Manila &amp; nearby provinces.
@@ -35,8 +40,8 @@
             <div class="col-lg-3">
                 <h2 class="h6 mb-3">Get in Touch</h2>
                 <ul class="list-unstyled d-flex flex-column gap-2 text-muted-brand mb-0">
-                    <li><i class="bi bi-telephone me-2" aria-hidden="true"></i>+63 917 555 0148</li>
-                    <li><i class="bi bi-envelope me-2" aria-hidden="true"></i>hello@mardisbites.ph</li>
+                    <li><i class="bi bi-telephone me-2" aria-hidden="true"></i><?= e($footerPhone) ?></li>
+                    <li><i class="bi bi-envelope me-2" aria-hidden="true"></i><?= e($footerEmail) ?></li>
                     <li><i class="bi bi-geo-alt me-2" aria-hidden="true"></i>Quezon City, Metro Manila</li>
                 </ul>
             </div>
@@ -44,7 +49,7 @@
 
         <hr class="brand-divider">
         <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2 small text-muted-brand">
-            <span>&copy; <?= date('Y') ?> <?= e(APP_NAME) ?>. All rights reserved.</span>
+            <span>&copy; <?= date('Y') ?> <?= e($footerBrandName) ?>. All rights reserved.</span>
             <span>Prices in Philippine Pesos (₱)</span>
         </div>
     </div>

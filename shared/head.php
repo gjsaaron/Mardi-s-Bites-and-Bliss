@@ -8,11 +8,15 @@
  */
 require_once __DIR__ . '/config/config.php';
 require_once SHARED_PATH . '/helpers/format.php';
+require_once MODULES_PATH . '/settings/SettingsService.php';
+
+$siteSettings = SettingsService::getSettings();
+$brandBusinessName = (string) ($siteSettings['business_name'] ?? APP_NAME);
 
 $resolvedTitle = $pageTitle ?? ($pageName ?? '');
 $title = $resolvedTitle !== ''
-    ? e($resolvedTitle) . ' | ' . APP_NAME
-    : APP_NAME;
+    ? e($resolvedTitle) . ' | ' . e($brandBusinessName)
+    : e($brandBusinessName);
 $additionalCss = isset($extraCss) && is_array($extraCss)
     ? $extraCss
     : ((($pageName ?? '') === 'Home') ? ['customer.css'] : []);

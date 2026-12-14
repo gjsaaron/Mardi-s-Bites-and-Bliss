@@ -380,6 +380,40 @@ function initBookingTracker() {
     requestReceiptEmail(e.currentTarget);
   });
 
+  // Payment channel "Show QR" buttons
+  document.getElementById('trackerPaymentChannelsCard')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.show-qr-btn');
+    if (!btn) return;
+    const method = btn.getAttribute('data-qr-method') || 'Payment Channel';
+    const account = btn.getAttribute('data-qr-account') || '';
+    const src = btn.getAttribute('data-qr-src') || '';
+    if (!src) return;
+
+    const inlineImg = document.getElementById('trackerPrimaryQrImg');
+    const inlineLabel = document.getElementById('trackerPrimaryQrLabel');
+    if (inlineImg) {
+      inlineImg.src = src;
+      inlineImg.alt = `${method} QR Code`;
+    }
+    if (inlineLabel) {
+      inlineLabel.textContent = `Scan to Pay via ${method}`;
+    }
+
+    const qrModalEl = document.getElementById('trackerQrModal');
+    if (qrModalEl && typeof bootstrap !== 'undefined') {
+      const titleEl = document.getElementById('trackerQrModalTitle');
+      const acctEl = document.getElementById('trackerQrModalAccount');
+      const modalImg = document.getElementById('trackerQrModalImg');
+      if (titleEl) titleEl.textContent = `${method} QR Code`;
+      if (acctEl) acctEl.textContent = account;
+      if (modalImg) {
+        modalImg.src = src;
+        modalImg.alt = `${method} QR Code`;
+      }
+      bootstrap.Modal.getOrCreateInstance(qrModalEl).show();
+    }
+  });
+
   trackerForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     activeRef = document.getElementById('trackRefCode').value.trim();
