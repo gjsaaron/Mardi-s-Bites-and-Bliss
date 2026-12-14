@@ -89,6 +89,22 @@ require SHARED_PATH . '/components/sidebar.php';
     </div>
 
     <div class="col-12">
+        <section class="owner-section-card p-3 p-md-4" aria-labelledby="settings-channels-heading">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h2 id="settings-channels-heading" class="h4 mb-1">Payment Channels &amp; QR Codes</h2>
+                    <p class="small text-muted-brand mb-0">Customers see these channels and QR codes on the Track Booking payment section.</p>
+                </div>
+                <button type="button" class="btn btn-brand-outline btn-sm-touch" id="addPaymentChannelBtn">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    <span>Add Channel</span>
+                </button>
+            </div>
+            <div id="settingsPaymentChannelsList" class="d-flex flex-column gap-3"></div>
+        </section>
+    </div>
+
+    <div class="col-12">
         <section class="owner-section-card p-3 p-md-4" aria-labelledby="settings-health-heading">
             <h2 id="settings-health-heading" class="h4 mb-2">System &amp; Database Node Health</h2>
             <div id="settingsDbHealth" class="small text-muted-brand">Checking PostgreSQL node status...</div>

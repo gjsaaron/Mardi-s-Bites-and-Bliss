@@ -1334,6 +1334,118 @@ async function initSettingsFormApi() {
   const maxDaysEl = document.getElementById('setStockMaxDays');
   const updatedEl = document.getElementById('settingsUpdatedAt');
   const saveBtn = document.getElementById('saveSettingsBtn');
+  const channelsListEl = document.getElementById('settingsPaymentChannelsList');
+  const addChannelBtn = document.getElementById('addPaymentChannelBtn');
+  const esc = window.MardiHelpers ? window.MardiHelpers.escapeHtml : (v) => String(v || '');
+  const baseUrl = (window.BASE_URL || '/Mardi-s-Bites-and-Bliss').replace(/\/+$/, '');
+  let paymentChannelsState = [];
+
+  function renderPaymentChannels() {
+    if (!channelsListEl) return;
+    if (!Array.isArray(paymentChannelsState) || paymentChannelsState.length === 0) {
+      channelsListEl.innerHTML = '<p class="small text-muted-brand mb-0">No payment channels configured. Click Add Channel to add one.</p>';
+      return;
+    }
+    channelsListEl.innerHTML = paymentChannelsState.map((ch, idx) => {
+      const qrPath = String(ch.qr_image || '').trim();
+      const qrUrl = qrPath ? `${baseUrl}/${qrPath.replace(/^\/+/, '')}` : '';
+      return `
+        <div class="p-3 rounded border bg-white payment-channel-row" data-channel-idx="${idx}">
+          <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-3">
+              <label class="form-label small mb-1">Method</label>
+              <input type="text" class="form-control form-control-sm ch-method" maxlength="80" value="${esc(ch.method || '')}" placeholder="e.g. GCash" required>
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label small mb-1">Account Name</label>
+              <input type="text" class="form-control form-control-sm ch-name" maxlength="120" value="${esc(ch.account_name || '')}" placeholder="Account holder name" required>
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label small mb-1">Account / Mobile #</label>
+              <input type="text" class="form-control form-control-sm ch-number" maxlength="80" value="${esc(ch.account_number || '')}" placeholder="0917 555 0148" required>
+            </div>
+            <div class="col-12 col-md-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+              <div class="d-flex align-items-center gap-2">
+                ${qrUrl ? `<img src="${esc(qrUrl)}" alt="QR" class="rounded border" style="width: 38px; height: 38px; object-fit: cover;">` : '<span class="small text-muted-brand">No QR</span>'}
+                <label class="btn btn-brand-outline btn-sm mb-0" style="cursor: pointer;">
+                  <i class="bi bi-qr-code" aria-hidden="true"></i>
+                  <span>${qrUrl ? 'Change QR' : 'Upload QR'}</span>
+                  <input type="file" class="d-none ch-qr-input" accept="image/jpeg,image/png,image/webp">
+                </label>
+              </div>
+              <button type="button" class="btn btn-outline-danger btn-sm ch-remove-btn" title="Remove channel" aria-label="Remove channel">
+                <i class="bi bi-trash" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+          <input type="hidden" class="ch-qr-path" value="${esc(qrPath)}">
+        </div>
+      `;
+    }).join('');
+  }
+
+  function readPaymentChannelsFromDom() {
+    if (!channelsListEl) return paymentChannelsState;
+    const rows = Array.from(channelsListEl.querySelectorAll('.payment-channel-row'));
+    return rows.map((row) => ({
+      method: row.querySelector('.ch-method')?.value.trim() || '',
+      account_name: row.querySelector('.ch-name')?.value.trim() || '',
+      account_number: row.querySelector('.ch-number')?.value.trim() || '',
+      qr_image: row.querySelector('.ch-qr-path')?.value.trim() || '',
+    })).filter((c) => c.method !== '' && c.account_number !== '');
+  }
+
+  addChannelBtn?.addEventListener('click', () => {
+    paymentChannelsState = readPaymentChannelsFromDom();
+    paymentChannelsState.push({
+      method: '',
+      account_name: bizNameEl?.value.trim() || "Mardi's Bites & Bliss",
+      account_number: '',
+      qr_image: '',
+    });
+    renderPaymentChannels();
+  });
+
+  channelsListEl?.addEventListener('click', (e) => {
+    const removeBtn = e.target.closest('.ch-remove-btn');
+    if (!removeBtn) return;
+    const row = removeBtn.closest('.payment-channel-row');
+    const idx = Number(row?.getAttribute('data-channel-idx') ?? '-1');
+    paymentChannelsState = readPaymentChannelsFromDom();
+    if (idx >= 0 && idx < paymentChannelsState.length) {
+      paymentChannelsState.splice(idx, 1);
+    }
+    renderPaymentChannels();
+  });
+
+  channelsListEl?.addEventListener('change', async (e) => {
+    const fileInput = e.target.closest('.ch-qr-input');
+    if (!fileInput || !fileInput.files?.[0]) return;
+    const row = fileInput.closest('.payment-channel-row');
+    const idx = Number(row?.getAttribute('data-channel-idx') ?? '-1');
+    const fd = new FormData();
+    fd.append('qr_file', fileInput.files[0]);
+
+    try {
+      const res = await fetch(`${baseUrl}/api/system/upload_qr.php`, {
+        method: 'POST',
+        body: fd,
+        credentials: 'same-origin',
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'QR upload failed.');
+      }
+      paymentChannelsState = readPaymentChannelsFromDom();
+      if (idx >= 0 && idx < paymentChannelsState.length) {
+        paymentChannelsState[idx].qr_image = json.data?.qr_image || '';
+      }
+      renderPaymentChannels();
+      window.MardiUI?.showToast('QR image uploaded. Click Save Settings to apply.', 'success');
+    } catch (err) {
+      window.MardiUI?.showToast(err.message || 'Unable to upload QR image.', 'error');
+    }
+  });
 
   function applySettingsToForm(s) {
     if (!s) return;
@@ -1347,6 +1459,10 @@ async function initSettingsFormApi() {
     if (capEl) capEl.value = String(s.default_daily_capacity ?? 3);
     if (minDaysEl) minDaysEl.value = String(s.stock_alert_min_days ?? 3);
     if (maxDaysEl) maxDaysEl.value = String(s.stock_alert_max_days ?? 7);
+    if (Array.isArray(s.payment_channels)) {
+      paymentChannelsState = s.payment_channels.map((c) => ({ ...c }));
+      renderPaymentChannels();
+    }
     if (updatedEl) {
       updatedEl.textContent = s.updated_at ? `Last updated: ${String(s.updated_at).slice(0, 19).replace('T', ' ')}` : '';
     }
@@ -1390,6 +1506,7 @@ async function initSettingsFormApi() {
         stock_alert_min_days: minD,
         stock_alert_max_days: maxD,
         default_daily_capacity: parseInt(capEl?.value || '3', 10),
+        payment_channels: readPaymentChannelsFromDom(),
       };
 
       const saved = await window.apiFetch('/api/settings/save.php', {

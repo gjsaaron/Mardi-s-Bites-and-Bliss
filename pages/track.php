@@ -50,18 +50,39 @@ require SHARED_PATH . '/components/navbar.php';
                         <div class="fw-semibold small mb-2">Payment Channels</div>
                         <ul class="list-unstyled small d-flex flex-column gap-2 mb-3">
                             <?php foreach ($paymentChannels as $channel): ?>
-                                <li class="p-2 rounded bg-white border">
-                                    <div class="fw-semibold"><?= e($channel['method']) ?></div>
-                                    <div class="text-muted-brand"><?= e($channel['account_name']) ?> &middot; <?= e($channel['account_number']) ?></div>
+                                <?php
+                                $qrPath = trim((string) ($channel['qr_image'] ?? ''));
+                                $qrSrc = $qrPath !== ''
+                                    ? BASE_URL . '/' . ltrim($qrPath, '/')
+                                    : ASSETS_URL . '/images/payment-qr-placeholder.svg';
+                                ?>
+                                <li class="p-2 rounded bg-white border d-flex justify-content-between align-items-center gap-2">
+                                    <div>
+                                        <div class="fw-semibold"><?= e($channel['method']) ?></div>
+                                        <div class="text-muted-brand"><?= e($channel['account_name']) ?> &middot; <?= e($channel['account_number']) ?></div>
+                                    </div>
+                                    <button type="button"
+                                            class="btn btn-brand-outline btn-sm show-qr-btn flex-shrink-0"
+                                            data-qr-method="<?= e($channel['method']) ?>"
+                                            data-qr-account="<?= e($channel['account_name'] . ' · ' . $channel['account_number']) ?>"
+                                            data-qr-src="<?= e($qrSrc) ?>">
+                                        <i class="bi bi-qr-code" aria-hidden="true"></i>
+                                        <span>Show QR</span>
+                                    </button>
                                 </li>
                             <?php endforeach; ?>
                         </ul>
+                        <?php
+                        $primaryQr = !empty($paymentChannels[0]['qr_image'])
+                            ? BASE_URL . '/' . ltrim((string) $paymentChannels[0]['qr_image'], '/')
+                            : ASSETS_URL . '/images/payment-qr-placeholder.svg';
+                        ?>
                         <div class="text-center p-2 rounded bg-white border">
-                            <img src="<?= e(ASSETS_URL) ?>/images/payment-qr-placeholder.svg"
-                                 alt="GCash / Maya QR Code Placeholder"
+                            <img src="<?= e($primaryQr) ?>"
+                                 alt="Payment QR Code"
                                  class="img-fluid rounded"
                                  style="max-width: 145px;">
-                            <div class="small fw-semibold text-chocolate mt-1">Scan to Pay via GCash / Maya</div>
+                            <div class="small fw-semibold text-chocolate mt-1">Scan to Pay via <?= e($paymentChannels[0]['method'] ?? 'GCash / Maya') ?></div>
                         </div>
                     </div>
                 </div>
@@ -128,8 +149,8 @@ require SHARED_PATH . '/components/navbar.php';
                                 </button>
                             </div>
                             <div class="d-flex align-items-center gap-3 p-2 rounded-3 bg-white border mb-3">
-                                <img src="<?= e(ASSETS_URL) ?>/images/payment-qr-placeholder.svg"
-                                     alt="GCash / Maya QR Code Placeholder"
+                                <img src="<?= e($primaryQr) ?>"
+                                     alt="Payment QR Code"
                                      class="rounded border flex-shrink-0"
                                      style="max-width: 72px;">
                                 <div class="small">
