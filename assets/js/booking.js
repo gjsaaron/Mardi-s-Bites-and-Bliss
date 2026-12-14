@@ -448,17 +448,6 @@ document.addEventListener('DOMContentLoaded', () => {
         termsCheck.classList.toggle('is-invalid', !checked);
         if (!checked) valid = false;
       }
-
-      const receiptInput = document.getElementById('bookingReceiptFile');
-      const amountClaimedInput = document.getElementById('bookingAmountClaimed');
-      if (receiptInput && receiptInput.files && receiptInput.files[0] && amountClaimedInput) {
-        const amt = parseFloat(amountClaimedInput.value || '0');
-        const amtValid = Number.isFinite(amt) && amt > 0;
-        amountClaimedInput.classList.toggle('is-invalid', !amtValid);
-        if (!amtValid) valid = false;
-      } else if (amountClaimedInput) {
-        amountClaimedInput.classList.remove('is-invalid');
-      }
     }
 
     if (!valid) {
@@ -515,18 +504,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (channelFeedback) {
           channelFeedback.classList.add('d-none');
           channelFeedback.classList.remove('d-block');
-        }
-      }
-    }
-    if (event.target && event.target.id === 'bookingReceiptFile') {
-      const fileInput = event.target;
-      const amtInput = document.getElementById('bookingAmountClaimed');
-      if (fileInput.files && fileInput.files[0] && amtInput && (!amtInput.value || parseFloat(amtInput.value) <= 0)) {
-        const pkg = getSelectedPackage();
-        const addons = getSelectedAddons();
-        const estTotal = (pkg ? pkg.price : 0) + addons.reduce((s, a) => s + a.price, 0);
-        if (estTotal > 0) {
-          amtInput.value = (estTotal * downPaymentRate).toFixed(2);
         }
       }
     }
@@ -593,15 +570,6 @@ document.addEventListener('DOMContentLoaded', () => {
     fd.append('event_location', document.getElementById('eventVenue').value.trim());
     fd.append('special_requests', combinedRequests);
     fd.append('items', JSON.stringify(items));
-
-    const receiptFileEl = document.getElementById('bookingReceiptFile');
-    if (receiptFileEl && receiptFileEl.files && receiptFileEl.files[0]) {
-      const claimedVal = parseFloat(document.getElementById('bookingAmountClaimed')?.value || '0');
-      const refVal = document.getElementById('bookingReceiptRef')?.value.trim() || '';
-      fd.append('receipt_file', receiptFileEl.files[0]);
-      fd.append('amount_claimed', claimedVal.toFixed(2));
-      if (refVal) fd.append('receipt_ref', refVal);
-    }
 
     submitBtn.disabled = true;
     try {

@@ -336,6 +336,15 @@ class PublicBookingService
         }
 
         $referenceNumber = validateOptionalString($input, 'reference_number', 120);
+
+        $preCheck = self::trackBooking($referenceCode, $contact);
+        if ($preCheck === null) {
+            throw new RuntimeException('Booking not found or contact does not match.');
+        }
+        if (!in_array((string) ($preCheck['status'] ?? ''), ['Awaiting Down Payment', 'Confirmed'], true)) {
+            throw new InvalidArgumentException('Payment receipts can only be uploaded after your booking is approved.');
+        }
+
         $savedFileName = self::storeReceiptFile($receiptFile);
 
         $result = dbCallProcedure(

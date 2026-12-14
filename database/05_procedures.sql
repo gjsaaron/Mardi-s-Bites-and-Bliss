@@ -558,8 +558,8 @@ BEGIN
         RAISE EXCEPTION 'Booking not found or contact does not match.';
     END IF;
 
-    IF v_status IN ('Cancelled', 'Rejected', 'Completed') THEN
-        RAISE EXCEPTION 'Cannot upload payment receipt for a % booking.', v_status;
+    IF v_status NOT IN ('Awaiting Down Payment', 'Confirmed') THEN
+        RAISE EXCEPTION 'Payment receipts can only be uploaded after your booking is approved.';
     END IF;
 
     INSERT INTO payment_proofs (
@@ -895,8 +895,8 @@ BEGIN
 
     CASE p_action
         WHEN 'approve' THEN
-            IF v_booking.status <> 'Pending Review' THEN
-                RAISE EXCEPTION 'Only Pending Review bookings can be approved (current: %).', v_booking.status;
+            IF v_booking.status NOT IN ('Pending Review', 'Quote Sent') THEN
+                RAISE EXCEPTION 'Only Pending Review or Quote Sent bookings can be approved (current: %).', v_booking.status;
             END IF;
             UPDATE bookings
                SET status      = 'Awaiting Down Payment',

@@ -46,7 +46,7 @@ require SHARED_PATH . '/components/navbar.php';
                         </button>
                     </form>
 
-                    <div class="card brand-card-warm rounded-4 p-3 mt-4">
+                    <div id="trackerPaymentChannelsCard" class="card brand-card-warm rounded-4 p-3 mt-4 d-none">
                         <div class="fw-semibold small mb-2">Payment Channels</div>
                         <ul class="list-unstyled small d-flex flex-column gap-2 mb-3">
                             <?php foreach ($paymentChannels as $channel): ?>
@@ -112,7 +112,11 @@ require SHARED_PATH . '/components/navbar.php';
                             Receipt uploads are closed for this booking.
                         </div>
 
-                        <div id="trackerUploadWrap">
+                        <div id="trackerPendingApprovalNotice" class="alert alert-info py-2 px-3 small mb-0 d-none" role="status">
+                            <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Your booking is currently pending admin review. Payment instructions and receipt upload will unlock once approved.
+                        </div>
+
+                        <div id="trackerUploadWrap" class="d-none">
                             <div id="trackerDpNotice" class="alert alert-success py-2 px-3 small d-none">
                                 Down payment verified! Please upload your receipt for the remaining balance below.
                             </div>

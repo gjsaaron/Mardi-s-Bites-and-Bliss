@@ -476,23 +476,22 @@ class Mailer
         $dpRate = (float) ($brand['down_payment_rate'] ?? 0.50);
         $dpPct = (int) ($brand['down_payment_percent'] ?? round($dpRate * 100));
         $requiredDp = round($totalPrice * $dpRate, 2);
-        $paymentNumber = trim((string) ($brand['payment_number'] ?? ''));
 
         $trackUrl = self::buildTrackingUrl($referenceCode, $toEmail);
         $subject = "Booking Inquiry Received ({$referenceCode}) - {$businessName}";
 
         $bodyText = "Hi {$fullName},\n\n"
             . "Thank you for booking with {$businessName}!\n"
+            . "Your booking request is currently Pending Review. Please wait for our approval email before sending any down payment.\n\n"
             . "Reference Code: {$referenceCode}\n"
             . ($eventType !== null && trim($eventType) !== '' ? "Event Type: {$eventType}\n" : '')
             . "Event Date: {$eventDate}\n"
             . ($eventLocation !== null && trim($eventLocation) !== '' ? "Venue: {$eventLocation}\n" : '')
             . ($itemsSummary !== null && trim($itemsSummary) !== '' ? "Package / Items: {$itemsSummary}\n" : '')
             . "Estimated Total: PHP " . number_format($totalPrice, 2) . "\n"
-            . "Required {$dpPct}% Down Payment: PHP " . number_format($requiredDp, 2) . "\n"
-            . ($paymentNumber !== '' ? "GCash / Maya Payment Number: {$paymentNumber}\n" : '')
+            . "Required {$dpPct}% Down Payment (upon approval): PHP " . number_format($requiredDp, 2) . "\n"
             . "Status: Pending Review\n\n"
-            . "Track your booking & upload payment receipts here:\n{$trackUrl}\n";
+            . "Once approved, GCash / Maya payment instructions and receipt upload will unlock on your Booking Tracker:\n{$trackUrl}\n";
 
         $rows = [
             ['label' => 'Reference Code', 'value' => $referenceCode],
@@ -508,20 +507,17 @@ class Mailer
             $rows[] = ['label' => 'Package / Items', 'value' => trim($itemsSummary)];
         }
         $rows[] = ['label' => 'Estimated Total', 'value' => '₱' . number_format($totalPrice, 2)];
-        $rows[] = ['label' => "Required {$dpPct}% Down Payment", 'value' => '₱' . number_format($requiredDp, 2)];
-        if ($paymentNumber !== '') {
-            $rows[] = ['label' => 'GCash / Maya Number', 'value' => $paymentNumber];
-        }
+        $rows[] = ['label' => "{$dpPct}% Down Payment (Upon Approval)", 'value' => '₱' . number_format($requiredDp, 2)];
         $rows[] = ['label' => 'Status', 'value' => 'Pending Review'];
 
         $bodyHtml = self::renderHtmlTemplate(
             'Booking Inquiry Received',
             $fullName,
-            "Thank you for booking with {$businessName}! Here is a summary of your event request.",
+            "Thank you for booking with {$businessName}! Your request is currently Pending Review — please wait for our approval email before sending any down payment.",
             $rows,
-            'Track Your Booking',
+            'Track Booking Status',
             $trackUrl,
-            "You can check your booking status or upload your {$dpPct}% down-payment receipt anytime using the button above."
+            'Once our team approves your booking, GCash / Maya payment instructions and receipt upload will unlock on your Booking Tracker.'
         );
 
         return self::send($toEmail, $fullName, $subject, $bodyText, $bodyHtml);
@@ -601,6 +597,10 @@ class Mailer
         $headline = $actionLabels[$action] ?? 'Booking status updated';
         $brand = self::getBrandSettings();
         $businessName = trim((string) ($brand['business_name'] ?? "Mardi's Bites and Bliss"));
+        $paymentNumber = trim((string) ($brand['payment_number'] ?? ''));
+        $dpRate = (float) ($brand['down_payment_rate'] ?? 0.50);
+        $dpPct = (int) ($brand['down_payment_percent'] ?? round($dpRate * 100));
+        $requiredDp = round($totalPrice * $dpRate, 2);
         $trackUrl = self::buildTrackingUrl($referenceCode, $toEmail);
 
         $rows = [
@@ -608,8 +608,14 @@ class Mailer
             ['label' => 'Current Status', 'value' => $newStatus],
             ['label' => 'Event Date', 'value' => $eventDate],
             ['label' => 'Total Price', 'value' => '₱' . number_format($totalPrice, 2)],
-            ['label' => 'Balance Due', 'value' => '₱' . number_format($balanceDue, 2)],
         ];
+        if ($action === 'approve' && $totalPrice > 0) {
+            $rows[] = ['label' => "Required {$dpPct}% Down Payment", 'value' => '₱' . number_format($requiredDp, 2)];
+            if ($paymentNumber !== '') {
+                $rows[] = ['label' => 'GCash / Maya Number', 'value' => $paymentNumber];
+            }
+        }
+        $rows[] = ['label' => 'Balance Due', 'value' => '₱' . number_format($balanceDue, 2)];
         if ($extraNote !== null && trim($extraNote) !== '') {
             $rows[] = ['label' => 'Note', 'value' => trim($extraNote)];
         }
@@ -617,22 +623,37 @@ class Mailer
         $subject = "{$headline} ({$referenceCode}) - {$businessName}";
         $bodyText = "Hi {$fullName},\n\n"
             . "{$headline}.\n\n"
+            . ($action === 'approve'
+                ? "Great news! Your booking is approved and ready for your {$dpPct}% down payment to lock in your event date.\n\n"
+                : '')
             . "Reference Code: {$referenceCode}\n"
             . "Current Status: {$newStatus}\n"
             . "Event Date: {$eventDate}\n"
             . "Total Price: PHP " . number_format($totalPrice, 2) . "\n"
+            . ($action === 'approve' && $totalPrice > 0
+                ? "Required {$dpPct}% Down Payment: PHP " . number_format($requiredDp, 2) . "\n"
+                    . ($paymentNumber !== '' ? "GCash / Maya Number: {$paymentNumber}\n" : '')
+                : '')
             . "Balance Due: PHP " . number_format($balanceDue, 2) . "\n"
             . ($extraNote !== null && trim($extraNote) !== '' ? "Note: " . trim($extraNote) . "\n" : '')
-            . "\nTrack your booking here:\n{$trackUrl}\n";
+            . "\n" . ($action === 'approve' ? 'Send payment & upload your receipt here:' : 'Track your booking here:') . "\n{$trackUrl}\n";
+
+        $introMsg = $action === 'approve'
+            ? "Great news! Your booking is approved and ready for your {$dpPct}% down payment to lock in your event date."
+            : "{$headline}. Here are your latest booking details.";
+        $ctaLabel = $action === 'approve' ? 'Pay DP & Upload Receipt' : 'Track Your Booking';
+        $footerMsg = $action === 'approve'
+            ? "Send your {$dpPct}% down payment via GCash / Maya using the tracker button above, then upload your receipt screenshot for verification."
+            : 'Use the button above to view your booking status or upload payment receipts.';
 
         $bodyHtml = self::renderHtmlTemplate(
             $headline,
             $fullName,
-            "{$headline}. Here are your latest booking details.",
+            $introMsg,
             $rows,
-            'Track Your Booking',
+            $ctaLabel,
             $trackUrl,
-            'Use the button above to view your booking status or upload payment receipts.'
+            $footerMsg
         );
 
         return self::send($toEmail, $fullName, $subject, $bodyText, $bodyHtml);

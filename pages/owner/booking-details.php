@@ -72,7 +72,7 @@ require SHARED_PATH . '/components/sidebar.php';
             </div>
 
             <div class="d-grid gap-2" id="bdActionButtons">
-                <button type="button" class="btn btn-brand-olive btn-sm-touch" id="btnApproveBooking" data-booking-action="approve">
+                <button type="button" class="btn btn-brand-olive btn-sm-touch d-none" id="btnApproveBooking" data-booking-action="approve">
                     <i class="bi bi-check2-circle" aria-hidden="true"></i>
                     <span>Approve (Await DP)</span>
                 </button>
@@ -80,27 +80,27 @@ require SHARED_PATH . '/components/sidebar.php';
                     <i class="bi bi-tag" aria-hidden="true"></i>
                     <span>Set Custom Quote</span>
                 </button>
-                <button type="button" class="btn btn-brand-outline btn-sm-touch" id="btnRescheduleBooking" data-bs-toggle="modal" data-bs-target="#rescheduleBookingModal">
+                <button type="button" class="btn btn-brand-outline btn-sm-touch d-none" id="btnRescheduleBooking" data-bs-toggle="modal" data-bs-target="#rescheduleBookingModal">
                     <i class="bi bi-calendar2-week" aria-hidden="true"></i>
                     <span>Reschedule</span>
                 </button>
-                <button type="button" class="btn btn-brand-outline btn-sm-touch" id="btnMarkDpPaid" data-booking-action="mark_dp_paid">
+                <button type="button" class="btn btn-brand-outline btn-sm-touch d-none" id="btnMarkDpPaid" data-booking-action="mark_dp_paid">
                     <i class="bi bi-wallet2" aria-hidden="true"></i>
                     <span>Mark DP Paid (50%)</span>
                 </button>
-                <button type="button" class="btn btn-brand-outline btn-sm-touch" id="btnMarkFullyPaid" data-booking-action="mark_fully_paid">
+                <button type="button" class="btn btn-brand-outline btn-sm-touch d-none" id="btnMarkFullyPaid" data-booking-action="mark_fully_paid">
                     <i class="bi bi-cash-coin" aria-hidden="true"></i>
                     <span>Mark Fully Paid</span>
                 </button>
-                <button type="button" class="btn btn-brand-outline btn-sm-touch" id="btnCompleteBooking" data-booking-action="complete">
+                <button type="button" class="btn btn-brand-outline btn-sm-touch d-none" id="btnCompleteBooking" data-booking-action="complete">
                     <i class="bi bi-flag" aria-hidden="true"></i>
                     <span>Mark Completed</span>
                 </button>
-                <button type="button" class="btn btn-outline-danger btn-sm-touch" id="btnRejectBooking" data-booking-action="reject">
+                <button type="button" class="btn btn-outline-danger btn-sm-touch d-none" id="btnRejectBooking" data-booking-action="reject">
                     <i class="bi bi-slash-circle" aria-hidden="true"></i>
                     <span>Reject Booking</span>
                 </button>
-                <button type="button" class="btn btn-brand-danger btn-sm-touch" id="btnCancelBooking" data-bs-toggle="modal" data-bs-target="#cancelBookingModal">
+                <button type="button" class="btn btn-brand-danger btn-sm-touch d-none" id="btnCancelBooking" data-bs-toggle="modal" data-bs-target="#cancelBookingModal">
                     <i class="bi bi-x-circle" aria-hidden="true"></i>
                     <span>Cancel Booking</span>
                 </button>

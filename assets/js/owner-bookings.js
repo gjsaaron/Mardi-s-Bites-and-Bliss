@@ -458,43 +458,47 @@ function initBookingDetailApi() {
       const status = String(b.status || '');
       const total = Number(b.total_price || 0);
       const paid = Number(b.amount_paid_total || 0);
+      const dpVerified = Number(b.down_payment_verified || 0);
       const balanceDue = Number(b.balance_due ?? Math.max(0, total - paid));
       const isFullyPaid = Boolean(b.is_fully_paid) || (total > 0 && balanceDue <= 0);
-      const closed = ['Completed', 'Cancelled', 'Rejected'].includes(status);
+      const isPendingOrQuote = ['Pending Review', 'Quote Sent'].includes(status);
+      const isAwaitingDp = status === 'Awaiting Down Payment';
+      const isConfirmed = status === 'Confirmed';
 
       const approveBtn = document.getElementById('btnApproveBooking');
-      if (approveBtn) approveBtn.classList.toggle('d-none', status !== 'Pending Review');
+      if (approveBtn) approveBtn.classList.toggle('d-none', !isPendingOrQuote);
 
       const setQuoteBtn = document.getElementById('btnSetQuote');
-      if (setQuoteBtn) setQuoteBtn.classList.toggle('d-none', !['Pending Review', 'Quote Sent'].includes(status));
-
-      const reschedBtn = document.getElementById('btnRescheduleBooking');
-      if (reschedBtn) reschedBtn.classList.toggle('d-none', closed);
-
-      const completeBtn = document.getElementById('btnCompleteBooking');
-      if (completeBtn) completeBtn.classList.toggle('d-none', status !== 'Confirmed');
+      if (setQuoteBtn) setQuoteBtn.classList.toggle('d-none', !isPendingOrQuote);
 
       const rejectBtn = document.getElementById('btnRejectBooking');
-      if (rejectBtn) rejectBtn.classList.toggle('d-none', closed);
+      if (rejectBtn) rejectBtn.classList.toggle('d-none', !isPendingOrQuote);
+
+      const reschedBtn = document.getElementById('btnRescheduleBooking');
+      if (reschedBtn) reschedBtn.classList.toggle('d-none', !(isAwaitingDp || isConfirmed));
 
       const cancelBtn = document.getElementById('btnCancelBooking');
-      if (cancelBtn) cancelBtn.classList.toggle('d-none', closed);
+      if (cancelBtn) cancelBtn.classList.toggle('d-none', !(isAwaitingDp || isConfirmed));
+
+      const completeBtn = document.getElementById('btnCompleteBooking');
+      if (completeBtn) completeBtn.classList.toggle('d-none', !isConfirmed);
 
       const dpBtn = document.getElementById('btnMarkDpPaid');
       if (dpBtn) {
         const dpTarget = Math.round(total * 50) / 100;
         const dpNeeded = Math.max(0, dpTarget - paid);
-        const hideDp = total <= 0 || dpNeeded <= 0 || closed;
-        dpBtn.classList.toggle('d-none', hideDp);
-        dpBtn.disabled = hideDp;
+        const showDp = (isAwaitingDp && total > 0 && dpNeeded > 0)
+          || (isConfirmed && dpVerified <= 0 && !isFullyPaid && total > 0 && dpNeeded > 0);
+        dpBtn.classList.toggle('d-none', !showDp);
+        dpBtn.disabled = !showDp;
         dpBtn.setAttribute('data-dp-needed', dpNeeded.toFixed(2));
       }
 
       const fullPaidBtn = document.getElementById('btnMarkFullyPaid');
       if (fullPaidBtn) {
-        const hideFull = closed || isFullyPaid || total <= 0 || balanceDue <= 0;
-        fullPaidBtn.classList.toggle('d-none', hideFull);
-        fullPaidBtn.disabled = hideFull;
+        const showFull = (isAwaitingDp || isConfirmed) && !isFullyPaid && total > 0 && balanceDue > 0;
+        fullPaidBtn.classList.toggle('d-none', !showFull);
+        fullPaidBtn.disabled = !showFull;
         fullPaidBtn.setAttribute('data-balance-due', balanceDue.toFixed(2));
       }
 

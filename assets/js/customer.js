@@ -252,7 +252,10 @@ function initBookingTracker() {
     const dpVerified = Number(data.down_payment_verified || 0);
     const balanceDue = Number(data.balance_due || 0);
     const isFullyPaid = Boolean(data.is_fully_paid) || (totalPrice > 0 && balanceDue <= 0);
-    const isClosed = ['Cancelled', 'Rejected'].includes(String(data.status || ''));
+    const statusStr = String(data.status || '');
+    const isPendingApproval = ['Pending Review', 'Quote Sent'].includes(statusStr);
+    const isClosed = ['Cancelled', 'Rejected', 'Completed'].includes(statusStr);
+    const canUploadPayment = ['Awaiting Down Payment', 'Confirmed'].includes(statusStr) && !isFullyPaid && balanceDue > 0;
 
     // Render submitted proofs history
     const proofsSection = document.getElementById('trackerProofsSection');
@@ -282,6 +285,8 @@ function initBookingTracker() {
     }
 
     const uploadWrap = document.getElementById('trackerUploadWrap');
+    const paymentChannelsCard = document.getElementById('trackerPaymentChannelsCard');
+    const pendingApprovalNotice = document.getElementById('trackerPendingApprovalNotice');
     const fullyPaidCard = document.getElementById('trackerFullyPaidCard');
     const closedNotice = document.getElementById('trackerClosedNotice');
     const dpNotice = document.getElementById('trackerDpNotice');
@@ -289,17 +294,29 @@ function initBookingTracker() {
     const stageSelect = document.getElementById('receiptStage');
     const amountInput = document.getElementById('receiptAmount');
 
-    if (isClosed) {
+    if (paymentChannelsCard) {
+      paymentChannelsCard.classList.toggle('d-none', !canUploadPayment);
+    }
+
+    if (isPendingApproval) {
       uploadWrap?.classList.add('d-none');
       fullyPaidCard?.classList.add('d-none');
+      closedNotice?.classList.add('d-none');
+      pendingApprovalNotice?.classList.remove('d-none');
+    } else if (isClosed) {
+      uploadWrap?.classList.add('d-none');
+      fullyPaidCard?.classList.add('d-none');
+      pendingApprovalNotice?.classList.add('d-none');
       closedNotice?.classList.remove('d-none');
     } else if (isFullyPaid) {
       uploadWrap?.classList.add('d-none');
       closedNotice?.classList.add('d-none');
+      pendingApprovalNotice?.classList.add('d-none');
       fullyPaidCard?.classList.remove('d-none');
-    } else {
+    } else if (canUploadPayment) {
       closedNotice?.classList.add('d-none');
       fullyPaidCard?.classList.add('d-none');
+      pendingApprovalNotice?.classList.add('d-none');
       uploadWrap?.classList.remove('d-none');
 
       const dpAlreadyPaid = dpVerified > 0 || (totalPrice > 0 && amountPaid >= Math.round(totalPrice * 50) / 100);
@@ -322,6 +339,11 @@ function initBookingTracker() {
       if (partialEmailBtn) {
         partialEmailBtn.classList.toggle('d-none', amountPaid <= 0);
       }
+    } else {
+      uploadWrap?.classList.add('d-none');
+      fullyPaidCard?.classList.add('d-none');
+      pendingApprovalNotice?.classList.add('d-none');
+      closedNotice?.classList.remove('d-none');
     }
 
     emptyState?.classList.add('d-none');
@@ -374,6 +396,7 @@ function initBookingTracker() {
     } catch (err) {
       emptyState?.classList.remove('d-none');
       resultCard?.classList.add('d-none');
+      document.getElementById('trackerPaymentChannelsCard')?.classList.add('d-none');
       window.MardiUI?.showToast(err.message || 'Booking not found.', 'error');
     } finally {
       if (btn) btn.disabled = false;

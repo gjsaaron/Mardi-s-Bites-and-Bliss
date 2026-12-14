@@ -246,81 +246,15 @@ require SHARED_PATH . '/components/navbar.php';
                             <div class="col-12">
                                 <span class="form-label d-block">Dietary Preferences &amp; Allergies</span>
                                 <div class="d-flex flex-wrap gap-3">
-                                    <!-- Optional Down Payment Receipt Upload (P1-6 / FR-03) -->
-                        <div class="card brand-card rounded-4 p-3 p-md-4 mb-4 border">
-                            <h3 class="h6 mb-1">Already Paid 50% Down Payment? (Optional)</h3>
-                            <p class="small text-muted-brand mb-3">
-                                You may attach your GCash/Maya/BPI deposit screenshot now, or upload it later using the Reference Tracker.
-                            </p>
-                            <div class="row g-2">
-                                <div class="col-md-5">
-                                    <label for="bookingReceiptFile" class="form-label small mb-1">Receipt Image (JPG/PNG/WEBP)</label>
-                                    <input type="file" id="bookingReceiptFile" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp">
-                                </div>
-                                <div class="col-md-3">
-                                    <label for="bookingAmountClaimed" class="form-label small mb-1">Amount Paid (₱)</label>
-                                    <input type="number" step="0.01" min="1" id="bookingAmountClaimed" class="form-control form-control-sm" placeholder="0.00">
-                                </div>
-                                <div class="col-md-4">
-                                    <label for="bookingReceiptRef" class="form-label small mb-1">Payment Reference #</label>
-                                    <input type="text" id="bookingReceiptRef" class="form-control form-control-sm" maxlength="120" placeholder="e.g. GCASH-123456">
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="form-check">
+                                    <div class="form-check">
                                         <input class="form-check-input" type="checkbox" id="allergyPorkFree" name="allergies[]" value="Pork-free">
                                         <label class="form-check-label" for="allergyPorkFree">Pork-free</label>
                                     </div>
-                                    <!-- Optional Down Payment Receipt Upload (P1-6 / FR-03) -->
-                        <div class="card brand-card rounded-4 p-3 p-md-4 mb-4 border">
-                            <h3 class="h6 mb-1">Already Paid 50% Down Payment? (Optional)</h3>
-                            <p class="small text-muted-brand mb-3">
-                                You may attach your GCash/Maya/BPI deposit screenshot now, or upload it later using the Reference Tracker.
-                            </p>
-                            <div class="row g-2">
-                                <div class="col-md-5">
-                                    <label for="bookingReceiptFile" class="form-label small mb-1">Receipt Image (JPG/PNG/WEBP)</label>
-                                    <input type="file" id="bookingReceiptFile" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp">
-                                </div>
-                                <div class="col-md-3">
-                                    <label for="bookingAmountClaimed" class="form-label small mb-1">Amount Paid (₱)</label>
-                                    <input type="number" step="0.01" min="1" id="bookingAmountClaimed" class="form-control form-control-sm" placeholder="0.00">
-                                </div>
-                                <div class="col-md-4">
-                                    <label for="bookingReceiptRef" class="form-label small mb-1">Payment Reference #</label>
-                                    <input type="text" id="bookingReceiptRef" class="form-control form-control-sm" maxlength="120" placeholder="e.g. GCASH-123456">
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="form-check">
+                                    <div class="form-check">
                                         <input class="form-check-input" type="checkbox" id="allergyNutFree" name="allergies[]" value="Nut-free">
                                         <label class="form-check-label" for="allergyNutFree">Nut-free</label>
                                     </div>
-                                    <!-- Optional Down Payment Receipt Upload (P1-6 / FR-03) -->
-                        <div class="card brand-card rounded-4 p-3 p-md-4 mb-4 border">
-                            <h3 class="h6 mb-1">Already Paid 50% Down Payment? (Optional)</h3>
-                            <p class="small text-muted-brand mb-3">
-                                You may attach your GCash/Maya/BPI deposit screenshot now, or upload it later using the Reference Tracker.
-                            </p>
-                            <div class="row g-2">
-                                <div class="col-md-5">
-                                    <label for="bookingReceiptFile" class="form-label small mb-1">Receipt Image (JPG/PNG/WEBP)</label>
-                                    <input type="file" id="bookingReceiptFile" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp">
-                                </div>
-                                <div class="col-md-3">
-                                    <label for="bookingAmountClaimed" class="form-label small mb-1">Amount Paid (₱)</label>
-                                    <input type="number" step="0.01" min="1" id="bookingAmountClaimed" class="form-control form-control-sm" placeholder="0.00">
-                                </div>
-                                <div class="col-md-4">
-                                    <label for="bookingReceiptRef" class="form-label small mb-1">Payment Reference #</label>
-                                    <input type="text" id="bookingReceiptRef" class="form-control form-control-sm" maxlength="120" placeholder="e.g. GCASH-123456">
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="form-check">
+                                    <div class="form-check">
                                         <input class="form-check-input" type="checkbox" id="allergyVegetarian" name="allergies[]" value="Vegetarian-friendly">
                                         <label class="form-check-label" for="allergyVegetarian">Vegetarian-friendly</label>
                                     </div>
@@ -399,48 +333,6 @@ require SHARED_PATH . '/components/navbar.php';
                             <div class="d-flex justify-content-between text-muted-brand small">
                                 <span><?= e((string) $balPct) ?>% Balance (due on event day)</span>
                                 <span id="reviewBalance">₱0</span>
-                            </div>
-                        </div>
-
-                        <!-- Optional Down Payment Receipt Upload (P1-6 / FR-03) -->
-                        <div class="card brand-card rounded-4 p-3 p-md-4 mb-4 border">
-                            <h3 class="h6 mb-1">Already Paid <?= e((string) $dpPct) ?>% Down Payment? (Optional)</h3>
-                            <p class="small text-muted-brand mb-3">
-                                Scan the QR code or transfer to our official account below, then attach your deposit screenshot (or upload it later using the Reference Tracker).
-                            </p>
-                            <div class="row g-3 align-items-start">
-                                <div class="col-md-5">
-                                    <div class="p-3 rounded-3 bg-white border text-center">
-                                        <img src="<?= e(ASSETS_URL) ?>/images/payment-qr-placeholder.svg"
-                                             alt="GCash / Maya QR Code Placeholder"
-                                             class="img-fluid rounded border bg-white p-1 mb-2"
-                                             style="max-width: 140px;">
-                                        <ul class="list-unstyled small text-start d-flex flex-column gap-1 mb-0">
-                                            <?php foreach ($paymentChannels as $channel): ?>
-                                                <li class="p-2 rounded bg-light border">
-                                                    <div class="fw-semibold"><?= e($channel['method']) ?></div>
-                                                    <div class="text-muted-brand"><?= e($channel['account_name']) ?> &middot; <?= e($channel['account_number']) ?></div>
-                                                </li>
-                                            <?php endforeach; ?>
-                                        </ul>
-                                    </div>
-                                </div>
-                                <div class="col-md-7">
-                                    <div class="row g-2">
-                                        <div class="col-12">
-                                            <label for="bookingReceiptFile" class="form-label small mb-1">Receipt Image (JPG/PNG/WEBP)</label>
-                                            <input type="file" id="bookingReceiptFile" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp">
-                                        </div>
-                                        <div class="col-sm-6">
-                                            <label for="bookingAmountClaimed" class="form-label small mb-1">Amount Paid (₱)</label>
-                                            <input type="number" step="0.01" min="1" id="bookingAmountClaimed" class="form-control form-control-sm" placeholder="0.00">
-                                        </div>
-                                        <div class="col-sm-6">
-                                            <label for="bookingReceiptRef" class="form-label small mb-1">Payment Reference #</label>
-                                            <input type="text" id="bookingReceiptRef" class="form-control form-control-sm" maxlength="120" placeholder="e.g. GCASH-123456">
-                                        </div>
-                                    </div>
-                                </div>
                             </div>
                         </div>
 
@@ -538,35 +430,19 @@ require SHARED_PATH . '/components/navbar.php';
                     <span class="badge rounded-pill text-bg-light border text-dark fs-6 px-3 py-2">
                         Reference: <strong id="confirmRefNumber">#MB-2026-0000</strong>
                     </span>
-                    <?= render_status_badge('awaiting-payment') ?>
+                    <span class="badge rounded-pill status-badge status-badge--pending"><i class="bi bi-hourglass-split" aria-hidden="true"></i><span>Pending Review</span></span>
                 </div>
             </div>
 
             <div class="row g-4 mb-4">
                 <div class="col-md-6">
                     <div class="card brand-card-warm rounded-4 p-4 h-100">
-                        <h3 class="h5 mb-2">Payment Instructions</h3>
+                        <h3 class="h5 mb-2">Next Step: Pending Admin Approval</h3>
                         <p class="small text-muted-brand mb-3">
-                            To lock in your date, please send your <strong><?= e((string) $dpPct) ?>% down payment (<span id="confirmDownPayment">₱0</span>)</strong> via any of the channels below:
+                            <strong>No payment is required yet.</strong> Our team is reviewing your event date and booking details.
                         </p>
-                        <div class="row g-3 align-items-center">
-                            <div class="col-sm-7">
-                                <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
-                                    <?php foreach ($paymentChannels as $channel): ?>
-                                        <li class="p-2 rounded bg-white border">
-                                            <div class="fw-semibold"><?= e($channel['method']) ?></div>
-                                            <div class="text-muted-brand"><?= e($channel['account_name']) ?> &middot; <?= e($channel['account_number']) ?></div>
-                                        </li>
-                                    <?php endforeach; ?>
-                                </ul>
-                            </div>
-                            <div class="col-sm-5 text-center">
-                                <img src="<?= e(ASSETS_URL) ?>/images/payment-qr-placeholder.svg"
-                                     alt="GCash / Maya QR Code Placeholder"
-                                     class="img-fluid rounded border bg-white p-1"
-                                     style="max-width: 130px;">
-                                <div class="small text-muted-brand mt-1">Scan to Pay via GCash / Maya</div>
-                            </div>
+                        <div class="p-3 rounded-3 bg-white border small text-muted-brand">
+                            Once approved, we will send you a confirmation email and unlock our GCash / Maya QR code and receipt upload form on the <strong>Booking Tracker</strong> for your <strong><?= e((string) $dpPct) ?>% down payment (<span id="confirmDownPayment">₱0</span>)</strong>.
                         </div>
                     </div>
                 </div>
@@ -574,17 +450,17 @@ require SHARED_PATH . '/components/navbar.php';
                     <div class="card brand-card rounded-4 shadow-sm p-4 h-100">
                         <h3 class="h5 mb-2">What Happens Next</h3>
                         <ol class="small text-muted-brand d-flex flex-column gap-2 ps-3 mb-0">
-                            <li>We sent a copy of your booking summary to <strong id="confirmCustomerEmail">your email</strong>.</li>
-                            <li>Reply with your payment screenshot so our team can mark your booking <strong>Confirmed</strong>.</li>
+                            <li>We sent a copy of your booking request summary to <strong id="confirmCustomerEmail">your email</strong>.</li>
+                            <li>Wait for our approval email before sending your <?= e((string) $dpPct) ?>% down payment via the <strong>Booking Tracker</strong>.</li>
+                            <li>Once your payment receipt is verified, your booking moves to <strong>Confirmed</strong> and locks your date.</li>
                             <li>Ingredient sourcing and prep begin <strong>3 days before</strong> your event.</li>
-                            <li>You will receive a final setup &amp; arrival reminder <strong>2 days before</strong> your celebration.</li>
                         </ol>
                     </div>
                 </div>
             </div>
 
             <div class="d-flex flex-wrap justify-content-center gap-3">
-                <a class="btn btn-brand" href="<?= BASE_URL ?>/pages/track.php">Track Booking &amp; Upload Receipt</a>
+                <a class="btn btn-brand" href="<?= BASE_URL ?>/pages/track.php">Track Booking Status</a>
                 <a class="btn btn-brand-outline" href="<?= BASE_URL ?>/index.php">Back to Home</a>
                 <a class="btn btn-brand-outline" href="<?= BASE_URL ?>/pages/book.php">Book Another Event</a>
             </div>
