@@ -32,6 +32,11 @@ class SettingsService
             'stock_alert_min_days'   => 3,
             'stock_alert_max_days'   => 7,
             'default_daily_capacity' => 3,
+            'payment_channels'       => [
+                ['method' => 'GCash', 'account_name' => APP_NAME, 'account_number' => '0917 555 0148', 'qr_image' => ''],
+                ['method' => 'Maya', 'account_name' => APP_NAME, 'account_number' => '0917 555 0148', 'qr_image' => ''],
+                ['method' => 'Bank Transfer (BPI)', 'account_name' => APP_NAME, 'account_number' => '1234-5678-90', 'qr_image' => ''],
+            ],
             'updated_at'             => null,
         ];
     }
@@ -58,6 +63,12 @@ class SettingsService
             $rate = isset($row['down_payment_rate']) ? (float) $row['down_payment_rate'] : (float) $defaults['down_payment_rate'];
             $rate = max(0.10, min(1.00, round($rate, 2)));
 
+            $channelsRaw = $row['payment_channels'] ?? '[]';
+            $channels = is_string($channelsRaw) ? json_decode($channelsRaw, true) : $channelsRaw;
+            if (!is_array($channels) || count($channels) === 0) {
+                $channels = $defaults['payment_channels'];
+            }
+
             self::$cached = [
                 'business_name'          => (string) ($row['business_name'] ?? $defaults['business_name']),
                 'tagline'                => (string) ($row['tagline'] ?? $defaults['tagline']),
@@ -70,6 +81,7 @@ class SettingsService
                 'stock_alert_min_days'   => (int) ($row['stock_alert_min_days'] ?? $defaults['stock_alert_min_days']),
                 'stock_alert_max_days'   => (int) ($row['stock_alert_max_days'] ?? $defaults['stock_alert_max_days']),
                 'default_daily_capacity' => (int) ($row['default_daily_capacity'] ?? $defaults['default_daily_capacity']),
+                'payment_channels'       => self::normalizePaymentChannels($channels),
                 'updated_at'             => isset($row['updated_at']) ? (string) $row['updated_at'] : null,
             ];
 
@@ -115,9 +127,12 @@ class SettingsService
         $stockMinDays = self::validateIntRange($input['stock_alert_min_days'] ?? null, 'Stock alert min days', 1, 14);
         $stockMaxDays = self::validateIntRange($input['stock_alert_max_days'] ?? null, 'Stock alert max days', $stockMinDays, 30);
         $defaultCapacity = self::validateIntRange($input['default_daily_capacity'] ?? null, 'Default daily capacity', 1, 20);
+        $channels = isset($input['payment_channels']) && is_array($input['payment_channels'])
+            ? self::normalizePaymentChannels($input['payment_channels'])
+            : self::getSettings()['payment_channels'];
 
         $res = dbCallProcedure(
-            'CALL sp_save_site_settings($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL)',
+            'CALL sp_save_site_settings($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULL)',
             [
                 $businessName,
                 $tagline,
@@ -130,6 +145,7 @@ class SettingsService
                 $stockMaxDays,
                 $defaultCapacity,
                 $adminId,
+                json_encode($channels, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
             ],
             'admin'
         );
@@ -140,6 +156,84 @@ class SettingsService
 
         self::$cached = null;
         return self::getSettings(true);
+    }
+
+    /**
+     * Normalize payment_channels array entries.
+     *
+     * @param array<int, mixed> $raw
+     * @return array<int, array{method:string, account_name:string, account_number:string, qr_image:string}>
+     */
+    private static function normalizePaymentChannels(array $raw): array
+    {
+        $out = [];
+        foreach ($raw as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $method = trim((string) ($item['method'] ?? ''));
+            $accName = trim((string) ($item['account_name'] ?? ''));
+            $accNum = trim((string) ($item['account_number'] ?? ''));
+            $qr = trim((string) ($item['qr_image'] ?? ''));
+            if ($method === '' || $accNum === '') {
+                continue;
+            }
+            if ($qr !== '' && !str_starts_with($qr, 'assets/images/qr/')) {
+                $qr = '';
+            }
+            $out[] = [
+                'method'         => mb_substr($method, 0, 80),
+                'account_name'   => mb_substr($accName !== '' ? $accName : APP_NAME, 0, 120),
+                'account_number' => mb_substr($accNum, 0, 80),
+                'qr_image'       => mb_substr($qr, 0, 255),
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * Validate and store an uploaded QR code image under assets/images/qr/.
+     *
+     * @param array<string, mixed> $file
+     * @return array{qr_image:string}
+     */
+    public static function uploadQrImage(array $file): array
+    {
+        if (!isset($file['tmp_name'], $file['error']) || (int) $file['error'] !== UPLOAD_ERR_OK) {
+            throw new InvalidArgumentException('Valid QR image upload is required.');
+        }
+        $size = (int) ($file['size'] ?? 0);
+        if ($size <= 0 || $size > 5 * 1024 * 1024) {
+            throw new InvalidArgumentException('QR image must be under 5 MB.');
+        }
+
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $mime = $finfo ? finfo_file($finfo, (string) $file['tmp_name']) : '';
+        if ($finfo) {
+            finfo_close($finfo);
+        }
+
+        $extMap = [
+            'image/jpeg' => 'jpg',
+            'image/png'  => 'png',
+            'image/webp' => 'webp',
+        ];
+        if (!isset($extMap[$mime])) {
+            throw new InvalidArgumentException('Only JPG, PNG, or WEBP QR images are allowed.');
+        }
+
+        $qrDir = ROOT_PATH . '/assets/images/qr';
+        if (!is_dir($qrDir) && !mkdir($qrDir, 0755, true) && !is_dir($qrDir)) {
+            throw new RuntimeException('Unable to create QR upload directory.');
+        }
+
+        $filename = 'qr_' . bin2hex(random_bytes(8)) . '.' . $extMap[$mime];
+        $dest = $qrDir . '/' . $filename;
+        if (!move_uploaded_file((string) $file['tmp_name'], $dest)) {
+            throw new RuntimeException('Failed to save uploaded QR image.');
+        }
+
+        return ['qr_image' => 'assets/images/qr/' . $filename];
     }
 
     private static function validateIntRange(mixed $value, string $fieldName, int $min, int $max): int
