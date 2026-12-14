@@ -467,7 +467,7 @@ BEGIN
           OR LOWER(b.event_location) LIKE '%' || v_search || '%'
           OR LOWER(b.event_type) LIKE '%' || v_search || '%'
       )
-    ORDER BY b.event_date DESC, b.created_at DESC, b.id DESC
+    ORDER BY b.created_at DESC, b.id DESC
     LIMIT v_limit OFFSET v_offset;
 END;
 $$;
