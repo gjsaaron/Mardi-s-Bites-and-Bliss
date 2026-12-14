@@ -167,17 +167,35 @@ class PublicBookingService
         $totalPrice = (float) ($result['o_total_price'] ?? 0);
         $status = (string) ($result['o_status'] ?? 'Pending Review');
 
-        Mailer::sendBookingConfirmation($email, $fullName, $refCode, $eventDate, $totalPrice);
-        Mailer::sendAdminAlert(
-            "New Booking Request ({$refCode})",
-            'New Booking Request',
-            [
-                ['label' => 'Reference Code', 'value' => $refCode],
-                ['label' => 'Client', 'value' => $fullName],
-                ['label' => 'Event Type', 'value' => $eventType],
-                ['label' => 'Event Date', 'value' => $eventDate],
-                ['label' => 'Estimated Total', 'value' => '₱' . number_format($totalPrice, 2)],
-            ]
+        $itemsSummary = null;
+        try {
+            $tracked = self::trackBooking($refCode, $phoneNormalized ?: ($email ?? ''));
+            if (is_array($tracked) && !empty($tracked['items']) && is_array($tracked['items'])) {
+                $parts = [];
+                foreach ($tracked['items'] as $item) {
+                    $label = trim((string) ($item['label'] ?? ''));
+                    $qty = (int) ($item['quantity'] ?? 1);
+                    if ($label !== '') {
+                        $parts[] = $qty > 1 ? "{$label} x{$qty}" : $label;
+                    }
+                }
+                if (!empty($parts)) {
+                    $itemsSummary = implode(', ', $parts);
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('[PublicBookingService][Confirmation summary lookup skipped] ' . $e->getMessage());
+        }
+
+        Mailer::sendBookingConfirmation(
+            $email,
+            $fullName,
+            $refCode,
+            $eventDate,
+            $totalPrice,
+            $eventType,
+            $eventLocation,
+            $itemsSummary
         );
 
         return [
@@ -235,17 +253,6 @@ class PublicBookingService
         $status = (string) ($result['o_status'] ?? 'Pending Review');
 
         Mailer::sendQuoteAcknowledgement($email, $fullName, $refCode, $eventDate);
-        Mailer::sendAdminAlert(
-            "New Custom Quote Request ({$refCode})",
-            'New Custom Quote Request',
-            [
-                ['label' => 'Reference Code', 'value' => $refCode],
-                ['label' => 'Client', 'value' => $fullName],
-                ['label' => 'Event Date', 'value' => $eventDate],
-                ['label' => 'Package Label', 'value' => $customPackageLabel],
-                ['label' => 'Pax', 'value' => $customPaxLabel],
-            ]
-        );
 
         return [
             'reference_code' => $refCode,
@@ -358,16 +365,6 @@ class PublicBookingService
             if ($emailTo !== '' && filter_var($emailTo, FILTER_VALIDATE_EMAIL)) {
                 Mailer::sendReceiptUploadedAcknowledgement($emailTo, $customerName, $referenceCode, $paymentStage, $amountClaimed);
             }
-            Mailer::sendAdminAlert(
-                "Payment Receipt Uploaded ({$referenceCode})",
-                'Payment Receipt Uploaded',
-                [
-                    ['label' => 'Reference Code', 'value' => $referenceCode],
-                    ['label' => 'Payment Stage', 'value' => $paymentStage],
-                    ['label' => 'Amount Claimed', 'value' => '₱' . number_format($amountClaimed, 2)],
-                    ['label' => 'Payment Ref #', 'value' => $referenceNumber ?: '—'],
-                ]
-            );
         } catch (Throwable $e) {
             error_log('[PublicBookingService][Auto-email skipped] ' . $e->getMessage());
         }

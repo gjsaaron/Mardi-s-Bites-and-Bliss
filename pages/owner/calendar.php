@@ -8,7 +8,7 @@ if (getAuthenticatedAdmin() === null) {
 require_once SHARED_PATH . '/components/badges.php';
 
 $pageTitle = 'Calendar';
-$ownerPageHeading = 'Event & Prep Calendar';
+$ownerPageHeading = 'Event Calendar';
 $currentPage = 'calendar';
 $bodyClass = 'owner-body';
 $extraCss = ['owner.css'];
@@ -39,7 +39,6 @@ require SHARED_PATH . '/components/sidebar.php';
 
     <div class="d-flex flex-wrap align-items-center gap-3 small">
         <span><span class="cal-pill cal-pill--event d-inline-block px-2">Event Day</span></span>
-        <span><span class="cal-pill cal-pill--prep d-inline-block px-2">Prep Starts (-3d)</span></span>
         <span><span class="cal-pill cal-pill--conflict d-inline-block px-2">Full / Blocked</span></span>
         <button type="button" class="btn btn-brand-outline btn-sm-touch" id="openCapacityModalBtn" data-bs-toggle="modal" data-bs-target="#setCapacityModal">
             <i class="bi bi-sliders2" aria-hidden="true"></i>

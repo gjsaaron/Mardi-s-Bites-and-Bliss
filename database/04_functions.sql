@@ -1799,3 +1799,60 @@ AS $$
     WHERE ss.id = 1
     LIMIT 1;
 $$;
+
+-- 28. Unpaid Down-Payment Reminders (3 Days Prior to Event)
+CREATE OR REPLACE FUNCTION fn_get_unpaid_dp_reminders(p_days_before INTEGER DEFAULT 3)
+RETURNS TABLE (
+    booking_id            BIGINT,
+    reference_code        VARCHAR(32),
+    client_name           VARCHAR(160),
+    customer_email        VARCHAR(160),
+    event_type            VARCHAR(100),
+    event_date            DATE,
+    total_price           NUMERIC(12,2),
+    required_down_payment NUMERIC(12,2),
+    amount_paid_total     NUMERIC(12,2),
+    balance_due           NUMERIC(12,2)
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_days    INTEGER := LEAST(GREATEST(COALESCE(p_days_before, 3), 0), 30);
+    v_today   DATE    := (NOW() AT TIME ZONE 'Asia/Manila')::DATE;
+    v_dp_rate NUMERIC(4,2) := COALESCE(
+        (SELECT ss.down_payment_rate FROM site_settings ss WHERE ss.id = 1 LIMIT 1),
+        0.50
+    );
+BEGIN
+    RETURN QUERY
+    SELECT
+        b.id AS booking_id,
+        b.reference_code,
+        c.full_name AS client_name,
+        c.email AS customer_email,
+        b.event_type,
+        b.event_date,
+        b.total_price,
+        ROUND(b.total_price * v_dp_rate, 2)::NUMERIC(12,2) AS required_down_payment,
+        b.amount_paid_total,
+        b.balance_due
+    FROM bookings b
+    JOIN customers c ON c.id = b.customer_id
+    WHERE b.status IN ('Pending Review', 'Quote Sent', 'Awaiting Down Payment')
+      AND b.total_price > 0
+      AND b.down_payment_verified <= 0
+      AND b.amount_paid_total < ROUND(b.total_price * v_dp_rate, 2)
+      AND b.dp_reminder_sent_at IS NULL
+      AND b.event_date BETWEEN v_today AND (v_today + v_days)
+      AND NULLIF(TRIM(c.email), '') IS NOT NULL
+      AND NOT EXISTS (
+          SELECT 1
+            FROM payment_proofs pp
+           WHERE pp.booking_id = b.id
+             AND pp.verification_status = 'Pending'
+      )
+    ORDER BY b.event_date ASC, b.id ASC;
+END;
+$$;

@@ -48,7 +48,7 @@ require SHARED_PATH . '/components/navbar.php';
 
                     <div class="card brand-card-warm rounded-4 p-3 mt-4">
                         <div class="fw-semibold small mb-2">Payment Channels</div>
-                        <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
+                        <ul class="list-unstyled small d-flex flex-column gap-2 mb-3">
                             <?php foreach ($paymentChannels as $channel): ?>
                                 <li class="p-2 rounded bg-white border">
                                     <div class="fw-semibold"><?= e($channel['method']) ?></div>
@@ -56,6 +56,13 @@ require SHARED_PATH . '/components/navbar.php';
                                 </li>
                             <?php endforeach; ?>
                         </ul>
+                        <div class="text-center p-2 rounded bg-white border">
+                            <img src="<?= e(ASSETS_URL) ?>/images/payment-qr-placeholder.svg"
+                                 alt="GCash / Maya QR Code Placeholder"
+                                 class="img-fluid rounded"
+                                 style="max-width: 145px;">
+                            <div class="small fw-semibold text-chocolate mt-1">Scan to Pay via GCash / Maya</div>
+                        </div>
                     </div>
                 </div>
 
@@ -115,6 +122,20 @@ require SHARED_PATH . '/components/navbar.php';
                                     <i class="bi bi-envelope" aria-hidden="true"></i>
                                     <span>Email Current Receipt</span>
                                 </button>
+                            </div>
+                            <div class="d-flex align-items-center gap-3 p-2 rounded-3 bg-white border mb-3">
+                                <img src="<?= e(ASSETS_URL) ?>/images/payment-qr-placeholder.svg"
+                                     alt="GCash / Maya QR Code Placeholder"
+                                     class="rounded border flex-shrink-0"
+                                     style="max-width: 72px;">
+                                <div class="small">
+                                    <div class="fw-semibold text-chocolate">Scan to Pay via GCash / Maya</div>
+                                    <?php if (!empty($paymentChannels)): ?>
+                                        <div class="text-muted-brand">
+                                            <?= e($paymentChannels[0]['account_name']) ?> &middot; <?= e($paymentChannels[0]['account_number']) ?>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
                             </div>
                             <form id="uploadReceiptForm" class="row g-2" novalidate>
                                 <div class="col-md-6">

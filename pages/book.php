@@ -355,12 +355,22 @@ require SHARED_PATH . '/components/navbar.php';
                                 <div class="invalid-feedback">Please enter a valid email address.</div>
                             </div>
                             <div class="col-md-6">
-                                <label for="preferredChannel" class="form-label">Preferred Update Channel</label>
-                                <select id="preferredChannel" name="preferred_channel" class="form-select">
-                                    <option value="SMS / Viber">SMS / Viber</option>
-                                    <option value="Email">Email</option>
-                                    <option value="Messenger">Facebook Messenger</option>
-                                </select>
+                                <label class="form-label d-block">Preferred Update Channel <span class="text-danger">*</span></label>
+                                <div id="preferredChannelGroup" class="d-flex flex-wrap gap-3 pt-1">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="preferred_channels[]" id="channelSms" value="SMS / Viber">
+                                        <label class="form-check-label" for="channelSms">SMS / Viber</label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="preferred_channels[]" id="channelEmail" value="Email" checked>
+                                        <label class="form-check-label" for="channelEmail">Email</label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="preferred_channels[]" id="channelMessenger" value="Messenger">
+                                        <label class="form-check-label" for="channelMessenger">Facebook Messenger</label>
+                                    </div>
+                                </div>
+                                <div id="preferredChannelFeedback" class="invalid-feedback d-none">Please select at least one preferred update channel.</div>
                             </div>
                         </div>
 
@@ -396,20 +406,40 @@ require SHARED_PATH . '/components/navbar.php';
                         <div class="card brand-card rounded-4 p-3 p-md-4 mb-4 border">
                             <h3 class="h6 mb-1">Already Paid <?= e((string) $dpPct) ?>% Down Payment? (Optional)</h3>
                             <p class="small text-muted-brand mb-3">
-                                You may attach your GCash/Maya/BPI deposit screenshot now, or upload it later using the Reference Tracker.
+                                Scan the QR code or transfer to our official account below, then attach your deposit screenshot (or upload it later using the Reference Tracker).
                             </p>
-                            <div class="row g-2">
+                            <div class="row g-3 align-items-start">
                                 <div class="col-md-5">
-                                    <label for="bookingReceiptFile" class="form-label small mb-1">Receipt Image (JPG/PNG/WEBP)</label>
-                                    <input type="file" id="bookingReceiptFile" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp">
+                                    <div class="p-3 rounded-3 bg-white border text-center">
+                                        <img src="<?= e(ASSETS_URL) ?>/images/payment-qr-placeholder.svg"
+                                             alt="GCash / Maya QR Code Placeholder"
+                                             class="img-fluid rounded border bg-white p-1 mb-2"
+                                             style="max-width: 140px;">
+                                        <ul class="list-unstyled small text-start d-flex flex-column gap-1 mb-0">
+                                            <?php foreach ($paymentChannels as $channel): ?>
+                                                <li class="p-2 rounded bg-light border">
+                                                    <div class="fw-semibold"><?= e($channel['method']) ?></div>
+                                                    <div class="text-muted-brand"><?= e($channel['account_name']) ?> &middot; <?= e($channel['account_number']) ?></div>
+                                                </li>
+                                            <?php endforeach; ?>
+                                        </ul>
+                                    </div>
                                 </div>
-                                <div class="col-md-3">
-                                    <label for="bookingAmountClaimed" class="form-label small mb-1">Amount Paid (₱)</label>
-                                    <input type="number" step="0.01" min="1" id="bookingAmountClaimed" class="form-control form-control-sm" placeholder="0.00">
-                                </div>
-                                <div class="col-md-4">
-                                    <label for="bookingReceiptRef" class="form-label small mb-1">Payment Reference #</label>
-                                    <input type="text" id="bookingReceiptRef" class="form-control form-control-sm" maxlength="120" placeholder="e.g. GCASH-123456">
+                                <div class="col-md-7">
+                                    <div class="row g-2">
+                                        <div class="col-12">
+                                            <label for="bookingReceiptFile" class="form-label small mb-1">Receipt Image (JPG/PNG/WEBP)</label>
+                                            <input type="file" id="bookingReceiptFile" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp">
+                                        </div>
+                                        <div class="col-sm-6">
+                                            <label for="bookingAmountClaimed" class="form-label small mb-1">Amount Paid (₱)</label>
+                                            <input type="number" step="0.01" min="1" id="bookingAmountClaimed" class="form-control form-control-sm" placeholder="0.00">
+                                        </div>
+                                        <div class="col-sm-6">
+                                            <label for="bookingReceiptRef" class="form-label small mb-1">Payment Reference #</label>
+                                            <input type="text" id="bookingReceiptRef" class="form-control form-control-sm" maxlength="120" placeholder="e.g. GCASH-123456">
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -519,14 +549,25 @@ require SHARED_PATH . '/components/navbar.php';
                         <p class="small text-muted-brand mb-3">
                             To lock in your date, please send your <strong><?= e((string) $dpPct) ?>% down payment (<span id="confirmDownPayment">₱0</span>)</strong> via any of the channels below:
                         </p>
-                        <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
-                            <?php foreach ($paymentChannels as $channel): ?>
-                                <li class="p-2 rounded bg-white border">
-                                    <div class="fw-semibold"><?= e($channel['method']) ?></div>
-                                    <div class="text-muted-brand"><?= e($channel['account_name']) ?> &middot; <?= e($channel['account_number']) ?></div>
-                                </li>
-                            <?php endforeach; ?>
-                        </ul>
+                        <div class="row g-3 align-items-center">
+                            <div class="col-sm-7">
+                                <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
+                                    <?php foreach ($paymentChannels as $channel): ?>
+                                        <li class="p-2 rounded bg-white border">
+                                            <div class="fw-semibold"><?= e($channel['method']) ?></div>
+                                            <div class="text-muted-brand"><?= e($channel['account_name']) ?> &middot; <?= e($channel['account_number']) ?></div>
+                                        </li>
+                                    <?php endforeach; ?>
+                                </ul>
+                            </div>
+                            <div class="col-sm-5 text-center">
+                                <img src="<?= e(ASSETS_URL) ?>/images/payment-qr-placeholder.svg"
+                                     alt="GCash / Maya QR Code Placeholder"
+                                     class="img-fluid rounded border bg-white p-1"
+                                     style="max-width: 130px;">
+                                <div class="small text-muted-brand mt-1">Scan to Pay via GCash / Maya</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <div class="col-md-6">

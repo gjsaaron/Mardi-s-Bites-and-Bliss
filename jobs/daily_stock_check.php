@@ -1,6 +1,9 @@
 <?php
 /**
- * NFR-03: Daily Scheduled CLI Job for 3-7 Day Event Stock Readiness & Email Dispatch.
+ * Daily Scheduled CLI Job:
+ * 1) Generates in-app 3-7 day Event Stock Readiness & Low-Stock Dashboard alerts (no admin email).
+ * 2) Sends automated customer reminder emails for bookings 3 days out without a verified/pending down payment.
+ *
  * Intended for Windows Task Scheduler:
  *   php C:\xampp\htdocs\Mardi-s-Bites-and-Bliss\jobs\daily_stock_check.php
  */
@@ -13,45 +16,39 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require_once dirname(__DIR__) . '/shared/config/env.php';
+require_once dirname(__DIR__) . '/modules/settings/SettingsService.php';
 require_once dirname(__DIR__) . '/modules/inventory/InventoryService.php';
-require_once dirname(__DIR__) . '/modules/notifications/NotificationService.php';
+require_once dirname(__DIR__) . '/modules/bookings/AdminBookingService.php';
 require_once dirname(__DIR__) . '/modules/notifications/Mailer.php';
 
 try {
-    $checkResult = InventoryService::runDailyStockCheck(3, 7);
-    $unsent = NotificationService::getUnsentEmails(50);
+    $settings = SettingsService::getSettings();
+    $minDays = max(1, (int) ($settings['stock_alert_min_days'] ?? 3));
+    $maxDays = max($minDays, (int) ($settings['stock_alert_max_days'] ?? 7));
 
-    $adminEmail = trim((string) env('SMTP_FROM_EMAIL', 'admin@mardisbites.com'));
-    if ($adminEmail === '') {
-        $adminEmail = 'admin@mardisbites.com';
-    }
+    // In-app dashboard stock readiness & low-stock alerts only (admin emails disabled)
+    $checkResult = InventoryService::runDailyStockCheck($minDays, $maxDays);
 
-    $emailsAttempted = 0;
-    $emailsSent = 0;
+    // 3-day pre-event unpaid down-payment reminders to customers
+    $reminders = AdminBookingService::getUnpaidDpReminders(3);
+    $remindersSent = 0;
 
-    foreach ($unsent as $notif) {
-        $emailsAttempted++;
-        $sent = Mailer::send(
-            $adminEmail,
-            'Mardi Admin',
-            '[Mardi\'s Bites & Bliss] ' . (string) $notif['title'],
-            (string) $notif['message']
-        );
-
+    foreach ($reminders as $booking) {
+        $sent = Mailer::sendUnpaidDpReminderEmail($booking);
         if ($sent) {
-            NotificationService::markEmailSent((int) $notif['id']);
-            $emailsSent++;
+            AdminBookingService::markDpReminderSent((int) $booking['booking_id']);
+            $remindersSent++;
         }
     }
 
     $summary = [
         'timestamp'                => date('c'),
         'status'                   => 'ok',
+        'stock_alert_window'       => "{$minDays}-{$maxDays} days",
         'shortage_alerts_created'  => $checkResult['shortage_alerts_created'],
         'low_stock_alerts_created' => $checkResult['low_stock_alerts_created'],
-        'unsent_notifications'     => count($unsent),
-        'emails_attempted'         => $emailsAttempted,
-        'emails_sent'              => $emailsSent,
+        'unpaid_dp_reminders_found' => count($reminders),
+        'unpaid_dp_reminders_sent' => $remindersSent,
     ];
 
     echo json_encode($summary, JSON_UNESCAPED_SLASHES) . PHP_EOL;

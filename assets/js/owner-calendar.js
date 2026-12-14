@@ -147,14 +147,12 @@ async function loadLiveCalendar(year, month) {
     const data = await window.apiFetch(`/api/bookings/calendar.php?year=${year}&month=${month}`);
     const days = Array.isArray(data.days) ? data.days : [];
 
-    // Build lookup maps for events and -3d prep milestones
+    // Build lookup map for real scheduled events and capacity conflicts
     const dayMap = {};
-    const prepByDate = {};
     const conflicts = [];
 
     days.forEach((d) => {
       dayMap[d.date] = d;
-      const events = Array.isArray(d.events) ? d.events : [];
       const maxEv = Number(d.max_events ?? 3);
       const confCount = Number(d.confirmed_count || 0);
       if (maxEv === 0 || confCount >= maxEv) {
@@ -163,13 +161,6 @@ async function loadLiveCalendar(year, month) {
           message: maxEv === 0 ? (d.capacity_note || 'Blocked date') : `${confCount}/${maxEv} confirmed events (full capacity)`,
         });
       }
-      events.forEach((ev) => {
-        if (!['Cancelled', 'Rejected'].includes(String(ev.status || ''))) {
-          const prepIso = addDaysIso(d.date, -3);
-          if (!prepByDate[prepIso]) prepByDate[prepIso] = [];
-          prepByDate[prepIso].push({ ...ev, event_date: d.date });
-        }
-      });
     });
 
     if (conflictAlert && conflictList) {
@@ -193,7 +184,6 @@ async function loadLiveCalendar(year, month) {
         const dayNum = parseInt(String(d.date || '').split('-')[2] || '0', 10);
         const isToday = d.date === todayIso;
         const events = Array.isArray(d.events) ? d.events : [];
-        const preps = prepByDate[d.date] || [];
         const maxEv = Number(d.max_events ?? 3);
         const confCount = Number(d.confirmed_count || 0);
         const isFullOrBlocked = maxEv === 0 || confCount >= maxEv;
@@ -206,18 +196,6 @@ async function loadLiveCalendar(year, month) {
                href="${baseUrl}/pages/owner/booking-details.php?booking_id=${encodeURIComponent(bid)}"
                title="${esc(ev.reference_code || label)} (${esc(ev.status || '')})">
               ${esc(label)}
-            </a>
-          `;
-        }).join('');
-
-        const prepPills = preps.map((pr) => {
-          const bid = pr.booking_id || pr.id || '';
-          const label = (pr.client_name || pr.customer_name) || pr.reference_code || 'Event';
-          return `
-            <a class="cal-pill cal-pill--prep"
-               href="${baseUrl}/pages/owner/booking-details.php?booking_id=${encodeURIComponent(bid)}"
-               title="Prep starts for ${esc(pr.event_date)}">
-              Prep: ${esc(label)}
             </a>
           `;
         }).join('');
@@ -239,7 +217,6 @@ async function loadLiveCalendar(year, month) {
               </button>
             </div>
             ${eventPills}
-            ${prepPills}
           </div>
         `;
       }).join('');
@@ -252,25 +229,18 @@ async function loadLiveCalendar(year, month) {
         const iso = addDaysIso(todayIso, offset);
         const dObj = dayMap[iso];
         const evs = dObj && Array.isArray(dObj.events) ? dObj.events : [];
-        const preps = prepByDate[iso] || [];
         const [y, m, d] = iso.split('-').map(Number);
         const heading = new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
-        let bodyHtml = '<p class="small text-muted-brand mb-0">No events or prep scheduled.</p>';
-        if (evs.length > 0 || preps.length > 0) {
+        let bodyHtml = '<p class="small text-muted-brand mb-0">No events scheduled.</p>';
+        if (evs.length > 0) {
           const evLinks = evs.map((ev) => `
             <a class="cal-pill cal-pill--event p-2"
                href="${baseUrl}/pages/owner/booking-details.php?booking_id=${encodeURIComponent(ev.booking_id || ev.id)}">
               Event: ${esc((ev.client_name || ev.customer_name) || ev.reference_code || 'Booking')} (${esc(ev.event_time || 'TBD')})
             </a>
           `).join('');
-          const prepLinks = preps.map((pr) => `
-            <a class="cal-pill cal-pill--prep p-2"
-               href="${baseUrl}/pages/owner/booking-details.php?booking_id=${encodeURIComponent(pr.booking_id || pr.id)}">
-              Prep Starts: ${esc((pr.client_name || pr.customer_name) || pr.reference_code || 'Event')}
-            </a>
-          `).join('');
-          bodyHtml = `<div class="d-flex flex-column gap-2">${evLinks}${prepLinks}</div>`;
+          bodyHtml = `<div class="d-flex flex-column gap-2">${evLinks}</div>`;
         }
 
         weekCards.push(`
@@ -288,9 +258,8 @@ async function loadLiveCalendar(year, month) {
     if (dayBody) {
       const todayData = dayMap[todayIso];
       const todayEvents = todayData && Array.isArray(todayData.events) ? todayData.events : [];
-      const todayPreps = prepByDate[todayIso] || [];
-      if (todayEvents.length === 0 && todayPreps.length === 0) {
-        dayBody.innerHTML = '<p class="text-muted-brand mb-0">No events or prep start milestones scheduled for today. Check the Week view for upcoming events.</p>';
+      if (todayEvents.length === 0) {
+        dayBody.innerHTML = '<p class="text-muted-brand mb-0">No events scheduled for today. Check the Week view for upcoming events.</p>';
       } else {
         const evHtml = todayEvents.map((ev) => `
           <div class="p-3 rounded border bg-white d-flex justify-content-between align-items-center">
@@ -301,12 +270,7 @@ async function loadLiveCalendar(year, month) {
             <span class="badge rounded-pill text-bg-secondary">${esc(ev.status || '')}</span>
           </div>
         `).join('');
-        const prepHtml = todayPreps.map((pr) => `
-          <div class="p-3 rounded border bg-white">
-            <strong>Prep Starts Today:</strong> ${esc((pr.client_name || pr.customer_name) || pr.reference_code || 'Event')} (Event on ${esc(pr.event_date)})
-          </div>
-        `).join('');
-        dayBody.innerHTML = `<div class="d-flex flex-column gap-2">${evHtml}${prepHtml}</div>`;
+        dayBody.innerHTML = `<div class="d-flex flex-column gap-2">${evHtml}</div>`;
       }
     }
   } catch (err) {

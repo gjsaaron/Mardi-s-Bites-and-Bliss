@@ -2128,3 +2128,25 @@ BEGIN
     RETURNING updated_at INTO o_updated_at;
 END;
 $$;
+
+
+-- 22. Mark Unpaid Down-Payment Reminder Email Sent
+CREATE OR REPLACE PROCEDURE sp_mark_dp_reminder_sent(p_booking_id INTEGER)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+    IF p_booking_id IS NULL OR p_booking_id <= 0 THEN
+        RAISE EXCEPTION 'Valid booking ID is required.';
+    END IF;
+
+    UPDATE bookings
+       SET dp_reminder_sent_at = NOW()
+     WHERE id = p_booking_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Booking not found (id=%).', p_booking_id;
+    END IF;
+END;
+$$;

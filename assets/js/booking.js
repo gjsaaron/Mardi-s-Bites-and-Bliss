@@ -430,6 +430,18 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!fieldValid) valid = false;
       });
 
+      const channelCheckboxes = Array.from(wizard.querySelectorAll('input[name="preferred_channels[]"]'));
+      const channelFeedback = document.getElementById('preferredChannelFeedback');
+      if (channelCheckboxes.length > 0) {
+        const anyChannelChecked = channelCheckboxes.some((cb) => cb.checked);
+        channelCheckboxes.forEach((cb) => cb.classList.toggle('is-invalid', !anyChannelChecked));
+        if (channelFeedback) {
+          channelFeedback.classList.toggle('d-none', anyChannelChecked);
+          channelFeedback.classList.toggle('d-block', !anyChannelChecked);
+        }
+        if (!anyChannelChecked) valid = false;
+      }
+
       const termsCheck = document.getElementById('termsConsent');
       if (termsCheck) {
         const checked = termsCheck.checked;
@@ -494,6 +506,18 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   wizard.addEventListener('change', (event) => {
+    if (event.target && event.target.name === 'preferred_channels[]') {
+      const channelCheckboxes = Array.from(wizard.querySelectorAll('input[name="preferred_channels[]"]'));
+      const anyChecked = channelCheckboxes.some((cb) => cb.checked);
+      if (anyChecked) {
+        channelCheckboxes.forEach((cb) => cb.classList.remove('is-invalid'));
+        const channelFeedback = document.getElementById('preferredChannelFeedback');
+        if (channelFeedback) {
+          channelFeedback.classList.add('d-none');
+          channelFeedback.classList.remove('d-block');
+        }
+      }
+    }
     if (event.target && event.target.id === 'bookingReceiptFile') {
       const fileInput = event.target;
       const amtInput = document.getElementById('bookingAmountClaimed');
@@ -540,10 +564,11 @@ document.addEventListener('DOMContentLoaded', () => {
       .map((el) => el.value);
     const notesText = document.getElementById('specialRequests')?.value.trim() || '';
     const guestCountVal = document.getElementById('guestCount')?.value.trim() || '';
-    const channelVal = document.getElementById('preferredChannel')?.value || '';
+    const channels = Array.from(wizard.querySelectorAll('input[name="preferred_channels[]"]:checked'))
+      .map((el) => el.value);
     const combinedRequests = [
       guestCountVal ? `Guests: ${guestCountVal}` : '',
-      channelVal ? `Preferred channel: ${channelVal}` : '',
+      channels.length ? `Preferred channel: ${channels.join(', ')}` : '',
       allergies.length ? `Dietary: ${allergies.join(', ')}` : '',
       notesText,
     ].filter(Boolean).join(' | ');

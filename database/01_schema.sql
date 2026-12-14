@@ -95,6 +95,7 @@ CREATE TABLE IF NOT EXISTS bookings (
     amount_paid_total     NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (amount_paid_total >= 0),
     balance_due           NUMERIC(12,2) GENERATED ALWAYS AS (GREATEST(total_price - amount_paid_total, 0)) STORED,
     is_fully_paid         BOOLEAN NOT NULL DEFAULT FALSE,
+    dp_reminder_sent_at   TIMESTAMPTZ,
     created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at            TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

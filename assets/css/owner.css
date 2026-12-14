@@ -140,11 +140,6 @@
   color: var(--color-white);
 }
 
-.cal-pill--prep {
-  background-color: var(--color-warm-beige);
-  color: var(--color-dark-brown);
-}
-
 .cal-pill--conflict {
   background-color: var(--status-cancelled-bg);
   color: var(--status-cancelled-text);

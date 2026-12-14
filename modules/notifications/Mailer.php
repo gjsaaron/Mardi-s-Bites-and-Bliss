@@ -6,9 +6,23 @@
  */
 
 require_once dirname(__DIR__, 2) . '/shared/config/env.php';
+require_once dirname(__DIR__) . '/settings/SettingsService.php';
 
 class Mailer
 {
+    /**
+     * Fetch live brand/payment settings with safe config fallback.
+     *
+     * @return array<string, mixed>
+     */
+    private static function getBrandSettings(): array
+    {
+        try {
+            return SettingsService::getSettings();
+        } catch (Throwable $e) {
+            return SettingsService::getDefaults();
+        }
+    }
     /**
      * Build the absolute base URL for links inside emails.
      */
@@ -57,6 +71,17 @@ class Mailer
         string $footerNote
     ): string {
         $esc = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $brand = self::getBrandSettings();
+        $businessName = trim((string) ($brand['business_name'] ?? "Mardi's Bites & Bliss"));
+        $tagline = trim((string) ($brand['tagline'] ?? 'Artisanal Grazing Tables & Curated Spreads'));
+        $contactMobile = trim((string) ($brand['contact_mobile'] ?? ''));
+        $contactEmail = trim((string) ($brand['contact_email'] ?? ''));
+        $footerContactParts = array_filter([
+            $businessName,
+            $contactMobile !== '' ? $contactMobile : null,
+            $contactEmail !== '' ? $contactEmail : null,
+        ]);
+        $footerLine = implode(' · ', $footerContactParts);
 
         $rowsHtml = '';
         foreach ($rows as $row) {
@@ -77,10 +102,10 @@ class Mailer
           <tr>
             <td style="background:linear-gradient(135deg,#737744 0%,#5A5E34 100%);padding:24px 28px;text-align:center;">
               <div style="display:inline-block;background-color:#FFFDF9;border-radius:999px;padding:8px 14px;margin-bottom:10px;">
-                <img src="cid:mbb-logo" alt="Mardi\'s Bites &amp; Bliss" style="height:52px;width:auto;display:block;border:0;">
+                <img src="cid:mbb-logo" alt="' . $esc($businessName) . '" style="height:52px;width:auto;display:block;border:0;">
               </div>
-              <div style="font-family:Georgia,serif;font-size:22px;font-weight:700;color:#FFFDF9;letter-spacing:0.3px;">Mardi\'s Bites &amp; Bliss</div>
-              <div style="font-size:12px;color:#EFE7DA;margin-top:4px;">Artisanal Grazing Tables &amp; Curated Spreads</div>
+              <div style="font-family:Georgia,serif;font-size:22px;font-weight:700;color:#FFFDF9;letter-spacing:0.3px;">' . $esc($businessName) . '</div>
+              <div style="font-size:12px;color:#EFE7DA;margin-top:4px;">' . $esc($tagline) . '</div>
             </td>
           </tr>
           <tr>
@@ -103,7 +128,7 @@ class Mailer
           </tr>
           <tr>
             <td style="background-color:#FAF5ED;border-top:1px solid #E8D8C3;padding:14px 28px;text-align:center;font-size:12px;color:#7D6A5B;">
-              Mardi\'s Bites and Bliss &middot; Quezon City, Metro Manila
+              ' . $esc($footerLine) . '
             </td>
           </tr>
         </table>
@@ -202,6 +227,104 @@ class Mailer
     }
 
     /**
+     * Open an SMTP socket, optionally overriding the SSL CA bundle.
+     *
+     * @return resource|false
+     */
+    private static function openSmtpSocket(string $scheme, string $smtpHost, int $smtpPort, ?string $caFile = null)
+    {
+        $errno = 0;
+        $errstr = '';
+        $sslOpts = ['verify_peer' => true, 'verify_peer_name' => true];
+        if ($caFile !== null && $caFile !== '') {
+            $sslOpts['cafile'] = $caFile;
+        }
+        $context = stream_context_create(['ssl' => $sslOpts]);
+        $socket = @stream_socket_client(
+            $scheme . $smtpHost . ':' . $smtpPort,
+            $errno,
+            $errstr,
+            15,
+            STREAM_CLIENT_CONNECT,
+            $context
+        );
+
+        if (!$socket) {
+            error_log("[Mailer][Connect Failed] {$errstr} ({$errno})");
+            return false;
+        }
+
+        stream_set_timeout($socket, 15);
+        return $socket;
+    }
+
+    /**
+     * Perform initial SMTP greeting and STARTTLS negotiation (with XAMPP CA bundle fallback).
+     *
+     * @param resource $socket
+     * @return resource|false
+     */
+    private static function prepareTlsSession($socket, string $smtpHost, int $smtpPort)
+    {
+        if (!self::expectResponse($socket, '220')) {
+            return false;
+        }
+        if (!self::sendCommand($socket, 'EHLO localhost', '250')) {
+            return false;
+        }
+
+        if ($smtpPort === 465) {
+            return $socket;
+        }
+
+        if (!self::sendCommand($socket, 'STARTTLS', '220')) {
+            return false;
+        }
+
+        $cryptoMethod = STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT | STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT;
+        error_clear_last();
+        if (@stream_socket_enable_crypto($socket, true, $cryptoMethod)) {
+            return self::sendCommand($socket, 'EHLO localhost', '250') ? $socket : false;
+        }
+
+        $tlsErr = error_get_last()['message'] ?? 'Unknown TLS negotiation failure.';
+        error_log('[Mailer][STARTTLS Failed] ' . $tlsErr);
+
+        $caBundle = 'C:\\xampp\\apache\\bin\\curl-ca-bundle.crt';
+        if (!is_file($caBundle)) {
+            return false;
+        }
+
+        fclose($socket);
+        $retrySocket = self::openSmtpSocket('tcp://', $smtpHost, $smtpPort, $caBundle);
+        if (!$retrySocket) {
+            return false;
+        }
+
+        if (!self::expectResponse($retrySocket, '220')
+            || !self::sendCommand($retrySocket, 'EHLO localhost', '250')
+            || !self::sendCommand($retrySocket, 'STARTTLS', '220')) {
+            fclose($retrySocket);
+            return false;
+        }
+
+        error_clear_last();
+        if (!@stream_socket_enable_crypto($retrySocket, true, $cryptoMethod)) {
+            $retryErr = error_get_last()['message'] ?? 'Unknown TLS fallback failure.';
+            error_log('[Mailer][STARTTLS Fallback Failed] ' . $retryErr);
+            fclose($retrySocket);
+            return false;
+        }
+
+        if (!self::sendCommand($retrySocket, 'EHLO localhost', '250')) {
+            fclose($retrySocket);
+            return false;
+        }
+
+        return $retrySocket;
+    }
+
+    /**
      * Send an email via authenticated SMTP (supports STARTTLS on 587 and SSL on 465).
      */
     public static function send(
@@ -226,50 +349,28 @@ class Mailer
             return false;
         }
 
+        $brand = self::getBrandSettings();
         $fromEmail = trim((string) env('SMTP_FROM_EMAIL', ''));
         if ($fromEmail === '' || !filter_var($fromEmail, FILTER_VALIDATE_EMAIL)) {
             $fromEmail = $smtpUser;
         }
-        $fromName = trim((string) env('SMTP_FROM_NAME', "Mardi's Bites and Bliss"));
+        $fromName = trim((string) env('SMTP_FROM_NAME', ''));
+        if ($fromName === '') {
+            $fromName = trim((string) ($brand['business_name'] ?? "Mardi's Bites and Bliss"));
+        }
 
         $scheme = $smtpPort === 465 ? 'ssl://' : 'tcp://';
-        $errno = 0;
-        $errstr = '';
-        $socket = @stream_socket_client(
-            $scheme . $smtpHost . ':' . $smtpPort,
-            $errno,
-            $errstr,
-            15,
-            STREAM_CLIENT_CONNECT
-        );
-
+        $socket = self::openSmtpSocket($scheme, $smtpHost, $smtpPort);
         if (!$socket) {
-            error_log("[Mailer][Connect Failed] {$errstr} ({$errno})");
             return false;
         }
 
-        stream_set_timeout($socket, 15);
-
         try {
-            if (!self::expectResponse($socket, '220')) {
+            $readySocket = self::prepareTlsSession($socket, $smtpHost, $smtpPort);
+            if (!$readySocket) {
                 return false;
             }
-            if (!self::sendCommand($socket, 'EHLO localhost', '250')) {
-                return false;
-            }
-
-            if ($smtpPort !== 465) {
-                if (!self::sendCommand($socket, 'STARTTLS', '220')) {
-                    return false;
-                }
-                if (!@stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT | STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT)) {
-                    error_log('[Mailer][STARTTLS Failed] Unable to negotiate TLS.');
-                    return false;
-                }
-                if (!self::sendCommand($socket, 'EHLO localhost', '250')) {
-                    return false;
-                }
-            }
+            $socket = $readySocket;
 
             if (!self::sendCommand($socket, 'AUTH LOGIN', '334')) {
                 return false;
@@ -299,7 +400,7 @@ class Mailer
                 'Date: ' . date('r'),
                 'From: ' . ($safeFromName !== '' ? "\"{$safeFromName}\" <{$fromEmail}>" : $fromEmail),
                 'To: ' . ($safeToName !== '' ? "\"{$safeToName}\" <{$toEmail}>" : $toEmail),
-                'Subject: ' . $safeSubject,
+                'Subject: =?UTF-8?B?' . base64_encode($safeSubject) . '?=',
                 'MIME-Version: 1.0',
             ];
 
@@ -347,7 +448,9 @@ class Mailer
             self::sendCommand($socket, 'QUIT', '221');
             return true;
         } finally {
-            fclose($socket);
+            if (is_resource($socket)) {
+                fclose($socket);
+            }
         }
     }
 
@@ -359,35 +462,66 @@ class Mailer
         string $fullName,
         string $referenceCode,
         string $eventDate,
-        float $totalPrice
+        float $totalPrice,
+        ?string $eventType = null,
+        ?string $eventLocation = null,
+        ?string $itemsSummary = null
     ): bool {
         if ($toEmail === null || trim($toEmail) === '') {
             return false;
         }
 
+        $brand = self::getBrandSettings();
+        $businessName = trim((string) ($brand['business_name'] ?? "Mardi's Bites and Bliss"));
+        $dpRate = (float) ($brand['down_payment_rate'] ?? 0.50);
+        $dpPct = (int) ($brand['down_payment_percent'] ?? round($dpRate * 100));
+        $requiredDp = round($totalPrice * $dpRate, 2);
+        $paymentNumber = trim((string) ($brand['payment_number'] ?? ''));
+
         $trackUrl = self::buildTrackingUrl($referenceCode, $toEmail);
-        $subject = "Booking Inquiry Received ({$referenceCode}) - Mardi's Bites and Bliss";
+        $subject = "Booking Inquiry Received ({$referenceCode}) - {$businessName}";
+
         $bodyText = "Hi {$fullName},\n\n"
-            . "Thank you for booking with Mardi's Bites and Bliss!\n"
+            . "Thank you for booking with {$businessName}!\n"
             . "Reference Code: {$referenceCode}\n"
+            . ($eventType !== null && trim($eventType) !== '' ? "Event Type: {$eventType}\n" : '')
             . "Event Date: {$eventDate}\n"
+            . ($eventLocation !== null && trim($eventLocation) !== '' ? "Venue: {$eventLocation}\n" : '')
+            . ($itemsSummary !== null && trim($itemsSummary) !== '' ? "Package / Items: {$itemsSummary}\n" : '')
             . "Estimated Total: PHP " . number_format($totalPrice, 2) . "\n"
+            . "Required {$dpPct}% Down Payment: PHP " . number_format($requiredDp, 2) . "\n"
+            . ($paymentNumber !== '' ? "GCash / Maya Payment Number: {$paymentNumber}\n" : '')
             . "Status: Pending Review\n\n"
             . "Track your booking & upload payment receipts here:\n{$trackUrl}\n";
+
+        $rows = [
+            ['label' => 'Reference Code', 'value' => $referenceCode],
+        ];
+        if ($eventType !== null && trim($eventType) !== '') {
+            $rows[] = ['label' => 'Event Type', 'value' => trim($eventType)];
+        }
+        $rows[] = ['label' => 'Event Date', 'value' => $eventDate];
+        if ($eventLocation !== null && trim($eventLocation) !== '') {
+            $rows[] = ['label' => 'Venue', 'value' => trim($eventLocation)];
+        }
+        if ($itemsSummary !== null && trim($itemsSummary) !== '') {
+            $rows[] = ['label' => 'Package / Items', 'value' => trim($itemsSummary)];
+        }
+        $rows[] = ['label' => 'Estimated Total', 'value' => '₱' . number_format($totalPrice, 2)];
+        $rows[] = ['label' => "Required {$dpPct}% Down Payment", 'value' => '₱' . number_format($requiredDp, 2)];
+        if ($paymentNumber !== '') {
+            $rows[] = ['label' => 'GCash / Maya Number', 'value' => $paymentNumber];
+        }
+        $rows[] = ['label' => 'Status', 'value' => 'Pending Review'];
 
         $bodyHtml = self::renderHtmlTemplate(
             'Booking Inquiry Received',
             $fullName,
-            "Thank you for booking with Mardi's Bites and Bliss! Here is a summary of your event request.",
-            [
-                ['label' => 'Reference Code', 'value' => $referenceCode],
-                ['label' => 'Event Date', 'value' => $eventDate],
-                ['label' => 'Estimated Total', 'value' => '₱' . number_format($totalPrice, 2)],
-                ['label' => 'Status', 'value' => 'Pending Review'],
-            ],
+            "Thank you for booking with {$businessName}! Here is a summary of your event request.",
+            $rows,
             'Track Your Booking',
             $trackUrl,
-            'You can check your booking status or upload your 50% down-payment receipt anytime using the button above.'
+            "You can check your booking status or upload your {$dpPct}% down-payment receipt anytime using the button above."
         );
 
         return self::send($toEmail, $fullName, $subject, $bodyText, $bodyHtml);
@@ -406,8 +540,10 @@ class Mailer
             return false;
         }
 
+        $brand = self::getBrandSettings();
+        $businessName = trim((string) ($brand['business_name'] ?? "Mardi's Bites and Bliss"));
         $trackUrl = self::buildTrackingUrl($referenceCode, $toEmail);
-        $subject = "Custom Quote Request Received ({$referenceCode}) - Mardi's Bites and Bliss";
+        $subject = "Custom Quote Request Received ({$referenceCode}) - {$businessName}";
         $bodyText = "Hi {$fullName},\n\n"
             . "We have received your custom grazing quote request.\n"
             . "Reference Code: {$referenceCode}\n"
@@ -455,6 +591,7 @@ class Mailer
             'set_quote'       => 'Your custom quote is ready',
             'verify_payment'  => 'Your payment receipt has been verified',
             'reject_payment'  => 'Your payment receipt needs attention',
+            'mark_dp_paid'    => 'Down Payment Verified — Booking Confirmed',
             'mark_fully_paid' => 'Your booking is marked fully paid',
             'reschedule'      => 'Your event schedule has been updated',
             'complete'        => 'Thank you for celebrating with us',
@@ -462,6 +599,8 @@ class Mailer
             'reject'          => 'Update regarding your booking request',
         ];
         $headline = $actionLabels[$action] ?? 'Booking status updated';
+        $brand = self::getBrandSettings();
+        $businessName = trim((string) ($brand['business_name'] ?? "Mardi's Bites and Bliss"));
         $trackUrl = self::buildTrackingUrl($referenceCode, $toEmail);
 
         $rows = [
@@ -475,7 +614,7 @@ class Mailer
             $rows[] = ['label' => 'Note', 'value' => trim($extraNote)];
         }
 
-        $subject = "{$headline} ({$referenceCode}) - Mardi's Bites and Bliss";
+        $subject = "{$headline} ({$referenceCode}) - {$businessName}";
         $bodyText = "Hi {$fullName},\n\n"
             . "{$headline}.\n\n"
             . "Reference Code: {$referenceCode}\n"
@@ -513,9 +652,11 @@ class Mailer
             return false;
         }
 
+        $brand = self::getBrandSettings();
+        $businessName = trim((string) ($brand['business_name'] ?? "Mardi's Bites and Bliss"));
         $stageLabel = $paymentStage === 'Full_Balance' ? 'Full / Remaining Balance' : 'Down Payment';
         $trackUrl = self::buildTrackingUrl($referenceCode, $toEmail);
-        $subject = "Payment Receipt Received ({$referenceCode}) - Mardi's Bites and Bliss";
+        $subject = "Payment Receipt Received ({$referenceCode}) - {$businessName}";
         $bodyText = "Hi {$fullName},\n\n"
             . "We have received your {$stageLabel} receipt (PHP " . number_format($amountClaimed, 2) . ").\n"
             . "Our team will verify it shortly.\n\n"
@@ -557,11 +698,13 @@ class Mailer
             return false;
         }
 
+        $brand = self::getBrandSettings();
+        $businessName = trim((string) ($brand['business_name'] ?? "Mardi's Bites and Bliss"));
         $trackUrl = self::buildTrackingUrl($referenceCode, $toEmail);
         $paymentStatus = $balanceDue <= 0 ? 'Fully Paid' : 'Partial Payment Verified';
-        $subject = "Official Receipt ({$referenceCode}) - Mardi's Bites and Bliss";
+        $subject = "Official Receipt ({$referenceCode}) - {$businessName}";
         $bodyText = "Hi {$fullName},\n\n"
-            . "Here is your official payment receipt from Mardi's Bites and Bliss.\n\n"
+            . "Here is your official payment receipt from {$businessName}.\n\n"
             . "Reference Code: {$referenceCode}\n"
             . "Event: {$eventType}\n"
             . "Event Date: {$eventDate}\n"
@@ -575,7 +718,7 @@ class Mailer
         $bodyHtml = self::renderHtmlTemplate(
             'Official Payment Receipt',
             $fullName,
-            "Thank you for your payment! Below is your receipt summary for your upcoming event with Mardi's Bites and Bliss.",
+            "Thank you for your payment! Below is your receipt summary for your upcoming event with {$businessName}.",
             [
                 ['label' => 'Reference Code', 'value' => $referenceCode],
                 ['label' => 'Event', 'value' => $eventType],
@@ -589,6 +732,74 @@ class Mailer
             'View Booking Summary',
             $trackUrl,
             'Keep this email as your digital copy of payment confirmation. Thank you for celebrating with us!'
+        );
+
+        return self::send($toEmail, $fullName, $subject, $bodyText, $bodyHtml);
+    }
+
+    /**
+     * Send an automated down-payment reminder 3 days before the event.
+     *
+     * @param array<string, mixed> $booking
+     */
+    public static function sendUnpaidDpReminderEmail(array $booking): bool
+    {
+        $toEmail = trim((string) ($booking['customer_email'] ?? ''));
+        if ($toEmail === '' || !filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+
+        $brand = self::getBrandSettings();
+        $businessName = trim((string) ($brand['business_name'] ?? "Mardi's Bites and Bliss"));
+        $paymentNumber = trim((string) ($brand['payment_number'] ?? ''));
+        $dpRate = (float) ($brand['down_payment_rate'] ?? 0.50);
+        $dpPct = (int) ($brand['down_payment_percent'] ?? round($dpRate * 100));
+
+        $fullName = trim((string) ($booking['client_name'] ?? 'Guest')) ?: 'Guest';
+        $referenceCode = trim((string) ($booking['reference_code'] ?? ''));
+        $eventType = trim((string) ($booking['event_type'] ?? 'Event'));
+        $eventDate = trim((string) ($booking['event_date'] ?? ''));
+        $totalPrice = (float) ($booking['total_price'] ?? 0);
+        $requiredDp = isset($booking['required_down_payment'])
+            ? (float) $booking['required_down_payment']
+            : round($totalPrice * $dpRate, 2);
+        $balanceDue = (float) ($booking['balance_due'] ?? $totalPrice);
+
+        $trackUrl = self::buildTrackingUrl($referenceCode, $toEmail);
+        $subject = "Friendly Reminder: {$dpPct}% Down Payment Needed ({$referenceCode}) - {$businessName}";
+
+        $bodyText = "Hi {$fullName},\n\n"
+            . "Your {$eventType} with {$businessName} is coming up on {$eventDate}.\n"
+            . "Our records show that your required {$dpPct}% down payment (PHP " . number_format($requiredDp, 2) . ") has not been received yet.\n\n"
+            . "Reference Code: {$referenceCode}\n"
+            . "Event Date: {$eventDate}\n"
+            . "Total Price: PHP " . number_format($totalPrice, 2) . "\n"
+            . "Required {$dpPct}% Down Payment: PHP " . number_format($requiredDp, 2) . "\n"
+            . "Remaining Balance Due: PHP " . number_format($balanceDue, 2) . "\n"
+            . ($paymentNumber !== '' ? "GCash / Maya Payment Number: {$paymentNumber}\n" : '')
+            . "\nPlease settle your down payment and upload your receipt using the tracker link below so we can finalize prep and lock your slot:\n"
+            . "{$trackUrl}\n";
+
+        $rows = [
+            ['label' => 'Reference Code', 'value' => $referenceCode],
+            ['label' => 'Event Type', 'value' => $eventType],
+            ['label' => 'Event Date', 'value' => $eventDate],
+            ['label' => 'Total Price', 'value' => '₱' . number_format($totalPrice, 2)],
+            ['label' => "Required {$dpPct}% Down Payment", 'value' => '₱' . number_format($requiredDp, 2)],
+            ['label' => 'Balance Due', 'value' => '₱' . number_format($balanceDue, 2)],
+        ];
+        if ($paymentNumber !== '') {
+            $rows[] = ['label' => 'GCash / Maya Number', 'value' => $paymentNumber];
+        }
+
+        $bodyHtml = self::renderHtmlTemplate(
+            'Down Payment Reminder',
+            $fullName,
+            "Your event on {$eventDate} is just around the corner! To keep your slot reserved and begin ingredient prep, please send your {$dpPct}% down payment and upload your receipt below.",
+            $rows,
+            'Upload Payment Receipt',
+            $trackUrl,
+            'If you have already paid, please upload your receipt screenshot via the button above so our team can confirm your booking.'
         );
 
         return self::send($toEmail, $fullName, $subject, $bodyText, $bodyHtml);

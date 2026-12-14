@@ -119,3 +119,7 @@ GRANT EXECUTE ON FUNCTION fn_get_site_settings() TO mardis_public_role, mardis_a
 GRANT EXECUTE ON PROCEDURE sp_save_site_settings(
     TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, INTEGER, INTEGER, INTEGER, INTEGER, BIGINT, TIMESTAMPTZ
 ) TO mardis_admin_role;
+
+-- 15. Unpaid Down-Payment Auto-Reminders (mardis_admin_role ONLY)
+GRANT EXECUTE ON FUNCTION fn_get_unpaid_dp_reminders(INTEGER) TO mardis_admin_role;
+GRANT EXECUTE ON PROCEDURE sp_mark_dp_reminder_sent(INTEGER) TO mardis_admin_role;

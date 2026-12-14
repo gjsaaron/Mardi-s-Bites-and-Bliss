@@ -404,4 +404,51 @@ class AdminBookingService
             'required_consumables' => json_decode((string) ($row['required_consumables'] ?? '[]'), true) ?: [],
         ];
     }
+
+    /**
+     * Fetch bookings approaching their event date with no down payment and no pending proof.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function getUnpaidDpReminders(int $daysBefore = 3): array
+    {
+        $days = max(0, min(30, $daysBefore));
+        $rows = dbFetchAll('SELECT * FROM fn_get_unpaid_dp_reminders($1)', [$days], 'admin');
+        if ($rows === false) {
+            throw new RuntimeException(getDbError() ?: 'Failed to fetch unpaid down-payment reminders.');
+        }
+
+        $result = [];
+        foreach ($rows as $row) {
+            $result[] = [
+                'booking_id'            => (int) $row['booking_id'],
+                'reference_code'        => (string) $row['reference_code'],
+                'client_name'           => (string) $row['client_name'],
+                'customer_email'        => (string) $row['customer_email'],
+                'event_type'            => (string) $row['event_type'],
+                'event_date'            => (string) $row['event_date'],
+                'total_price'           => (float) $row['total_price'],
+                'required_down_payment' => (float) $row['required_down_payment'],
+                'amount_paid_total'     => (float) $row['amount_paid_total'],
+                'balance_due'           => (float) $row['balance_due'],
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Mark a booking's 3-day unpaid down-payment reminder email as sent.
+     */
+    public static function markDpReminderSent(int $bookingId): void
+    {
+        if ($bookingId <= 0) {
+            throw new InvalidArgumentException('Valid booking_id is required.');
+        }
+
+        $result = dbCallProcedure('CALL sp_mark_dp_reminder_sent($1)', [$bookingId], 'admin');
+        if ($result === false) {
+            throw new RuntimeException(getDbError() ?: 'Failed to mark down-payment reminder sent.');
+        }
+    }
 }
