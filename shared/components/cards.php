@@ -7,7 +7,6 @@ function get_live_catalog_packages(): array
 {
     require_once MODULES_PATH . '/catalog/CatalogService.php';
     require_once MODULES_PATH . '/packages/data.php';
-    require_once MODULES_PATH . '/packages/images.php';
 
     try {
         $catalog = CatalogService::getCatalog();
@@ -15,6 +14,13 @@ function get_live_catalog_packages(): array
         if (empty($dbPackages)) {
             return get_grazing_packages();
         }
+
+        $fallbackImages = [
+            ASSETS_URL . '/images/757665902_122180908688857549_5880551058234479526_n.jpg',
+            ASSETS_URL . '/images/784351570_122184498842857549_8262113574241140221_n.jpg',
+            ASSETS_URL . '/images/785080722_122184498818857549_540331355982003667_n.jpg',
+            ASSETS_URL . '/images/778972730_122184408254857549_8574675546209530012_n.jpg',
+        ];
 
         $mapped = [];
         foreach ($dbPackages as $idx => $pkg) {
@@ -39,8 +45,6 @@ function get_live_catalog_packages(): array
                 $derivedCategory = 'Signature Grazing Sets';
             }
 
-            $pkgImages = get_package_images($pkgName, (int) $idx);
-
             $mapped[] = [
                 'id'           => (string) $pkg['id'],
                 'name'         => $pkgName,
@@ -51,9 +55,7 @@ function get_live_catalog_packages(): array
                 'setup_length' => 'Custom table setup',
                 'summary'      => (string) ($pkg['description'] ?? ''),
                 'inclusions'   => $inclusions,
-                'image'        => $pkgImages['hero'],
-                'gallery'      => $pkgImages['gallery'],
-                'has_custom_images' => $pkgImages['has_custom'],
+                'image'        => $fallbackImages[$idx % count($fallbackImages)],
                 'featured'     => $idx < 3,
                 'tiers'        => $tiers,
             ];
@@ -79,8 +81,6 @@ function get_live_catalog_addons(): array
         foreach ($dbAddons as $addon) {
             $tiers = $addon['tiers'] ?? [];
             $prices = array_column($tiers, 'price');
-            $pkgImages = get_package_images($pkgName, (int) $idx);
-
             $mapped[] = [
                 'id'          => (string) $addon['id'],
                 'name'        => (string) $addon['name'],
