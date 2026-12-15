@@ -26,23 +26,66 @@ document.addEventListener('DOMContentLoaded', () => {
   let viewYear = now.getFullYear();
   let viewMonth = now.getMonth() + 1;
 
-  document.getElementById('calPrevMonth')?.addEventListener('click', () => {
-    viewMonth -= 1;
-    if (viewMonth < 1) {
-      viewMonth = 12;
-      viewYear -= 1;
+  const monthSelectEl = document.getElementById('calMonthSelect');
+  const yearSelectEl = document.getElementById('calYearSelect');
+
+  function syncMonthYearDropdowns() {
+    if (monthSelectEl) monthSelectEl.value = String(viewMonth);
+    if (yearSelectEl) {
+      const hasOption = Array.from(yearSelectEl.options).some((opt) => Number(opt.value) === viewYear);
+      if (!hasOption) {
+        const opt = document.createElement('option');
+        opt.value = String(viewYear);
+        opt.textContent = String(viewYear);
+        yearSelectEl.appendChild(opt);
+      }
+      yearSelectEl.value = String(viewYear);
     }
+  }
+
+  function jumpToMonthYear(y, m) {
+    viewYear = y;
+    viewMonth = m;
+    syncMonthYearDropdowns();
     loadLiveCalendar(viewYear, viewMonth);
+  }
+
+  document.getElementById('calPrevMonth')?.addEventListener('click', () => {
+    let m = viewMonth - 1;
+    let y = viewYear;
+    if (m < 1) {
+      m = 12;
+      y -= 1;
+    }
+    jumpToMonthYear(y, m);
   });
 
   document.getElementById('calNextMonth')?.addEventListener('click', () => {
-    viewMonth += 1;
-    if (viewMonth > 12) {
-      viewMonth = 1;
-      viewYear += 1;
+    let m = viewMonth + 1;
+    let y = viewYear;
+    if (m > 12) {
+      m = 1;
+      y += 1;
     }
-    loadLiveCalendar(viewYear, viewMonth);
+    jumpToMonthYear(y, m);
   });
+
+  document.getElementById('calTodayBtn')?.addEventListener('click', () => {
+    const today = new Date();
+    jumpToMonthYear(today.getFullYear(), today.getMonth() + 1);
+  });
+
+  monthSelectEl?.addEventListener('change', () => {
+    const m = parseInt(monthSelectEl.value, 10);
+    if (m >= 1 && m <= 12) jumpToMonthYear(viewYear, m);
+  });
+
+  yearSelectEl?.addEventListener('change', () => {
+    const y = parseInt(yearSelectEl.value, 10);
+    if (y >= 2000 && y <= 2100) jumpToMonthYear(y, viewMonth);
+  });
+
+  syncMonthYearDropdowns();
 
   document.getElementById('calStatusFilter')?.addEventListener('change', () => {
     loadLiveCalendar(viewYear, viewMonth);

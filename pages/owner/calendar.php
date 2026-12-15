@@ -57,9 +57,25 @@ require SHARED_PATH . '/components/sidebar.php';
 
 <!-- Month View -->
 <section data-cal-panel="month" aria-label="Month calendar view">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="h4 mb-0" id="calMonthTitle"><?= e(date('F Y')) ?></h2>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <h2 class="h4 mb-0 me-1" id="calMonthTitle"><?= e(date('F Y')) ?></h2>
+            <select id="calMonthSelect" class="form-select form-select-sm" aria-label="Jump to month" style="width: auto;">
+                <?php for ($m = 1; $m <= 12; $m++): ?>
+                    <option value="<?= $m ?>" <?= $m === (int) date('n') ? 'selected' : '' ?>>
+                        <?= e(date('F', mktime(0, 0, 0, $m, 1))) ?>
+                    </option>
+                <?php endfor; ?>
+            </select>
+            <select id="calYearSelect" class="form-select form-select-sm" aria-label="Jump to year" style="width: auto;">
+                <?php $curYear = (int) date('Y'); ?>
+                <?php for ($y = $curYear - 2; $y <= $curYear + 5; $y++): ?>
+                    <option value="<?= $y ?>" <?= $y === $curYear ? 'selected' : '' ?>><?= $y ?></option>
+                <?php endfor; ?>
+            </select>
+        </div>
         <div class="d-flex gap-2">
+            <button type="button" class="btn btn-brand-outline btn-sm-touch" id="calTodayBtn">Today</button>
             <button type="button" class="btn btn-brand-outline btn-sm-touch" id="calPrevMonth" aria-label="Previous month">
                 <i class="bi bi-chevron-left" aria-hidden="true"></i>
             </button>
