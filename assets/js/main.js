@@ -84,7 +84,7 @@ window.MardiHelpers = {
   },
   formatPeso(amount) {
     const num = Number(amount || 0);
-    return 'â‚±' + num.toLocaleString('en-PH', {
+    return '\u20B1' + num.toLocaleString('en-PH', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
@@ -268,7 +268,7 @@ window.MardiMobilePager = {
 
     pagerEl.classList.remove('d-none');
     pagerEl.innerHTML = `
-      <span class="small text-muted-brand">Showing ${start + 1}â€“${end} of ${total}</span>
+      <span class="small text-muted-brand">Showing ${start + 1}\u2013${end} of ${total}</span>
       <div class="d-flex gap-2">
         <button type="button" class="btn btn-brand-outline btn-sm" data-mp-prev ${page <= 0 ? 'disabled' : ''}>Previous</button>
         <button type="button" class="btn btn-brand-outline btn-sm" data-mp-next ${page >= totalPages - 1 ? 'disabled' : ''}>Next</button>
