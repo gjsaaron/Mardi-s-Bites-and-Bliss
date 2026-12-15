@@ -4,6 +4,7 @@
  * Lists, uploads, or removes photos inside assets/images/packages/<slug>/ (no DB changes).
  */
 
+require_once dirname(__DIR__, 2) . '/shared/config/config.php';
 require_once dirname(__DIR__, 2) . '/shared/helpers/response.php';
 require_once dirname(__DIR__, 2) . '/shared/helpers/auth_guard.php';
 require_once dirname(__DIR__, 2) . '/modules/packages/images.php';
