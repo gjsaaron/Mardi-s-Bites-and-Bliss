@@ -57,22 +57,25 @@ require SHARED_PATH . '/components/navbar.php';
                         ) ?>
                     </div>
                     <?php
-                    $galleryPhotos = array_slice((array) ($package['gallery'] ?? []), 0, 3);
+                    $defaultBottomThumbs = [
+                        ['label' => 'Cheese & Charcuterie', 'sub' => 'Detail 1', 'src' => ASSETS_URL . '/images/757665902_122180908688857549_5880551058234479526_n.jpg'],
+                        ['label' => 'Table Styling', 'sub' => 'Detail 2', 'src' => ASSETS_URL . '/images/784351570_122184498842857549_8262113574241140221_n.jpg'],
+                        ['label' => 'Dips & Pastries', 'sub' => 'Detail 3', 'src' => ASSETS_URL . '/images/785080722_122184498818857549_540331355982003667_n.jpg'],
+                    ];
+                    $customGallery = !empty($package['has_custom_images']) ? array_values((array) ($package['gallery'] ?? [])) : [];
                     ?>
-                    <?php if (!empty($galleryPhotos)): ?>
-                        <div class="row g-2">
-                            <?php foreach ($galleryPhotos as $gIdx => $galleryPhoto): ?>
-                                <div class="col-4 package-gallery-thumb">
-                                    <?= render_photo_placeholder(
-                                        $package['name'] . ' — Photo ' . ($gIdx + 2),
-                                        'Photo ' . ($gIdx + 2),
-                                        'thumb',
-                                        $galleryPhoto
-                                    ) ?>
-                                </div>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
+                    <div class="row g-2">
+                        <?php foreach ($defaultBottomThumbs as $tIdx => $thumb): ?>
+                            <div class="col-4">
+                                <?= render_photo_placeholder(
+                                    $thumb['label'],
+                                    $thumb['sub'],
+                                    'thumb',
+                                    $customGallery[$tIdx] ?? $thumb['src']
+                                ) ?>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
                 </div>
 
                 <!-- Details Column -->
