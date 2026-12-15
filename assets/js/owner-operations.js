@@ -1627,7 +1627,12 @@ function initStandardOwnerForms() {
       event.preventDefault();
       if (!form.checkValidity()) {
         form.classList.add('was-validated');
-        window.MardiUI?.showToast('Please fill in all required fields.', 'error');
+        const firstInvalid = form.querySelector(':invalid');
+        const validationMsg = firstInvalid?.validity?.rangeUnderflow
+          ? 'Numeric values must be 0 or greater.'
+          : (firstInvalid?.validationMessage || 'Please fill in all required fields.');
+        window.MardiUI?.showToast(validationMsg, 'error');
+        firstInvalid?.focus();
         return;
       }
 

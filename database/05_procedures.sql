@@ -518,6 +518,10 @@ DECLARE
     v_booking_id   BIGINT;
     v_booking_ref  VARCHAR(32);
     v_status       VARCHAR(30);
+    v_is_fully_paid BOOLEAN;
+    v_balance_due  NUMERIC(12,2);
+    v_pending_cnt  INTEGER;
+    v_rejected_cnt INTEGER;
     v_proof_id     BIGINT;
 BEGIN
     v_ref := LOWER(TRIM(COALESCE(p_reference_code, '')));
@@ -543,8 +547,8 @@ BEGIN
         v_phone_norm := v_phone_digits;
     END IF;
 
-    SELECT b.id, b.reference_code, b.status
-      INTO v_booking_id, v_booking_ref, v_status
+    SELECT b.id, b.reference_code, b.status, b.is_fully_paid, b.balance_due
+      INTO v_booking_id, v_booking_ref, v_status, v_is_fully_paid, v_balance_due
       FROM bookings b
       JOIN customers c ON c.id = b.customer_id
      WHERE LOWER(b.reference_code) = v_ref
@@ -560,6 +564,30 @@ BEGIN
 
     IF v_status NOT IN ('Awaiting Down Payment', 'Confirmed') THEN
         RAISE EXCEPTION 'Payment receipts can only be uploaded after your booking is approved.';
+    END IF;
+
+    IF v_is_fully_paid IS TRUE OR COALESCE(v_balance_due, 0) <= 0 THEN
+        RAISE EXCEPTION 'This booking is already fully paid. No further payment uploads are needed.';
+    END IF;
+
+    SELECT COUNT(*)::INTEGER
+      INTO v_pending_cnt
+      FROM payment_proofs
+     WHERE booking_id = v_booking_id
+       AND verification_status = 'Pending';
+
+    IF v_pending_cnt > 0 THEN
+        RAISE EXCEPTION 'A payment proof is already pending admin verification for this booking.';
+    END IF;
+
+    SELECT COUNT(*)::INTEGER
+      INTO v_rejected_cnt
+      FROM payment_proofs
+     WHERE booking_id = v_booking_id
+       AND verification_status = 'Rejected';
+
+    IF v_rejected_cnt >= 3 THEN
+        RAISE EXCEPTION 'Maximum payment receipt re-upload attempts reached for this booking. Please contact us directly for assistance.';
     END IF;
 
     INSERT INTO payment_proofs (
@@ -1005,6 +1033,17 @@ BEGIN
                    END
              WHERE id = p_booking_id;
 
+            IF v_new_fully THEN
+                UPDATE payment_proofs
+                   SET verification_status  = 'Rejected',
+                       rejection_reason     = 'Superseded — booking already fully paid.',
+                       verified_by_admin_id = p_admin_id,
+                       verified_at          = CURRENT_TIMESTAMP
+                 WHERE booking_id = p_booking_id
+                   AND verification_status = 'Pending'
+                   AND id <> p_proof_id;
+            END IF;
+
             v_stage_cat := CASE
                 WHEN v_proof.payment_stage = 'Down_Payment' THEN 'Down Payment'
                 ELSE 'Final Balance'
@@ -1105,6 +1144,14 @@ BEGIN
                    is_fully_paid         = TRUE,
                    status                = CASE WHEN status = 'Completed' THEN 'Completed' ELSE 'Confirmed' END
              WHERE id = p_booking_id;
+
+            UPDATE payment_proofs
+               SET verification_status  = 'Rejected',
+                   rejection_reason     = 'Superseded — booking already fully paid.',
+                   verified_by_admin_id = p_admin_id,
+                   verified_at          = CURRENT_TIMESTAMP
+             WHERE booking_id = p_booking_id
+               AND verification_status = 'Pending';
 
             INSERT INTO transactions_ledger (
                 booking_id, transaction_type, category, description, amount, transaction_date, recorded_by_admin_id

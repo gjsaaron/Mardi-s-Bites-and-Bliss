@@ -23,6 +23,19 @@ $prepLeadDays = (int) ($siteSettings['prep_lead_days'] ?? 3);
 $leadOffsetDays = $prepLeadDays > 0 ? ($prepLeadDays + 1) : 0;
 $earliestBookDate = date('M j, Y', strtotime("+{$leadOffsetDays} days"));
 
+$maxStandardPax = 0;
+foreach ($packages as $pkgItem) {
+    foreach (($pkgItem['tiers'] ?? []) as $tierItem) {
+        $paxVal = (int) ($tierItem['pax_count'] ?? 0);
+        if ($paxVal > $maxStandardPax) {
+            $maxStandardPax = $paxVal;
+        }
+    }
+}
+if ($maxStandardPax < 15) {
+    $maxStandardPax = 200;
+}
+
 $preselectedPackage = trim((string) ($_GET['package'] ?? ''));
 if ($preselectedPackage === '' && isset($packages[0])) {
     $preselectedPackage = $packages[0]['id'];
@@ -32,7 +45,7 @@ require SHARED_PATH . '/components/head.php';
 require SHARED_PATH . '/components/navbar.php';
 ?>
 
-<main id="main-content" class="py-4 py-md-5 booking-page-main">
+<main id="main-content" class="pt-4 pt-md-5 pb-md-5 booking-page-main">
     <div class="container">
         <header class="text-center mb-4">
             <h1 class="display-5 mb-2">Book Your Grazing Table</h1>
@@ -46,6 +59,7 @@ require SHARED_PATH . '/components/navbar.php';
               data-unavailable-dates="<?= e(json_encode($unavailableDates, JSON_THROW_ON_ERROR)) ?>"
               data-down-payment-rate="<?= e((string) $dpRate) ?>"
               data-prep-lead-days="<?= e((string) $prepLeadDays) ?>"
+              data-max-standard-pax="<?= e((string) $maxStandardPax) ?>"
               novalidate>
 
             <!-- Progress Stepper -->
@@ -152,8 +166,11 @@ require SHARED_PATH . '/components/navbar.php';
 
                             <div class="col-md-5">
                                 <label for="guestCount" class="form-label">Estimated Guest Count</label>
-                                <input type="number" id="guestCount" name="guest_count" class="form-control" min="15" max="300" value="35" placeholder="e.g. 40" required>
-                                <div class="invalid-feedback">Minimum guest count is 15 guests.</div>
+                                <input type="number" id="guestCount" name="guest_count" class="form-control" min="15" max="<?= e((string) $maxStandardPax) ?>" step="1" value="35" placeholder="e.g. 50" required>
+                                <div class="form-text">
+                                    Standard packages cover 15&ndash;<?= e((string) $maxStandardPax) ?> guests. More than <?= e((string) $maxStandardPax) ?>? <a href="<?= BASE_URL ?>/pages/contact.php">Request a Custom Quote</a>.
+                                </div>
+                                <div class="invalid-feedback" id="guestCountFeedback">Please enter between 15 and <?= e((string) $maxStandardPax) ?> guests. For larger events, please request a Custom Quote.</div>
                             </div>
 
                             <div class="col-md-7">
@@ -210,9 +227,10 @@ require SHARED_PATH . '/components/navbar.php';
                                 </div>
                             <?php endforeach; ?>
                         </div>
-                        <div id="packageSelectionFeedback" class="text-danger small mb-4 d-none">
+                        <div id="packageSelectionFeedback" class="text-danger small mb-2 d-none">
                             Please choose a grazing package to continue.
                         </div>
+                        <div id="packagePaxWarning" class="alert alert-warning py-2 px-3 small mb-4 d-none" role="alert"></div>
 
                         <hr class="brand-divider">
 

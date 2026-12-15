@@ -16,6 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const downPaymentRate = parseFloat(wizard.getAttribute('data-down-payment-rate') || '0.5');
   const prepLeadDays = Math.max(0, parseInt(wizard.getAttribute('data-prep-lead-days') || '3', 10) || 0);
   const prepOffsetDays = prepLeadDays > 0 ? prepLeadDays + 1 : 0;
+  let maxStandardPax = Math.max(15, parseInt(wizard.getAttribute('data-max-standard-pax') || '200', 10) || 200);
 
   let currentStep = 1;
   const totalSteps = 3;
@@ -132,6 +133,18 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         if (cards.length > 0) {
           packagesContainer.innerHTML = cards.join('');
+          let apiMaxPax = 0;
+          catalog.packages.forEach((pkg) => {
+            (Array.isArray(pkg.tiers) ? pkg.tiers : []).forEach((tier) => {
+              const p = parseInt(tier.pax_count, 10) || 0;
+              if (p > apiMaxPax) apiMaxPax = p;
+            });
+          });
+          if (apiMaxPax >= 15) {
+            maxStandardPax = apiMaxPax;
+            const guestEl = document.getElementById('guestCount');
+            if (guestEl) guestEl.max = String(maxStandardPax);
+          }
         }
       }
 
@@ -166,6 +179,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
 
+      syncPackageTiersToGuestCount();
       updateSummary();
     } catch (_) {
       // Keep PHP-rendered fallback if catalog endpoint is unreachable
@@ -272,6 +286,50 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function getGuestCountInt() {
+    const raw = document.getElementById('guestCount')?.value.trim() || '';
+    if (!/^\d+$/.test(raw)) return NaN;
+    return parseInt(raw, 10);
+  }
+
+  function syncPackageTiersToGuestCount() {
+    const guestCount = getGuestCountInt();
+    if (!Number.isFinite(guestCount) || guestCount <= 0) return;
+
+    wizard.querySelectorAll('.package-select-card').forEach((card) => {
+      const paxSelect = card.querySelector('.package-pax-select');
+      if (!paxSelect || !paxSelect.options || paxSelect.options.length === 0) return;
+
+      const sortedOptions = Array.from(paxSelect.options)
+        .map((opt) => ({ opt, pax: parseInt(opt.getAttribute('data-pax-count') || '0', 10) || 0 }))
+        .sort((a, b) => a.pax - b.pax);
+
+      const best = sortedOptions.find((entry) => entry.pax >= guestCount) || sortedOptions[sortedOptions.length - 1];
+      if (best) {
+        paxSelect.value = best.opt.value;
+        const priceEl = card.querySelector('[data-pkg-price-display]');
+        if (priceEl) {
+          priceEl.textContent = formatPeso(parseFloat(best.opt.getAttribute('data-tier-price') || '0'));
+        }
+      }
+    });
+  }
+
+  function updatePackagePaxWarning() {
+    const warnEl = document.getElementById('packagePaxWarning');
+    if (!warnEl) return true;
+    const pkg = getSelectedPackage();
+    const guestCount = getGuestCountInt();
+    if (pkg && pkg.paxCount > 0 && Number.isFinite(guestCount) && guestCount > pkg.paxCount) {
+      warnEl.textContent = `Selected tier (${pkg.paxCount} pax) is smaller than your estimated guest count (${guestCount} guests). Please select a tier with at least ${guestCount} pax or adjust your guest count.`;
+      warnEl.classList.remove('d-none');
+      return false;
+    }
+    warnEl.textContent = '';
+    warnEl.classList.add('d-none');
+    return true;
+  }
+
   function getSelectedPackage() {
     const checked = wizard.querySelector('input[name="package_id"]:checked');
     if (!checked) return null;
@@ -281,11 +339,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (paxSelect && paxSelect.selectedOptions && paxSelect.selectedOptions[0]) {
       const opt = paxSelect.selectedOptions[0];
-      const paxCount = opt.getAttribute('data-pax-count') || '';
+      const paxCount = parseInt(opt.getAttribute('data-pax-count') || '0', 10) || 0;
       const tierPrice = parseFloat(opt.getAttribute('data-tier-price') || '0');
       return {
         id: checked.value,
         tierId: parseInt(opt.value, 10) || 0,
+        paxCount,
         name: paxCount ? `${baseName} (${paxCount} pax)` : baseName,
         price: tierPrice,
       };
@@ -294,6 +353,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return {
       id: checked.value,
       tierId: parseInt(checked.getAttribute('data-package-tier-id') || checked.value, 10) || 0,
+      paxCount: 0,
       name: baseName,
       price: parseFloat(checked.getAttribute('data-package-price') || '0'),
     };
@@ -382,6 +442,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('reviewTotal').textContent = formatPeso(grandTotal);
     document.getElementById('reviewDownPayment').textContent = formatPeso(downPayment);
     document.getElementById('reviewBalance').textContent = formatPeso(balance);
+    updatePackagePaxWarning();
   }
 
   function validateStep(stepNumber) {
@@ -394,16 +455,33 @@ document.addEventListener('DOMContentLoaded', () => {
       if (document.getElementById('eventType')?.value === 'Other') {
         requiredIds.push('eventTypeOther');
       }
+      let guestRangeError = '';
       requiredIds.forEach((id) => {
         const el = document.getElementById(id);
         if (!el) return;
         let fieldValid = el.value.trim() !== '';
         if (id === 'guestCount' && fieldValid) {
-          fieldValid = parseInt(el.value, 10) >= 15;
+          const parsedGuests = getGuestCountInt();
+          const feedbackEl = document.getElementById('guestCountFeedback');
+          if (!Number.isFinite(parsedGuests) || parsedGuests < 15) {
+            fieldValid = false;
+            guestRangeError = 'Minimum guest count for standard packages is 15 guests.';
+            if (feedbackEl) feedbackEl.textContent = guestRangeError;
+          } else if (parsedGuests > maxStandardPax) {
+            fieldValid = false;
+            guestRangeError = `Standard packages support up to ${maxStandardPax} guests. For ${parsedGuests} guests, please submit a Custom Quote on our Contact page.`;
+            if (feedbackEl) feedbackEl.textContent = guestRangeError;
+          }
         }
         el.classList.toggle('is-invalid', !fieldValid);
         if (!fieldValid) valid = false;
       });
+      if (!valid && guestRangeError && window.MardiUI) {
+        const firstInvalid = panel.querySelector('.is-invalid');
+        if (firstInvalid) firstInvalid.focus();
+        window.MardiUI.showToast(guestRangeError, 'error');
+        return false;
+      }
     }
 
     if (stepNumber === 2) {
@@ -414,6 +492,16 @@ document.addEventListener('DOMContentLoaded', () => {
         if (pkgFeedback) pkgFeedback.classList.remove('d-none');
       } else if (pkgFeedback) {
         pkgFeedback.classList.add('d-none');
+      }
+      if (pkg && !updatePackagePaxWarning()) {
+        valid = false;
+        if (window.MardiUI) {
+          window.MardiUI.showToast(
+            `Selected tier (${pkg.paxCount} pax) is smaller than your guest count (${getGuestCountInt()} guests). Please pick a larger pax tier.`,
+            'error'
+          );
+        }
+        return false;
       }
     }
 
@@ -490,6 +578,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   nextBtn.addEventListener('click', () => {
     if (validateStep(currentStep) && currentStep < totalSteps) {
+      if (currentStep === 1) {
+        syncPackageTiersToGuestCount();
+      }
       showStep(currentStep + 1);
     }
   });
@@ -518,17 +609,31 @@ document.addEventListener('DOMContentLoaded', () => {
         priceEl.textContent = formatPeso(parseFloat(opt.getAttribute('data-tier-price') || '0'));
       }
     }
+    if (event.target && event.target.id === 'guestCount') {
+      syncPackageTiersToGuestCount();
+    }
     updateSummary();
   });
   wizard.addEventListener('input', (event) => {
     if (event.target.classList.contains('is-invalid')) {
       event.target.classList.remove('is-invalid');
     }
+    if (event.target && event.target.id === 'guestCount') {
+      syncPackageTiersToGuestCount();
+    }
     updateSummary();
   });
 
   wizard.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (!validateStep(1)) {
+      showStep(1);
+      return;
+    }
+    if (!validateStep(2)) {
+      showStep(2);
+      return;
+    }
     if (!validateStep(3)) return;
 
     const pkg = getSelectedPackage();
@@ -540,11 +645,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const allergies = Array.from(wizard.querySelectorAll('input[name="allergies[]"]:checked'))
       .map((el) => el.value);
     const notesText = document.getElementById('specialRequests')?.value.trim() || '';
-    const guestCountVal = document.getElementById('guestCount')?.value.trim() || '';
+    const guestCountInt = getGuestCountInt();
     const channels = Array.from(wizard.querySelectorAll('input[name="preferred_channels[]"]:checked'))
       .map((el) => el.value);
     const combinedRequests = [
-      guestCountVal ? `Guests: ${guestCountVal}` : '',
+      Number.isFinite(guestCountInt) ? `Guests: ${guestCountInt}` : '',
       channels.length ? `Preferred channel: ${channels.join(', ')}` : '',
       allergies.length ? `Dietary: ${allergies.join(', ')}` : '',
       notesText,
@@ -560,22 +665,25 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
 
-    const fd = new FormData();
-    fd.append('full_name', document.getElementById('contactName').value.trim());
-    fd.append('phone', document.getElementById('contactPhone').value.trim());
-    fd.append('email', document.getElementById('contactEmail').value.trim());
-    fd.append('event_type', displayType);
-    fd.append('event_date', selectedDateIso);
-    fd.append('event_time', to24HourTime(document.getElementById('eventTime')?.value || ''));
-    fd.append('event_location', document.getElementById('eventVenue').value.trim());
-    fd.append('special_requests', combinedRequests);
-    fd.append('items', JSON.stringify(items));
+    const payload = {
+      full_name: document.getElementById('contactName').value.trim(),
+      phone: document.getElementById('contactPhone').value.trim(),
+      email: document.getElementById('contactEmail').value.trim(),
+      event_type: displayType,
+      event_date: selectedDateIso,
+      event_time: to24HourTime(document.getElementById('eventTime')?.value || ''),
+      event_location: document.getElementById('eventVenue').value.trim(),
+      guest_count: guestCountInt,
+      special_requests: combinedRequests,
+      items,
+    };
 
     submitBtn.disabled = true;
     try {
       const created = await window.apiFetch('/api/bookings/create.php', {
         method: 'POST',
-        body: fd,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
       });
 
       const refNumber = created.reference_code || 'MBB-PENDING';

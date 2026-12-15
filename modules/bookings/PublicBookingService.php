@@ -7,6 +7,7 @@
 require_once dirname(__DIR__, 2) . '/shared/config/config.php';
 require_once dirname(__DIR__, 2) . '/shared/config/database.php';
 require_once dirname(__DIR__, 2) . '/shared/helpers/validator.php';
+require_once dirname(__DIR__) . '/catalog/CatalogService.php';
 require_once dirname(__DIR__) . '/notifications/Mailer.php';
 require_once dirname(__DIR__) . '/settings/SettingsService.php';
 
@@ -100,7 +101,45 @@ class PublicBookingService
             throw new InvalidArgumentException('At least one package or add-on item is required.');
         }
 
+        // Load active package tiers via CatalogService (zero raw SQL) to verify guest_count bounds & tier pax capacity
+        $catalog = CatalogService::getCatalog();
+        $tierPaxById = [];
+        $maxStandardPax = 0;
+        foreach (($catalog['packages'] ?? []) as $pkg) {
+            foreach (($pkg['tiers'] ?? []) as $tier) {
+                $tId = (int) ($tier['id'] ?? 0);
+                $tPax = (int) ($tier['pax_count'] ?? 0);
+                if ($tId > 0 && $tPax > 0) {
+                    $tierPaxById[$tId] = $tPax;
+                    if ($tPax > $maxStandardPax) {
+                        $maxStandardPax = $tPax;
+                    }
+                }
+            }
+        }
+        if ($maxStandardPax < 15) {
+            $maxStandardPax = 200;
+        }
+
+        if (!array_key_exists('guest_count', $input) || $input['guest_count'] === '' || $input['guest_count'] === null) {
+            throw new InvalidArgumentException("Guest count is required and must be a whole number between 15 and {$maxStandardPax}.");
+        }
+        $rawGuest = $input['guest_count'];
+        if (is_bool($rawGuest) || is_array($rawGuest) || filter_var($rawGuest, FILTER_VALIDATE_INT) === false) {
+            throw new InvalidArgumentException("Guest count must be a whole number between 15 and {$maxStandardPax}.");
+        }
+        $guestCount = (int) $rawGuest;
+        if ($guestCount < 15) {
+            throw new InvalidArgumentException('Minimum guest count for standard bookings is 15 guests.');
+        }
+        if ($guestCount > $maxStandardPax) {
+            throw new InvalidArgumentException(
+                "Standard packages support up to {$maxStandardPax} guests. For larger events ({$guestCount} guests), please submit a Custom Quote request."
+            );
+        }
+
         $normalizedItems = [];
+        $totalPackagePaxCapacity = 0;
         foreach ($rawItems as $item) {
             if (!is_array($item)) {
                 throw new InvalidArgumentException('Each booking item must be an object.');
@@ -110,6 +149,9 @@ class PublicBookingService
 
             if (in_array($itemType, ['Package', 'Package_Tier'], true)) {
                 $tierId = validatePositiveInt($item['package_tier_id'] ?? 0, 'Package tier ID');
+                if (isset($tierPaxById[$tierId])) {
+                    $totalPackagePaxCapacity += ($tierPaxById[$tierId] * $qty);
+                }
                 $normalizedItems[] = [
                     'item_type'       => 'Package',
                     'package_tier_id' => $tierId,
@@ -123,6 +165,12 @@ class PublicBookingService
                     'quantity'      => $qty,
                 ];
             }
+        }
+
+        if ($totalPackagePaxCapacity > 0 && $guestCount > $totalPackagePaxCapacity) {
+            throw new InvalidArgumentException(
+                "Selected package tier capacity ({$totalPackagePaxCapacity} pax) is smaller than your guest count ({$guestCount} guests). Please select a larger pax tier."
+            );
         }
 
         $savedFileName = null;
@@ -343,6 +391,23 @@ class PublicBookingService
         }
         if (!in_array((string) ($preCheck['status'] ?? ''), ['Awaiting Down Payment', 'Confirmed'], true)) {
             throw new InvalidArgumentException('Payment receipts can only be uploaded after your booking is approved.');
+        }
+        if (!empty($preCheck['is_fully_paid']) || (float) ($preCheck['balance_due'] ?? 0) <= 0) {
+            throw new InvalidArgumentException('This booking is already fully paid. No further payment uploads are needed.');
+        }
+        $existingProofs = is_array($preCheck['proofs'] ?? null) ? $preCheck['proofs'] : [];
+        $rejectedCount = 0;
+        foreach ($existingProofs as $existingProof) {
+            $pStatus = (string) ($existingProof['verification_status'] ?? '');
+            if ($pStatus === 'Pending') {
+                throw new InvalidArgumentException('A payment proof is already pending admin verification for this booking.');
+            }
+            if ($pStatus === 'Rejected') {
+                $rejectedCount += 1;
+            }
+        }
+        if ($rejectedCount >= 3) {
+            throw new InvalidArgumentException('Maximum payment receipt re-upload attempts reached for this booking. Please contact us directly for assistance.');
         }
 
         $savedFileName = self::storeReceiptFile($receiptFile);

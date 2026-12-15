@@ -237,7 +237,7 @@ function initBookingTracker() {
       reference_code: activeRef,
       contact: activeContact,
     });
-    const data = await window.apiFetch(`/api/bookings/track.php?${qs.toString()}`);
+    const data = await window.apiFetch(`/api/bookings/lookup.php?${qs.toString()}`);
 
     document.getElementById('trackerResRef').textContent = data.reference_code || activeRef;
     document.getElementById('trackerResStatus').textContent = data.status || 'Unknown';
@@ -294,29 +294,50 @@ function initBookingTracker() {
     const stageSelect = document.getElementById('receiptStage');
     const amountInput = document.getElementById('receiptAmount');
 
+    const hasPendingProof = proofs.some((p) => String(p.verification_status || '') === 'Pending');
+    let pendingProofNotice = document.getElementById('trackerPendingProofNotice');
+    if (!pendingProofNotice && uploadWrap && uploadWrap.parentNode) {
+      pendingProofNotice = document.createElement('div');
+      pendingProofNotice.id = 'trackerPendingProofNotice';
+      pendingProofNotice.className = 'alert alert-warning py-2 px-3 small mb-0 d-none';
+      pendingProofNotice.setAttribute('role', 'status');
+      pendingProofNotice.innerHTML = '<i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Payment proof submitted — awaiting admin verification. You will be notified once our team reviews it.';
+      uploadWrap.parentNode.insertBefore(pendingProofNotice, uploadWrap);
+    }
+
     if (paymentChannelsCard) {
-      paymentChannelsCard.classList.toggle('d-none', !canUploadPayment);
+      paymentChannelsCard.classList.toggle('d-none', !(canUploadPayment && !hasPendingProof));
     }
 
     if (isPendingApproval) {
       uploadWrap?.classList.add('d-none');
       fullyPaidCard?.classList.add('d-none');
       closedNotice?.classList.add('d-none');
+      pendingProofNotice?.classList.add('d-none');
       pendingApprovalNotice?.classList.remove('d-none');
     } else if (isClosed) {
       uploadWrap?.classList.add('d-none');
       fullyPaidCard?.classList.add('d-none');
       pendingApprovalNotice?.classList.add('d-none');
+      pendingProofNotice?.classList.add('d-none');
       closedNotice?.classList.remove('d-none');
     } else if (isFullyPaid) {
       uploadWrap?.classList.add('d-none');
       closedNotice?.classList.add('d-none');
       pendingApprovalNotice?.classList.add('d-none');
+      pendingProofNotice?.classList.add('d-none');
       fullyPaidCard?.classList.remove('d-none');
+    } else if (canUploadPayment && hasPendingProof) {
+      uploadWrap?.classList.add('d-none');
+      closedNotice?.classList.add('d-none');
+      fullyPaidCard?.classList.add('d-none');
+      pendingApprovalNotice?.classList.add('d-none');
+      pendingProofNotice?.classList.remove('d-none');
     } else if (canUploadPayment) {
       closedNotice?.classList.add('d-none');
       fullyPaidCard?.classList.add('d-none');
       pendingApprovalNotice?.classList.add('d-none');
+      pendingProofNotice?.classList.add('d-none');
       uploadWrap?.classList.remove('d-none');
 
       const dpAlreadyPaid = dpVerified > 0 || (totalPrice > 0 && amountPaid >= Math.round(totalPrice * 50) / 100);
@@ -343,6 +364,7 @@ function initBookingTracker() {
       uploadWrap?.classList.add('d-none');
       fullyPaidCard?.classList.add('d-none');
       pendingApprovalNotice?.classList.add('d-none');
+      pendingProofNotice?.classList.add('d-none');
       closedNotice?.classList.remove('d-none');
     }
 
