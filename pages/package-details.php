@@ -29,7 +29,7 @@ require SHARED_PATH . '/components/navbar.php';
 <main id="main-content" class="py-4 py-md-5">
     <div class="container">
         <nav aria-label="Breadcrumb" class="mb-4">
-            <ol class="breadcrumb mb-0">
+            <ol class="breadcrumb customer-breadcrumb">
                 <li class="breadcrumb-item"><a href="<?= BASE_URL ?>/index.php">Home</a></li>
                 <li class="breadcrumb-item"><a href="<?= BASE_URL ?>/pages/grazing-tables.php">Our Grazing Tables</a></li>
                 <li class="breadcrumb-item active" aria-current="page"><?= e($package ? $package['name'] : 'Not Found') ?></li>
@@ -56,17 +56,23 @@ require SHARED_PATH . '/components/navbar.php';
                             $package['image'] ?? null
                         ) ?>
                     </div>
-                    <div class="row g-2">
-                        <div class="col-4">
-                            <?= render_photo_placeholder('Cheese & Charcuterie', 'Detail 1', 'thumb', ASSETS_URL . '/images/757665902_122180908688857549_5880551058234479526_n.jpg') ?>
+                    <?php
+                    $galleryPhotos = array_slice((array) ($package['gallery'] ?? []), 0, 3);
+                    ?>
+                    <?php if (!empty($galleryPhotos)): ?>
+                        <div class="row g-2">
+                            <?php foreach ($galleryPhotos as $gIdx => $galleryPhoto): ?>
+                                <div class="col-4 package-gallery-thumb">
+                                    <?= render_photo_placeholder(
+                                        $package['name'] . ' — Photo ' . ($gIdx + 2),
+                                        'Photo ' . ($gIdx + 2),
+                                        'thumb',
+                                        $galleryPhoto
+                                    ) ?>
+                                </div>
+                            <?php endforeach; ?>
                         </div>
-                        <div class="col-4">
-                            <?= render_photo_placeholder('Table Styling', 'Detail 2', 'thumb', ASSETS_URL . '/images/784351570_122184498842857549_8262113574241140221_n.jpg') ?>
-                        </div>
-                        <div class="col-4">
-                            <?= render_photo_placeholder('Dips & Pastries', 'Detail 3', 'thumb', ASSETS_URL . '/images/785080722_122184498818857549_540331355982003667_n.jpg') ?>
-                        </div>
-                    </div>
+                    <?php endif; ?>
                 </div>
 
                 <!-- Details Column -->
