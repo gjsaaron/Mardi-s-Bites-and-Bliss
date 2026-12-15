@@ -79,7 +79,6 @@ function get_live_catalog_addons(): array
         foreach ($dbAddons as $addon) {
             $tiers = $addon['tiers'] ?? [];
             $prices = array_column($tiers, 'price');
-            $pkgImages = get_package_images($pkgName, (int) $idx);
 
             $mapped[] = [
                 'id'          => (string) $addon['id'],
