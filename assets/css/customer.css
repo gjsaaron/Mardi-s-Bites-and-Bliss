@@ -450,3 +450,17 @@ main,
   object-fit: cover;
   width: 100%;
 }
+
+.package-thumb-photo {
+  cursor: pointer;
+}
+
+.package-thumb-photo img {
+  transition: transform var(--transition-base), box-shadow var(--transition-base);
+}
+
+.package-thumb-photo:hover img,
+.package-thumb-photo:focus-visible img {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(56, 39, 25, 0.18);
+}

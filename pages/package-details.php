@@ -48,7 +48,7 @@ require SHARED_PATH . '/components/navbar.php';
             <div class="row g-4 g-lg-5 align-items-start">
                 <!-- Photo Column -->
                 <div class="col-lg-6">
-                    <div class="card brand-card rounded-4 shadow-sm p-3 mb-3 package-hero-photo">
+                    <div class="card brand-card rounded-4 shadow-sm p-3 mb-3 package-hero-photo" id="packageHeroPhotoWrap">
                         <?= render_photo_placeholder(
                             $package['name'] . ' — Main Photo',
                             'Package Hero Photo Placeholder',
@@ -64,9 +64,9 @@ require SHARED_PATH . '/components/navbar.php';
                     ];
                     $customGallery = !empty($package['has_custom_images']) ? array_values((array) ($package['gallery'] ?? [])) : [];
                     ?>
-                    <div class="row g-2">
+                    <div class="row g-2" id="packageThumbsRow">
                         <?php foreach ($defaultBottomThumbs as $tIdx => $thumb): ?>
-                            <div class="col-4 package-thumb-photo">
+                            <div class="col-4 package-thumb-photo" role="button" tabindex="0" title="Click to view in main photo">
                                 <?= render_photo_placeholder(
                                     $thumb['label'],
                                     $thumb['sub'],
