@@ -48,7 +48,7 @@ require SHARED_PATH . '/components/navbar.php';
             <div class="row g-4 g-lg-5 align-items-start">
                 <!-- Photo Column -->
                 <div class="col-lg-6">
-                    <div class="card brand-card rounded-4 shadow-sm p-3 mb-3">
+                    <div class="card brand-card rounded-4 shadow-sm p-3 mb-3 package-hero-photo">
                         <?= render_photo_placeholder(
                             $package['name'] . ' — Main Photo',
                             'Package Hero Photo Placeholder',
@@ -66,7 +66,7 @@ require SHARED_PATH . '/components/navbar.php';
                     ?>
                     <div class="row g-2">
                         <?php foreach ($defaultBottomThumbs as $tIdx => $thumb): ?>
-                            <div class="col-4">
+                            <div class="col-4 package-thumb-photo">
                                 <?= render_photo_placeholder(
                                     $thumb['label'],
                                     $thumb['sub'],
