@@ -629,9 +629,6 @@ class Mailer
         ];
         if ($action === 'approve' && $totalPrice > 0) {
             $rows[] = ['label' => "Required {$dpPct}% Down Payment", 'value' => '₱' . number_format($requiredDp, 2)];
-            if ($paymentNumber !== '') {
-                $rows[] = ['label' => 'GCash / Maya Number', 'value' => $paymentNumber];
-            }
         }
         $rows[] = ['label' => 'Balance Due', 'value' => '₱' . number_format($balanceDue, 2)];
         if ($extraNote !== null && trim($extraNote) !== '') {
@@ -650,10 +647,12 @@ class Mailer
             . "Total Price: PHP " . number_format($totalPrice, 2) . "\n"
             . ($action === 'approve' && $totalPrice > 0
                 ? "Required {$dpPct}% Down Payment: PHP " . number_format($requiredDp, 2) . "\n"
-                    . ($paymentNumber !== '' ? "GCash / Maya Number: {$paymentNumber}\n" : '')
                 : '')
             . "Balance Due: PHP " . number_format($balanceDue, 2) . "\n"
             . ($extraNote !== null && trim($extraNote) !== '' ? "Note: " . trim($extraNote) . "\n" : '')
+            . ($action === 'approve'
+                ? "\nReminder: Please settle your {$dpPct}% down payment at least 4 days before your event date ({$eventDate}). Failure to comply will result in cancellation of your booking.\n"
+                : '')
             . "\n" . ($action === 'approve' ? 'Send payment & upload your receipt here:' : 'Track your booking here:') . "\n{$trackUrl}\n";
 
         $introMsg = $action === 'approve'
@@ -661,7 +660,7 @@ class Mailer
             : "{$headline}. Here are your latest booking details.";
         $ctaLabel = $action === 'approve' ? 'Pay DP & Upload Receipt' : 'Track Your Booking';
         $footerMsg = $action === 'approve'
-            ? "Send your {$dpPct}% down payment via GCash / Maya using the tracker button above, then upload your receipt screenshot for verification."
+            ? "Please settle your {$dpPct}% down payment at least 4 days before your event date ({$eventDate}) using the tracker button above and upload your receipt for verification. Failure to comply will result in cancellation of your booking."
             : 'Use the button above to view your booking status or upload payment receipts.';
 
         $bodyHtml = self::renderHtmlTemplate(
