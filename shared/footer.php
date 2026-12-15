@@ -34,8 +34,6 @@ $footerAddress = (string) ($footerSettings['business_address'] ?? 'Real, Calamba
                 <ul class="list-unstyled d-flex flex-column gap-2 mb-0">
                     <li><a href="<?= BASE_URL ?>/pages/book.php">Book a Grazing Table</a></li>
                     <li><a href="<?= BASE_URL ?>/pages/contact.php">Contact &amp; FAQs</a></li>
-                    <li><a href="<?= BASE_URL ?>/pages/style-guide.php">UI Style Guide</a></li>
-                    <li><a href="<?= BASE_URL ?>/pages/owner/login.php">Owner Portal</a></li>
                 </ul>
             </div>
             <div class="col-lg-3">
@@ -51,7 +49,6 @@ $footerAddress = (string) ($footerSettings['business_address'] ?? 'Real, Calamba
         <hr class="brand-divider">
         <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2 small text-muted-brand">
             <span>&copy; <?= date('Y') ?> <?= e($footerBrandName) ?>. All rights reserved.</span>
-            <span>Prices in Philippine Pesos (₱)</span>
         </div>
     </div>
 </footer>
