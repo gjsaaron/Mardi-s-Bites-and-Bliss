@@ -38,6 +38,14 @@ require SHARED_PATH . '/components/sidebar.php';
     </div>
 
     <div class="d-flex flex-wrap align-items-center gap-3 small">
+        <select id="calStatusFilter" class="form-select form-select-sm" aria-label="Filter calendar by event status" style="width: auto; min-width: 170px;">
+            <option value="all">All Event Statuses</option>
+            <option value="Pending Review">Pending Review</option>
+            <option value="Quote Sent">Quote Sent</option>
+            <option value="Awaiting Down Payment">Awaiting Down Payment</option>
+            <option value="Confirmed">Confirmed</option>
+            <option value="Completed">Completed</option>
+        </select>
         <span><span class="cal-pill cal-pill--event d-inline-block px-2">Event Day</span></span>
         <span><span class="cal-pill cal-pill--conflict d-inline-block px-2">Full / Blocked</span></span>
         <button type="button" class="btn btn-brand-outline btn-sm-touch" id="openCapacityModalBtn" data-bs-toggle="modal" data-bs-target="#setCapacityModal">

@@ -44,6 +44,10 @@ document.addEventListener('DOMContentLoaded', () => {
     loadLiveCalendar(viewYear, viewMonth);
   });
 
+  document.getElementById('calStatusFilter')?.addEventListener('change', () => {
+    loadLiveCalendar(viewYear, viewMonth);
+  });
+
   loadLiveCalendar(viewYear, viewMonth);
 
   // Override Daily Capacity / Block Date Modal (P0-7 / FR-07)
@@ -166,7 +170,15 @@ async function loadLiveCalendar(year, month) {
 
   try {
     const data = await window.apiFetch(`/api/bookings/calendar.php?year=${year}&month=${month}`);
-    const days = Array.isArray(data.days) ? data.days : [];
+    const statusFilter = document.getElementById('calStatusFilter')?.value || 'all';
+    const rawDays = Array.isArray(data.days) ? data.days : [];
+    const days = rawDays.map((d) => {
+      const rawEvents = Array.isArray(d.events) ? d.events : [];
+      const filtered = statusFilter === 'all'
+        ? rawEvents
+        : rawEvents.filter((ev) => String(ev.status || '') === statusFilter);
+      return { ...d, events: filtered };
+    });
 
     // Build lookup map for real scheduled events and capacity conflicts
     const dayMap = {};
