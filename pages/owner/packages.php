@@ -93,6 +93,29 @@ require SHARED_PATH . '/components/sidebar.php';
                         </div>
                         <div id="pkgTiersContainer" class="d-flex flex-column gap-2"></div>
                     </div>
+                    <div class="border-top pt-3 mt-1" id="pkgPhotosSection">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <div>
+                                <label class="form-label mb-0">Package Photos</label>
+                                <div class="small text-muted-brand">Upload a main hero photo or gallery photos for this package.</div>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <label class="btn btn-brand-outline btn-sm mb-0" style="cursor: pointer;">
+                                    <i class="bi bi-image" aria-hidden="true"></i>
+                                    <span>Upload Hero</span>
+                                    <input type="file" id="pkgHeroPhotoInput" class="d-none" accept="image/jpeg,image/png,image/webp">
+                                </label>
+                                <label class="btn btn-brand-outline btn-sm mb-0" style="cursor: pointer;">
+                                    <i class="bi bi-images" aria-hidden="true"></i>
+                                    <span>Add Gallery</span>
+                                    <input type="file" id="pkgGalleryPhotoInput" class="d-none" accept="image/jpeg,image/png,image/webp" multiple>
+                                </label>
+                            </div>
+                        </div>
+                        <div id="pkgPhotosGrid" class="row g-2">
+                            <div class="col-12"><p class="small text-muted-brand mb-0">No custom photos uploaded yet (using default fallback photos).</p></div>
+                        </div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-brand-outline btn-sm-touch" data-bs-dismiss="modal">Cancel</button>

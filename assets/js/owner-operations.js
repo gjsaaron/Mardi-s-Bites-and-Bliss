@@ -331,6 +331,118 @@ async function initPackagesCatalogApi() {
   let adminPackagesById = {};
   let adminAddonsById = {};
 
+  const pkgPhotosGrid = document.getElementById('pkgPhotosGrid');
+  const pkgHeroPhotoInput = document.getElementById('pkgHeroPhotoInput');
+  const pkgGalleryPhotoInput = document.getElementById('pkgGalleryPhotoInput');
+  const baseUrlPkg = (window.BASE_URL || '/Mardi-s-Bites-and-Bliss').replace(/\/+$/, '');
+
+  function renderPackagePhotos(photos) {
+    if (!pkgPhotosGrid) return;
+    if (!Array.isArray(photos) || photos.length === 0) {
+      pkgPhotosGrid.innerHTML = '<div class="col-12"><p class="small text-muted-brand mb-0">No custom photos uploaded yet (using default fallback photos).</p></div>';
+      return;
+    }
+    pkgPhotosGrid.innerHTML = photos.map((p) => `
+      <div class="col-6 col-sm-4 col-md-3">
+        <div class="border rounded-3 p-1 bg-white h-100 d-flex flex-column gap-1">
+          <div class="position-relative">
+            <img src="${esc(p.url)}" alt="${esc(p.filename)}" class="img-fluid rounded-2 w-100" style="aspect-ratio: 4 / 3; object-fit: cover;">
+            ${p.is_hero ? '<span class="badge text-bg-success position-absolute top-0 start-0 m-1">Hero</span>' : ''}
+          </div>
+          <button type="button"
+                  class="btn btn-outline-danger btn-sm w-100 py-0"
+                  data-remove-pkg-photo="${esc(p.filename)}">
+            Remove
+          </button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  async function loadPackagePhotos(pkgName) {
+    if (!pkgPhotosGrid) return;
+    const cleanName = String(pkgName || '').trim();
+    if (!cleanName) {
+      renderPackagePhotos([]);
+      return;
+    }
+    try {
+      const res = await window.apiFetch(`/api/catalog/package_photos.php?name=${encodeURIComponent(cleanName)}`);
+      renderPackagePhotos(res.photos || []);
+    } catch (_) {
+      renderPackagePhotos([]);
+    }
+  }
+
+  async function uploadPackagePhoto(file, role) {
+    const pkgName = document.getElementById('pkgName')?.value.trim() || '';
+    if (!pkgName) {
+      window.MardiUI?.showToast('Please enter the Package Name first before uploading photos.', 'error');
+      return;
+    }
+    const fd = new FormData();
+    fd.append('name', pkgName);
+    fd.append('role', role);
+    fd.append('photo', file);
+    const res = await fetch(`${baseUrlPkg}/api/catalog/package_photos.php`, {
+      method: 'POST',
+      body: fd,
+      credentials: 'same-origin',
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      throw new Error(json.error || 'Failed to upload package photo.');
+    }
+    renderPackagePhotos(json.data?.photos || []);
+  }
+
+  pkgHeroPhotoInput?.addEventListener('change', async () => {
+    const file = pkgHeroPhotoInput.files?.[0];
+    if (!file) return;
+    try {
+      await uploadPackagePhoto(file, 'hero');
+      window.MardiUI?.showToast('Hero photo updated.', 'success');
+    } catch (err) {
+      window.MardiUI?.showToast(err.message || 'Hero upload failed.', 'error');
+    } finally {
+      pkgHeroPhotoInput.value = '';
+    }
+  });
+
+  pkgGalleryPhotoInput?.addEventListener('change', async () => {
+    const files = Array.from(pkgGalleryPhotoInput.files || []);
+    if (files.length === 0) return;
+    try {
+      for (const file of files) {
+        await uploadPackagePhoto(file, 'gallery');
+      }
+      window.MardiUI?.showToast('Gallery photo(s) added.', 'success');
+    } catch (err) {
+      window.MardiUI?.showToast(err.message || 'Gallery upload failed.', 'error');
+    } finally {
+      pkgGalleryPhotoInput.value = '';
+    }
+  });
+
+  pkgPhotosGrid?.addEventListener('click', async (e) => {
+    const rmBtn = e.target.closest('[data-remove-pkg-photo]');
+    if (!rmBtn) return;
+    const filename = rmBtn.getAttribute('data-remove-pkg-photo') || '';
+    const pkgName = document.getElementById('pkgName')?.value.trim() || '';
+    if (!filename || !pkgName) return;
+    try {
+      const res = await window.apiFetch('/api/catalog/package_photos.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete', name: pkgName, filename }),
+      });
+      renderPackagePhotos(res.photos || []);
+      window.MardiUI?.showToast('Photo removed.', 'success');
+    } catch (err) {
+      window.MardiUI?.showToast(err.message || 'Unable to remove photo.', 'error');
+    }
+  });
+
   function addTierRow(pax = '', price = '') {
     const container = document.getElementById('pkgTiersContainer');
     if (!container) return;
@@ -488,6 +600,7 @@ async function initPackagesCatalogApi() {
     if (container) container.innerHTML = '';
     addTierRow(50, 9500);
     addTierRow(100, 17500);
+    renderPackagePhotos([]);
   });
 
   document.getElementById('addPkgTierBtn')?.addEventListener('click', () => addTierRow('', ''));
@@ -524,6 +637,8 @@ async function initPackagesCatalogApi() {
       } else {
         addTierRow(50, 0);
       }
+
+      loadPackagePhotos(pkg.name || '');
 
       const modalEl = document.getElementById('packageFormModal');
       if (modalEl && typeof bootstrap !== 'undefined') {
