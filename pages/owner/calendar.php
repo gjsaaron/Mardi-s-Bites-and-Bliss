@@ -38,7 +38,7 @@ require SHARED_PATH . '/components/sidebar.php';
     </div>
 
     <div class="d-flex flex-wrap align-items-center gap-3 small">
-        <select id="calStatusFilter" class="form-select form-select-sm" aria-label="Filter calendar by event status" style="width: auto; min-width: 170px;">
+        <select id="calStatusFilter" class="form-select form-select-sm" aria-label="Filter calendar by event status" style="width: auto; min-width: 175px; padding-right: 2.1rem;">
             <option value="all">All Event Statuses</option>
             <option value="Pending Review">Pending Review</option>
             <option value="Quote Sent">Quote Sent</option>
@@ -60,14 +60,14 @@ require SHARED_PATH . '/components/sidebar.php';
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div class="d-flex flex-wrap align-items-center gap-2">
             <h2 class="h4 mb-0 me-1" id="calMonthTitle"><?= e(date('F Y')) ?></h2>
-            <select id="calMonthSelect" class="form-select form-select-sm" aria-label="Jump to month" style="width: auto;">
+            <select id="calMonthSelect" class="form-select form-select-sm" aria-label="Jump to month" style="width: auto; min-width: 140px; padding-right: 2.1rem;">
                 <?php for ($m = 1; $m <= 12; $m++): ?>
                     <option value="<?= $m ?>" <?= $m === (int) date('n') ? 'selected' : '' ?>>
                         <?= e(date('F', mktime(0, 0, 0, $m, 1))) ?>
                     </option>
                 <?php endfor; ?>
             </select>
-            <select id="calYearSelect" class="form-select form-select-sm" aria-label="Jump to year" style="width: auto;">
+            <select id="calYearSelect" class="form-select form-select-sm" aria-label="Jump to year" style="width: auto; min-width: 96px; padding-right: 2.1rem;">
                 <?php $curYear = (int) date('Y'); ?>
                 <?php for ($y = $curYear - 2; $y <= $curYear + 5; $y++): ?>
                     <option value="<?= $y ?>" <?= $y === $curYear ? 'selected' : '' ?>><?= $y ?></option>
