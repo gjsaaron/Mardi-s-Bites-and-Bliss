@@ -53,7 +53,7 @@ require SHARED_PATH . '/components/navbar.php';
                                 No payment channels are currently listed. Please contact us directly for payment instructions.
                             </p>
                         <?php else: ?>
-                            <ul class="list-unstyled small d-flex flex-column gap-2 mb-3">
+                            <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
                                 <?php foreach ($paymentChannels as $channel): ?>
                                     <?php
                                     $qrPath = trim((string) ($channel['qr_image'] ?? ''));
@@ -82,14 +82,6 @@ require SHARED_PATH . '/components/navbar.php';
                                 ? BASE_URL . '/' . ltrim((string) $paymentChannels[0]['qr_image'], '/')
                                 : ASSETS_URL . '/images/payment-qr-placeholder.svg';
                             ?>
-                            <div class="text-center p-2 rounded bg-white border">
-                                <img id="trackerPrimaryQrImg"
-                                     src="<?= e($primaryQr) ?>"
-                                     alt="Payment QR Code"
-                                     class="img-fluid rounded"
-                                     style="max-width: 145px;">
-                                <div id="trackerPrimaryQrLabel" class="small fw-semibold text-chocolate mt-1">Scan to Pay via <?= e($paymentChannels[0]['method'] ?? 'GCash / Maya') ?></div>
-                            </div>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -154,20 +146,6 @@ require SHARED_PATH . '/components/navbar.php';
                                     <i class="bi bi-envelope" aria-hidden="true"></i>
                                     <span>Email Current Receipt</span>
                                 </button>
-                            </div>
-                            <div class="d-flex align-items-center gap-3 p-2 rounded-3 bg-white border mb-3">
-                                <img src="<?= e($primaryQr) ?>"
-                                     alt="Payment QR Code"
-                                     class="rounded border flex-shrink-0"
-                                     style="max-width: 72px;">
-                                <div class="small">
-                                    <div class="fw-semibold text-chocolate">Scan to Pay via GCash / Maya</div>
-                                    <?php if (!empty($paymentChannels)): ?>
-                                        <div class="text-muted-brand">
-                                            <?= e($paymentChannels[0]['account_name']) ?> &middot; <?= e($paymentChannels[0]['account_number']) ?>
-                                        </div>
-                                    <?php endif; ?>
-                                </div>
                             </div>
                             <form id="uploadReceiptForm" class="row g-2" novalidate>
                                 <div class="col-md-6">
