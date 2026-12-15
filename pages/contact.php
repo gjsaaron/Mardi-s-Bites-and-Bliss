@@ -50,7 +50,7 @@ require SHARED_PATH . '/components/navbar.php';
                         <li class="d-flex gap-3">
                             <i class="bi bi-geo-alt text-golden fs-5" aria-hidden="true"></i>
                             <div>
-                                <div class="fw-semibold">Service Area</div>
+                                <div class="fw-semibold">Business Address</div>
                                 <div class="text-muted-brand"><?= e($contact['location']) ?></div>
                             </div>
                         </li>

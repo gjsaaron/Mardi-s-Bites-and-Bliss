@@ -10,7 +10,7 @@ $galleryPreview = $galleryPreview ?? get_gallery_items();
     <section class="mb-3" aria-labelledby="gallery-preview-heading">
         <div class="text-center mb-0">
             <h2 id="gallery-preview-heading" class="h2 section-heading-rule mb-2">Recent Celebrations</h2>
-            <p class="text-muted-brand mb-0">A glimpse of tables styled across Metro Manila &amp; nearby provinces.</p>
+            <p class="text-muted-brand mb-0">A glimpse of tables styled across Laguna &amp; nearby provinces.</p>
         </div>
     </section>
 </div>

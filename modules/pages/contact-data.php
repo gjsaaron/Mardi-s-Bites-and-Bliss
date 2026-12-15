@@ -11,7 +11,7 @@ function get_contact_details(): array
     return [
         'phone' => (string) ($s['contact_mobile'] ?? '+63 917 555 0148'),
         'email' => (string) ($s['contact_email'] ?? 'hello@mardisbites.ph'),
-        'location' => 'Quezon City, Metro Manila (Serving NCR & nearby provinces)',
+        'location' => (string) ($s['business_address'] ?? 'Real, Calamba, Laguna'),
         'hours' => 'Monday – Sunday, 9:00 AM – 7:00 PM',
         'instagram' => '@mardisbitesandbliss',
     ];
@@ -48,7 +48,7 @@ function get_contact_faqs(): array
         [
             'id' => 'faq-area',
             'question' => 'Which areas do you deliver to?',
-            'answer' => 'We serve Metro Manila, Rizal, Cavite, Laguna, and Bulacan. Delivery and styling fees vary slightly for venues outside Quezon City.',
+            'answer' => 'We are based in Real, Calamba, Laguna and serve Laguna, Cavite, Batangas, Rizal, and Metro Manila. Delivery and styling fees vary slightly for venues outside Calamba.',
         ],
     ];
 }

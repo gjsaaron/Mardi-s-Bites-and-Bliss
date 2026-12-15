@@ -175,7 +175,7 @@ require SHARED_PATH . '/components/navbar.php';
 
                             <div class="col-md-7">
                                 <label for="eventVenue" class="form-label">Event Venue &amp; City</label>
-                                <input type="text" id="eventVenue" name="venue" class="form-control" placeholder="e.g. Blue Leaf Cosmopolitan, Quezon City" required>
+                                <input type="text" id="eventVenue" name="venue" class="form-control" placeholder="e.g. Blue Leaf Cosmopolitan, Calamba, Laguna" required>
                                 <div class="invalid-feedback">Please enter the event venue or city.</div>
                             </div>
                         </div>

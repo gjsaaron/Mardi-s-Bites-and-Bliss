@@ -19,7 +19,7 @@ require SHARED_PATH . '/components/navbar.php';
                     <span class="badge rounded-pill text-bg-light border text-dark mb-2">Our Story</span>
                     <h1 class="display-5 mb-3">Crafted With Warmth, Abundance &amp; Care</h1>
                     <p class="text-muted-brand mb-3">
-                        <?= e(APP_NAME) ?> began with a simple joy: bringing people together around a table that feels both welcoming and unforgettable. What started as intimate weekend boards for family milestones in Quezon City has grown into a full-service grazing table studio serving weddings, birthdays, and corporate gatherings across Metro Manila and nearby provinces.
+                        <?= e(APP_NAME) ?> began with a simple joy: bringing people together around a table that feels both welcoming and unforgettable. What started as intimate weekend boards for family milestones in Real, Calamba, Laguna has grown into a full-service grazing table studio serving weddings, birthdays, and corporate gatherings across Laguna and nearby provinces.
                     </p>
                     <p class="text-muted-brand mb-4">
                         Every spread is styled fresh on-site using artisanal cheeses, quality cured meats, seasonal fruits, house-made dips, and botanical accents tailored to your celebration&rsquo;s theme and dietary preferences.

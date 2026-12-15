@@ -7,6 +7,7 @@ $footerSettings = SettingsService::getSettings();
 $footerBrandName = (string) ($footerSettings['business_name'] ?? APP_NAME);
 $footerPhone = (string) ($footerSettings['contact_mobile'] ?? '+63 917 555 0148');
 $footerEmail = (string) ($footerSettings['contact_email'] ?? 'hello@mardisbites.ph');
+$footerAddress = (string) ($footerSettings['business_address'] ?? 'Real, Calamba, Laguna');
 ?>
 <footer class="customer-footer">
     <div class="container">
@@ -16,7 +17,7 @@ $footerEmail = (string) ($footerSettings['contact_email'] ?? 'hello@mardisbites.
                     <img src="<?= ASSETS_URL ?>/images/logo.png" alt="<?= e($footerBrandName) ?>" class="brand-logo-img">
                 </a>
                 <p class="text-muted-brand mb-0">
-                    Handcrafted grazing tables and artisanal platters for weddings, birthdays, corporate events, and intimate gatherings across Metro Manila &amp; nearby provinces.
+                    Handcrafted grazing tables and artisanal platters for weddings, birthdays, corporate events, and intimate gatherings in Calamba, Laguna &amp; nearby areas.
                 </p>
             </div>
             <div class="col-6 col-lg-2">
@@ -42,7 +43,7 @@ $footerEmail = (string) ($footerSettings['contact_email'] ?? 'hello@mardisbites.
                 <ul class="list-unstyled d-flex flex-column gap-2 text-muted-brand mb-0">
                     <li><i class="bi bi-telephone me-2" aria-hidden="true"></i><?= e($footerPhone) ?></li>
                     <li><i class="bi bi-envelope me-2" aria-hidden="true"></i><?= e($footerEmail) ?></li>
-                    <li><i class="bi bi-geo-alt me-2" aria-hidden="true"></i>Quezon City, Metro Manila</li>
+                    <li><i class="bi bi-geo-alt me-2" aria-hidden="true"></i><?= e($footerAddress) ?></li>
                 </ul>
             </div>
         </div>

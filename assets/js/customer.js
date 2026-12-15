@@ -173,7 +173,7 @@ function initContactInquiryForm() {
         email: document.getElementById('inqEmail').value.trim(),
         event_type: document.getElementById('inqEventType')?.value.trim() || 'Custom Event',
         event_date: document.getElementById('inqEventDate')?.value || '',
-        event_location: document.getElementById('inqLocation')?.value.trim() || 'Metro Manila',
+        event_location: document.getElementById('inqLocation')?.value.trim() || 'Calamba, Laguna',
         custom_package_label: document.getElementById('inqPackageLabel')?.value.trim() || 'Custom Grazing Table',
         custom_pax_label: document.getElementById('inqPax')?.value.trim() || 'Custom pax',
         special_requests: document.getElementById('inqMessage').value.trim(),
