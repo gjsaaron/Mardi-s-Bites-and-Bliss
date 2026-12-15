@@ -287,46 +287,18 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function getGuestCountInt() {
-    const raw = document.getElementById('guestCount')?.value.trim() || '';
-    if (!/^\d+$/.test(raw)) return NaN;
-    return parseInt(raw, 10);
+    const pkg = getSelectedPackage();
+    return pkg && pkg.paxCount > 0 ? pkg.paxCount : 50;
   }
 
-  function syncPackageTiersToGuestCount() {
-    const guestCount = getGuestCountInt();
-    if (!Number.isFinite(guestCount) || guestCount <= 0) return;
-
-    wizard.querySelectorAll('.package-select-card').forEach((card) => {
-      const paxSelect = card.querySelector('.package-pax-select');
-      if (!paxSelect || !paxSelect.options || paxSelect.options.length === 0) return;
-
-      const sortedOptions = Array.from(paxSelect.options)
-        .map((opt) => ({ opt, pax: parseInt(opt.getAttribute('data-pax-count') || '0', 10) || 0 }))
-        .sort((a, b) => a.pax - b.pax);
-
-      const best = sortedOptions.find((entry) => entry.pax >= guestCount) || sortedOptions[sortedOptions.length - 1];
-      if (best) {
-        paxSelect.value = best.opt.value;
-        const priceEl = card.querySelector('[data-pkg-price-display]');
-        if (priceEl) {
-          priceEl.textContent = formatPeso(parseFloat(best.opt.getAttribute('data-tier-price') || '0'));
-        }
-      }
-    });
-  }
+  function syncPackageTiersToGuestCount() {}
 
   function updatePackagePaxWarning() {
     const warnEl = document.getElementById('packagePaxWarning');
-    if (!warnEl) return true;
-    const pkg = getSelectedPackage();
-    const guestCount = getGuestCountInt();
-    if (pkg && pkg.paxCount > 0 && Number.isFinite(guestCount) && guestCount > pkg.paxCount) {
-      warnEl.textContent = `Selected tier (${pkg.paxCount} pax) is smaller than your estimated guest count (${guestCount} guests). Please select a tier with at least ${guestCount} pax or adjust your guest count.`;
-      warnEl.classList.remove('d-none');
-      return false;
+    if (warnEl) {
+      warnEl.textContent = '';
+      warnEl.classList.add('d-none');
     }
-    warnEl.textContent = '';
-    warnEl.classList.add('d-none');
     return true;
   }
 
@@ -407,7 +379,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ? (customEventType ? `Other: ${customEventType}` : 'Other')
       : (rawEventType || 'Not selected');
     const eventTimeVal = document.getElementById('eventTime')?.value || 'Not selected';
-    const guestCountVal = document.getElementById('guestCount')?.value || '—';
+    const guestCountVal = pkg && pkg.paxCount > 0 ? String(pkg.paxCount) : '—';
     const venueVal = document.getElementById('eventVenue')?.value.trim() || 'Not specified';
 
     document.getElementById('summaryEventType').textContent = eventTypeVal;
@@ -451,37 +423,17 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!panel) return true;
 
     if (stepNumber === 1) {
-      const requiredIds = ['eventType', 'eventDate', 'eventTime', 'guestCount', 'eventVenue'];
+      const requiredIds = ['eventType', 'eventDate', 'eventTime', 'eventVenue'];
       if (document.getElementById('eventType')?.value === 'Other') {
         requiredIds.push('eventTypeOther');
       }
-      let guestRangeError = '';
       requiredIds.forEach((id) => {
         const el = document.getElementById(id);
         if (!el) return;
-        let fieldValid = el.value.trim() !== '';
-        if (id === 'guestCount' && fieldValid) {
-          const parsedGuests = getGuestCountInt();
-          const feedbackEl = document.getElementById('guestCountFeedback');
-          if (!Number.isFinite(parsedGuests) || parsedGuests < 15) {
-            fieldValid = false;
-            guestRangeError = 'Minimum guest count for standard packages is 15 guests.';
-            if (feedbackEl) feedbackEl.textContent = guestRangeError;
-          } else if (parsedGuests > maxStandardPax) {
-            fieldValid = false;
-            guestRangeError = `Standard packages support up to ${maxStandardPax} guests. For ${parsedGuests} guests, please submit a Custom Quote on our Contact page.`;
-            if (feedbackEl) feedbackEl.textContent = guestRangeError;
-          }
-        }
+        const fieldValid = el.value.trim() !== '';
         el.classList.toggle('is-invalid', !fieldValid);
         if (!fieldValid) valid = false;
       });
-      if (!valid && guestRangeError && window.MardiUI) {
-        const firstInvalid = panel.querySelector('.is-invalid');
-        if (firstInvalid) firstInvalid.focus();
-        window.MardiUI.showToast(guestRangeError, 'error');
-        return false;
-      }
     }
 
     if (stepNumber === 2) {

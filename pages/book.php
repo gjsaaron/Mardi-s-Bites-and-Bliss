@@ -164,16 +164,7 @@ require SHARED_PATH . '/components/navbar.php';
                                 <div class="invalid-feedback">Please pick an available date from the calendar.</div>
                             </div>
 
-                            <div class="col-md-5">
-                                <label for="guestCount" class="form-label">Estimated Guest Count</label>
-                                <input type="number" id="guestCount" name="guest_count" class="form-control" min="15" max="<?= e((string) $maxStandardPax) ?>" step="1" value="35" placeholder="e.g. 50" required>
-                                <div class="form-text">
-                                    Standard packages cover 15&ndash;<?= e((string) $maxStandardPax) ?> guests. More than <?= e((string) $maxStandardPax) ?>? <a href="<?= BASE_URL ?>/pages/contact.php">Request a Custom Quote</a>.
-                                </div>
-                                <div class="invalid-feedback" id="guestCountFeedback">Please enter between 15 and <?= e((string) $maxStandardPax) ?> guests. For larger events, please request a Custom Quote.</div>
-                            </div>
-
-                            <div class="col-md-7">
+                            <div class="col-12">
                                 <label for="eventVenue" class="form-label">Event Venue &amp; City</label>
                                 <input type="text" id="eventVenue" name="venue" class="form-control" placeholder="e.g. Blue Leaf Cosmopolitan, Calamba, Laguna" required>
                                 <div class="invalid-feedback">Please enter the event venue or city.</div>
@@ -186,7 +177,10 @@ require SHARED_PATH . '/components/navbar.php';
                         <h2 id="step2-heading" class="h4 mb-1">2. Menu &amp; Add-ons</h2>
                         <p class="small text-muted-brand mb-4">Choose your grazing table package, optional add-ons, and any dietary notes.</p>
 
-                        <h3 class="h6 mb-2">Select a Grazing Package</h3>
+                        <h3 class="h6 mb-1">Select a Grazing Package</h3>
+                        <p class="small text-muted-brand mb-3">
+                            Standard packages cover 50&ndash;<?= e((string) $maxStandardPax) ?> guests. More than <?= e((string) $maxStandardPax) ?>? <a href="<?= BASE_URL ?>/pages/contact.php">Request a Custom Quote</a>.
+                        </p>
                         <div class="row g-3 mb-2" id="bookingPackagesContainer">
                             <?php foreach ($packages as $pkg): ?>
                                 <?php
@@ -364,7 +358,7 @@ require SHARED_PATH . '/components/navbar.php';
                     </section>
 
                     <!-- Navigation Controls -->
-                    <div class="d-flex justify-content-between align-items-center gap-3 mt-4">
+                    <div class="d-flex justify-content-between align-items-center gap-3 mt-4 mb-4 mb-lg-0">
                         <button type="button" class="btn btn-brand-outline d-none" id="bookingPrevBtn">
                             <i class="bi bi-arrow-left" aria-hidden="true"></i>
                             <span>Previous</span>
