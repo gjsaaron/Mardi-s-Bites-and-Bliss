@@ -67,12 +67,13 @@ require SHARED_PATH . '/components/sidebar.php';
                     </option>
                 <?php endfor; ?>
             </select>
-            <select id="calYearSelect" class="form-select form-select-sm" aria-label="Jump to year" style="width: auto; min-width: 96px; padding-right: 2.1rem;">
-                <?php $curYear = (int) date('Y'); ?>
-                <?php for ($y = $curYear - 2; $y <= $curYear + 5; $y++): ?>
-                    <option value="<?= $y ?>" <?= $y === $curYear ? 'selected' : '' ?>><?= $y ?></option>
-                <?php endfor; ?>
-            </select>
+            <input type="number"
+                   id="calYearSelect"
+                   class="form-control form-control-sm"
+                   value="<?= e((string) date('Y')) ?>"
+                   step="1"
+                   aria-label="Jump to year"
+                   style="width: 92px;">
         </div>
         <div class="d-flex gap-2">
             <button type="button" class="btn btn-brand-outline btn-sm-touch" id="calTodayBtn">Today</button>

@@ -31,16 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function syncMonthYearDropdowns() {
     if (monthSelectEl) monthSelectEl.value = String(viewMonth);
-    if (yearSelectEl) {
-      const hasOption = Array.from(yearSelectEl.options).some((opt) => Number(opt.value) === viewYear);
-      if (!hasOption) {
-        const opt = document.createElement('option');
-        opt.value = String(viewYear);
-        opt.textContent = String(viewYear);
-        yearSelectEl.appendChild(opt);
-      }
-      yearSelectEl.value = String(viewYear);
-    }
+    if (yearSelectEl) yearSelectEl.value = String(viewYear);
   }
 
   function jumpToMonthYear(y, m) {
@@ -82,7 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   yearSelectEl?.addEventListener('change', () => {
     const y = parseInt(yearSelectEl.value, 10);
-    if (y >= 2000 && y <= 2100) jumpToMonthYear(y, viewMonth);
+    if (Number.isFinite(y) && y > 0) jumpToMonthYear(y, viewMonth);
   });
 
   syncMonthYearDropdowns();
