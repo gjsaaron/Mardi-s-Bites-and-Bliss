@@ -1,4 +1,4 @@
-// Global client-side scripts and API helpers for Mardi's Bites and Bliss
+﻿// Global client-side scripts and API helpers for Mardi's Bites and Bliss
 
 /**
  * Standard fetch wrapper matching frontend_handoff.md.
@@ -84,7 +84,7 @@ window.MardiHelpers = {
   },
   formatPeso(amount) {
     const num = Number(amount || 0);
-    return '₱' + num.toLocaleString('en-PH', {
+    return 'â‚±' + num.toLocaleString('en-PH', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
@@ -268,7 +268,7 @@ window.MardiMobilePager = {
 
     pagerEl.classList.remove('d-none');
     pagerEl.innerHTML = `
-      <span class="small text-muted-brand">Showing ${start + 1}–${end} of ${total}</span>
+      <span class="small text-muted-brand">Showing ${start + 1}â€“${end} of ${total}</span>
       <div class="d-flex gap-2">
         <button type="button" class="btn btn-brand-outline btn-sm" data-mp-prev ${page <= 0 ? 'disabled' : ''}>Previous</button>
         <button type="button" class="btn btn-brand-outline btn-sm" data-mp-next ${page >= totalPages - 1 ? 'disabled' : ''}>Next</button>
@@ -366,12 +366,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const heroImg = heroWrap.querySelector('img');
     const thumbImg = thumbWrap.querySelector('img');
     if (!heroImg || !thumbImg) return;
-    const prevHeroSrc = heroImg.getAttribute('src');
-    const prevHeroAlt = heroImg.getAttribute('alt') || '';
-    heroImg.setAttribute('src', thumbImg.getAttribute('src') || prevHeroSrc || '');
-    heroImg.setAttribute('alt', thumbImg.getAttribute('alt') || prevHeroAlt);
-    thumbImg.setAttribute('src', prevHeroSrc || '');
-    thumbImg.setAttribute('alt', prevHeroAlt);
+    const src = thumbImg.getAttribute('src');
+    if (src) heroImg.setAttribute('src', src);
+    heroImg.setAttribute('alt', thumbImg.getAttribute('alt') || heroImg.getAttribute('alt') || '');
+    thumbsRow.querySelectorAll('.package-thumb-photo').forEach((el) => el.classList.remove('is-active'));
+    thumbWrap.classList.add('is-active');
   }
 
   thumbsRow.addEventListener('click', (e) => {
@@ -388,3 +387,4 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 });
+

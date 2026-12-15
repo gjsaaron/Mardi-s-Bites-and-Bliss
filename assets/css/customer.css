@@ -464,3 +464,8 @@ main,
   transform: translateY(-2px);
   box-shadow: 0 6px 16px rgba(56, 39, 25, 0.18);
 }
+
+.package-thumb-photo.is-active img {
+  outline: 2.5px solid var(--color-olive);
+  outline-offset: 2px;
+}
