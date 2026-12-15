@@ -1020,7 +1020,7 @@ async function initCustomersApi() {
   const detailModalEl = document.getElementById('customerDetailModal');
   const detailBody = document.getElementById('customerDetailBody');
   const detailTitle = document.getElementById('customerDetailModalLabel');
-  const getPageLimit = () => (window.MardiMobilePager?.isMobile() ? 5 : 20);
+  const getPageLimit = () => 6;
   let pageOffset = 0;
 
   async function loadCustomers() {
