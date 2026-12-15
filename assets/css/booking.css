@@ -10,6 +10,11 @@
   position: relative;
   max-width: 640px;
   margin: 0 auto var(--space-4);
+  scroll-margin-top: 96px;
+}
+
+[data-step-panel] {
+  scroll-margin-top: 96px;
 }
 
 .booking-stepper::before {
@@ -201,6 +206,13 @@
 
 @media (max-width: 991.98px) {
   .booking-page-main {
-    padding-bottom: 112px !important;
+    padding-top: 24px !important;
+    padding-bottom: 148px !important;
+  }
+
+  #bookingPrevBtn,
+  #bookingNextBtn,
+  #bookingSubmitBtn {
+    scroll-margin-bottom: 112px;
   }
 }
