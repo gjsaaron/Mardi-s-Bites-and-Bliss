@@ -23,3 +23,6 @@ uploads/receipts/*
 # Staged Excel imports (keep .htaccess)
 uploads/imports/*
 !uploads/imports/.htaccess
+
+# Exclude oversized 1M-row plain SQL dump from GitHub
+database/backups/mardis_bites_and_bliss.sql
