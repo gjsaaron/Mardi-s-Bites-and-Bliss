@@ -660,7 +660,7 @@ document.addEventListener('DOMContentLoaded', () => {
         window.MardiUI.showCelebration({
           title: 'Booking Request Received!',
           referenceCode: refNumber,
-          message: `We sent your booking summary to ${customerEmail}. Send your 50% down payment (${formatPeso(downPayment)}) to confirm your date.`,
+          message: `We sent your booking summary to ${customerEmail}. We will verify your booking request shortly — please wait for further notification via email before sending your down payment.`,
           ctaLabel: 'Track Your Booking',
           ctaHref: `${baseUrl}/pages/track.php?${trackQs}`,
           closeLabel: 'View Payment Instructions',
