@@ -87,16 +87,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const matchesPreselect = (pkg) => preselectPkgId !== '' && (String(pkg.id) === preselectPkgId || slugify(pkg.name) === preselectPkgId);
         const hasMatchingPkg = catalog.packages.some(matchesPreselect);
         const cards = [];
-        let firstChecked = false;
         catalog.packages.forEach((pkg) => {
           const tiers = Array.isArray(pkg.tiers) ? pkg.tiers : [];
           if (tiers.length === 0) return;
 
           const firstTier = tiers[0];
-          const shouldCheck = hasMatchingPkg ? matchesPreselect(pkg) : !firstChecked;
+          const shouldCheck = hasMatchingPkg ? matchesPreselect(pkg) : false;
           const checkedAttr = shouldCheck ? 'checked' : '';
           const selectedClass = shouldCheck ? 'is-selected' : '';
-          if (shouldCheck) firstChecked = true;
 
           const optionsHtml = tiers.map((tier) => `
             <option value="${tier.id}"
@@ -142,8 +140,6 @@ document.addEventListener('DOMContentLoaded', () => {
           });
           if (apiMaxPax >= 15) {
             maxStandardPax = apiMaxPax;
-            const guestEl = document.getElementById('guestCount');
-            if (guestEl) guestEl.max = String(maxStandardPax);
           }
         }
       }
@@ -179,7 +175,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
 
-      syncPackageTiersToGuestCount();
       updateSummary();
     } catch (_) {
       // Keep PHP-rendered fallback if catalog endpoint is unreachable
@@ -288,10 +283,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function getGuestCountInt() {
     const pkg = getSelectedPackage();
-    return pkg && pkg.paxCount > 0 ? pkg.paxCount : 50;
+    return pkg && pkg.paxCount > 0 ? pkg.paxCount : null;
   }
-
-  function syncPackageTiersToGuestCount() {}
 
   function updatePackagePaxWarning() {
     const warnEl = document.getElementById('packagePaxWarning');
@@ -379,15 +372,14 @@ document.addEventListener('DOMContentLoaded', () => {
       ? (customEventType ? `Other: ${customEventType}` : 'Other')
       : (rawEventType || 'Not selected');
     const eventTimeVal = document.getElementById('eventTime')?.value || 'Not selected';
-    const guestCountVal = pkg && pkg.paxCount > 0 ? String(pkg.paxCount) : '—';
+    const guestCountVal = pkg && pkg.paxCount > 0 ? String(pkg.paxCount) : '';
     const venueVal = document.getElementById('eventVenue')?.value.trim() || 'Not specified';
 
     document.getElementById('summaryEventType').textContent = eventTypeVal;
     document.getElementById('summaryEventDate').textContent = formatDisplayDate(selectedDateIso);
     document.getElementById('summaryEventTime').textContent = eventTimeVal || 'Not selected';
-    document.getElementById('summaryGuests').textContent = guestCountVal ? `${guestCountVal} guests` : '—';
 
-    document.getElementById('summaryPackageName').textContent = pkg ? pkg.name : 'Select a package';
+    document.getElementById('summaryPackageName').textContent = pkg ? pkg.name : 'Package: Not selected';
     document.getElementById('summaryPackagePrice').textContent = formatPeso(pkgPrice);
     document.getElementById('summaryAddonsPrice').textContent = formatPeso(addonsTotal);
     document.getElementById('summaryTotal').textContent = formatPeso(grandTotal);
@@ -402,7 +394,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Step 3 Review breakdown
     document.getElementById('reviewEventSummary').textContent =
-      `${eventTypeVal || 'Event'} · ${formatDisplayDate(selectedDateIso)} at ${eventTimeVal || 'TBD'} · ${guestCountVal || '0'} guests`;
+      `${eventTypeVal || 'Event'} · ${formatDisplayDate(selectedDateIso)} at ${eventTimeVal || 'TBD'}${guestCountVal ? ` · ${guestCountVal} guests` : ''}`;
     document.getElementById('reviewVenueSummary').textContent = venueVal;
     document.getElementById('reviewPackageLine').textContent = pkg ? `${pkg.name} (${formatPeso(pkgPrice)})` : 'No package selected';
 
@@ -440,20 +432,17 @@ document.addEventListener('DOMContentLoaded', () => {
       const pkg = getSelectedPackage();
       const pkgFeedback = document.getElementById('packageSelectionFeedback');
       if (!pkg) {
-        valid = false;
-        if (pkgFeedback) pkgFeedback.classList.remove('d-none');
-      } else if (pkgFeedback) {
-        pkgFeedback.classList.add('d-none');
-      }
-      if (pkg && !updatePackagePaxWarning()) {
-        valid = false;
+        if (pkgFeedback) {
+          pkgFeedback.classList.remove('d-none');
+          pkgFeedback.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
         if (window.MardiUI) {
-          window.MardiUI.showToast(
-            `Selected tier (${pkg.paxCount} pax) is smaller than your guest count (${getGuestCountInt()} guests). Please pick a larger pax tier.`,
-            'error'
-          );
+          window.MardiUI.showToast('Please choose a grazing package to continue.', 'error');
         }
         return false;
+      }
+      if (pkgFeedback) {
+        pkgFeedback.classList.add('d-none');
       }
     }
 
@@ -530,9 +519,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   nextBtn.addEventListener('click', () => {
     if (validateStep(currentStep) && currentStep < totalSteps) {
-      if (currentStep === 1) {
-        syncPackageTiersToGuestCount();
-      }
       showStep(currentStep + 1);
     }
   });
@@ -561,17 +547,14 @@ document.addEventListener('DOMContentLoaded', () => {
         priceEl.textContent = formatPeso(parseFloat(opt.getAttribute('data-tier-price') || '0'));
       }
     }
-    if (event.target && event.target.id === 'guestCount') {
-      syncPackageTiersToGuestCount();
+    if ((event.target && event.target.name === 'package_id') || paxSelect) {
+      document.getElementById('packageSelectionFeedback')?.classList.add('d-none');
     }
     updateSummary();
   });
   wizard.addEventListener('input', (event) => {
     if (event.target.classList.contains('is-invalid')) {
       event.target.classList.remove('is-invalid');
-    }
-    if (event.target && event.target.id === 'guestCount') {
-      syncPackageTiersToGuestCount();
     }
     updateSummary();
   });

@@ -37,9 +37,6 @@ if ($maxStandardPax < 15) {
 }
 
 $preselectedPackage = trim((string) ($_GET['package'] ?? ''));
-if ($preselectedPackage === '' && isset($packages[0])) {
-    $preselectedPackage = $packages[0]['id'];
-}
 
 require SHARED_PATH . '/components/head.php';
 require SHARED_PATH . '/components/navbar.php';
@@ -184,7 +181,7 @@ require SHARED_PATH . '/components/navbar.php';
                         <div class="row g-3 mb-2" id="bookingPackagesContainer">
                             <?php foreach ($packages as $pkg): ?>
                                 <?php
-                                $isSelected = ($pkg['id'] === $preselectedPackage);
+                                $isSelected = ($preselectedPackage !== '' && (string) $pkg['id'] === $preselectedPackage);
                                 $tiers = $pkg['tiers'] ?? [];
                                 $firstTier = $tiers[0] ?? null;
                                 $displayPrice = $firstTier ? (float) $firstTier['price'] : (float) $pkg['price'];
@@ -385,12 +382,10 @@ require SHARED_PATH . '/components/navbar.php';
                             <dd class="col-7 text-end mb-0" id="summaryEventDate">Not selected</dd>
                             <dt class="col-5 text-muted-brand">Time</dt>
                             <dd class="col-7 text-end mb-0" id="summaryEventTime">Not selected</dd>
-                            <dt class="col-5 text-muted-brand">Guests</dt>
-                            <dd class="col-7 text-end mb-0" id="summaryGuests">—</dd>
                         </dl>
                         <hr class="brand-divider my-3">
                         <div class="d-flex justify-content-between small mb-2">
-                            <span id="summaryPackageName" class="text-muted-brand">Package</span>
+                            <span id="summaryPackageName" class="text-muted-brand">Package: Not selected</span>
                             <span id="summaryPackagePrice" class="fw-semibold">₱0</span>
                         </div>
                         <div class="d-flex justify-content-between small mb-3">
